@@ -1,0 +1,20 @@
+Browsers are for documents, we pushed them to run apps too as PWA but they still feel clunky and carry a lot of baggage over 30 years of pushing the same restraints. I have an idea to work on a complementary ecosystem just for apps, something like this:
+
+APEX - Universal App Platform
+
+- AppBrowser : OS shell container for accessing local and remote apps
+- AppView    : control for presenting the app
+- AppLayout  : for laying out the UI of the app
+- AppFormat  : for styling the app
+- AppScript  : for coding the app
+
+Sandboxed, restricted, permissions shown before opening the app
+
+File extensions:
+- apx: app executable
+- apm: app modules
+- apl: app layout
+- apf: app formatting
+- aps: app script
+
+Let's start a brainstorming session...

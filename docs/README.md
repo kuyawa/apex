@@ -1,0 +1,36 @@
+# APEX Knowledge Base
+
+[ARCHITECTURE.md](../ARCHITECTURE.md) is the general record: the product thesis, cross-cutting architecture decisions (ADRs), and the questions that remain open across the platform. The documents in this folder each describe **one piece** of APEX in more detail.
+
+For the narrative product overview, see the root [README.md](../README.md).
+
+A piece document collects its responsibilities, vocabulary, accepted boundaries, working ideas, requirements, and open questions. It is where the knowledge about that piece grows. An accepted ADR remains the authority for architecture decisions: if a piece document and an ADR disagree, the ADR wins until a new ADR supersedes it. When piece-level research settles a cross-cutting decision, record the decision in [ARCHITECTURE.md](../ARCHITECTURE.md) and link it from the piece document.
+
+## Documents
+
+| Document | Piece / artifact | What it covers | Status |
+|---|---|---|---|
+| [AppBrowser](AppBrowser.md) | AppBrowser | Host container, Navigator mode, App mode, launch paths | Seed |
+| [AppView](AppView.md) | AppView | Runtime UI engine, controls, focus, selection, actions, events | Seed |
+| [AppLayout](AppLayout.md) | AppLayout / APL (`.apl`) | Scene and control layout structure | Seed |
+| [AppFormat](AppFormat.md) | AppFormat / APF (`.apf`) | Themes, states, design tokens, appearance | Seed |
+| [AppScript](AppScript.md) | AppScript / APS (`.aps`) | State, logic, and action handlers | Seed |
+| [AppModules](AppModules.md) | AppModule / APM (`.apm`) | Loading, composition, module graph | Seed |
+| [AppPackage](AppPackage.md) | APX (`.apx`) | App package, identity, signature, manifest | Seed |
+| [AppCapabilities](AppCapabilities.md) | Capability layer | Sandbox, permissions, capability brokerage | Seed |
+| [AppInfo](AppInfo.md) | Trust surface / App Info | Pre-open card, trust chip, App Info | Working draft |
+| [AppProtocol](AppProtocol.md) | `app://` | Address resolution and app-aware delivery | Research notes |
+
+## Status key
+
+- **Seed** — the piece's responsibility and accepted boundaries are recorded; its detailed design has not been developed yet.
+- **Research notes** — ideas, use cases, and candidate requirements are being collected; no design is settled.
+- **Working draft** — a structured design exists, with open questions still listed.
+- **Settled** — the description reflects accepted ADRs and is ready to guide implementation.
+
+## Maintaining the knowledge base
+
+- Start piece documents from accepted ADRs, not from speculation presented as settled. Label ideas as ideas.
+- Link related pieces rather than duplicating their content.
+- Keep the general record general: decisions and cross-cutting constraints go in [ARCHITECTURE.md](../ARCHITECTURE.md), while detail about one piece grows here.
+- Record a new ADR when an idea becomes an accepted architecture decision, and update the affected piece documents.
