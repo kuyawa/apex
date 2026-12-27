@@ -7,6 +7,7 @@ use zip::ZipArchive;
 
 use crate::apf::{self, Formats};
 use crate::apl::{self, LayoutKind, LayoutNode};
+use crate::app_icon::{AppIcon, MAX_ICON_BYTES};
 use crate::manifest::{self, Manifest};
 use crate::script::{Runtime, Script, Value};
 
@@ -20,6 +21,7 @@ pub struct LoadedApp {
     pub formats: Formats,
     pub runtime: Runtime,
     pub source: PathBuf,
+    pub icon: Option<AppIcon>,
 }
 
 /// Load a prototype APX.
@@ -34,6 +36,14 @@ pub fn load_path(path: &Path) -> Result<LoadedApp> {
     let manifest_bytes = read_package_file(&source, "manifest.json", MAX_MANIFEST_BYTES)
         .context("reading manifest.json")?;
     let manifest = Manifest::parse(&manifest_bytes)?;
+    let icon = match &manifest.icon {
+        Some(path) => {
+            let bytes = read_package_file(&source, path, MAX_ICON_BYTES)
+                .with_context(|| format!("reading app icon `{path}`"))?;
+            Some(AppIcon::from_png(&bytes).with_context(|| format!("invalid app icon `{path}`"))?)
+        }
+        None => None,
+    };
 
     let layout_bytes = read_package_file(&source, &manifest.entry.layout, MAX_TEXT_BYTES)
         .with_context(|| format!("reading {}", manifest.entry.layout))?;
@@ -85,6 +95,7 @@ pub fn load_path(path: &Path) -> Result<LoadedApp> {
         formats,
         runtime,
         source,
+        icon,
     })
 }
 

@@ -1,9 +1,14 @@
 pub mod apf;
 pub mod apl;
+pub mod app_icon;
 pub mod apx;
+pub mod capabilities;
+pub mod install;
 pub mod lexer;
 pub mod manifest;
+pub mod remote_app;
 pub mod script;
+pub mod todo_store;
 pub mod view;
 
 #[cfg(target_os = "macos")]

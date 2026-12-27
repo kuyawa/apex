@@ -38,7 +38,10 @@ A piece document collects its responsibilities, vocabulary, accepted boundaries,
 | [Prototype 2 — ToDo](prototype-2.md) | TextField, List, text/list values, conditionals, selection | Prototype |
 | [Prototype 3 — AppBrowser.app](prototype-3.md) | macOS app bundle, `.apx` file association, `app://` registration, local launch-event handling | Prototype |
 | [Prototype 4 — Checklist and full ToDo](prototype-4.md) | Checkbox list, keyboard selection, task actions, list built-ins | Prototype |
-| [Prototype 5 — ToDo workspace](prototype-5.md) | Screen shell, Table, Sides, fill sizing, priority badges, showcase visual design | Prototype |
+| [Prototype 5 — ToDo workspace](prototype-5.md) | Screen shell, Table, Sides, fill sizing, priority badges, showcase visual design; first-release ToDo with baked fixtures plus persistent ToDo 2 fork | Prototype |
+| [Prototype 6 — Navigator address bar and web-served APX](prototype-6.md) | Address bar, shorthand + clipboard, temporary app:// to https:// alias, HTTPS fetch, kuyawa.net-hosted Hello, Counter, ToDo and ToDo 2 | Prototype |
+| [Prototype 7 — Permission request and storage gate](prototype-7.md) | Host-owned permission request, source display, per-capability switches, first storage enforcement for ToDo 2 | Prototype |
+| [Prototype 8 — App Review, icons, and installation](prototype-8.md) | Domain-based IDs, APX icons, App Review Install, per-user Applications installs, Finder icons | Prototype |
 
 ## Status key
 

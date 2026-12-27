@@ -17,8 +17,10 @@ use std::sync::{Mutex, OnceLock};
 
 use anyhow::{Result, anyhow};
 use objc2::runtime::{AnyClass, AnyObject, Sel};
-use objc2::{ClassType, MainThreadOnly, define_class, msg_send, sel};
-use objc2_app_kit::{NSApplication, NSApplicationDelegate};
+use objc2::{AnyThread, ClassType, MainThreadOnly, define_class, msg_send, sel};
+use objc2_app_kit::{
+    NSApplication, NSApplicationDelegate, NSImage, NSWorkspace, NSWorkspaceIconCreationOptions,
+};
 use objc2_foundation::{
     MainThreadMarker, NSAppleEventDescriptor, NSAppleEventManager, NSArray, NSObject,
     NSObjectProtocol, NSProcessInfo, NSString, NSURL,
@@ -240,4 +242,26 @@ pub fn take_open_urls() -> Vec<String> {
         Ok(mut queue) => std::mem::take(&mut *queue),
         Err(poisoned) => std::mem::take(&mut *poisoned.into_inner()),
     }
+}
+
+/// Apply a per-file Finder icon to an installed APX and/or its app folder.
+pub fn set_file_icon(icon_file: &std::path::Path, target: &std::path::Path) -> Result<()> {
+    let icon_path = icon_file
+        .to_str()
+        .ok_or_else(|| anyhow!("icon path is not valid UTF-8: {}", icon_file.display()))?;
+    let target_path = target
+        .to_str()
+        .ok_or_else(|| anyhow!("install path is not valid UTF-8: {}", target.display()))?;
+    let image = NSImage::initWithContentsOfFile(NSImage::alloc(), &NSString::from_str(icon_path))
+        .ok_or_else(|| anyhow!("Finder could not load the icon {}", icon_file.display()))?;
+    let workspace = NSWorkspace::sharedWorkspace();
+    let applied = workspace.setIcon_forFile_options(
+        Some(&image),
+        &NSString::from_str(target_path),
+        NSWorkspaceIconCreationOptions(0),
+    );
+    if !applied {
+        anyhow::bail!("Finder refused the icon for {}", target.display());
+    }
+    Ok(())
 }

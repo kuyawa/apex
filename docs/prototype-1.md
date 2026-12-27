@@ -35,7 +35,7 @@ Prototype 0's Hello app still runs unchanged.
 ```json
 {
   "schema": "apx-proto-1",
-  "id": "dev.apex.counter",
+  "id": "net.kuyawa.counter",
   "name": "Counter",
   "version": "0.1.0",
   "window": {

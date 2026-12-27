@@ -1,13 +1,18 @@
 use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
 use apex_appbrowser::apx::{self, LoadedApp};
+use apex_appbrowser::capabilities;
+use apex_appbrowser::install;
+use apex_appbrowser::remote_app::{self, RemoteAppUrl};
+use apex_appbrowser::todo_store::{self, TodoStore};
 use apex_appbrowser::view;
 
 const HOME_TITLE: &str = "AppBrowser";
-const HOME_WIDTH: u32 = 720;
-const HOME_HEIGHT: u32 = 440;
+const HOME_WIDTH: u32 = 760;
+const HOME_HEIGHT: u32 = 470;
 const HOME_APP_ID: &str = "dev.apex.appbrowser";
 
 fn main() {
@@ -54,11 +59,16 @@ fn run() -> Result<()> {
             },
         )?;
 
-        Ok(Box::new(BrowserApp {
+        let mut browser = BrowserApp {
             state: initial_state,
             initial_repaints: 2,
             children: Vec::new(),
-        }))
+            todo_store: None,
+            remote_job: None,
+            granted: Vec::new(),
+        };
+        browser.attach_todo_store();
+        Ok(Box::new(browser))
     });
 
     // The window title is per-app and changes when a package opens. The
@@ -85,41 +95,106 @@ fn command_line_inputs() -> Result<Vec<String>> {
 
 enum BrowserState {
     App(Box<LoadedApp>),
-    Home { notice: Option<String> },
+    Home(HomeState),
+    PermissionReview(Box<PermissionReview>),
+}
+
+#[derive(Default)]
+struct HomeState {
+    address: String,
+    notice: Option<String>,
+}
+
+struct PermissionReview {
+    app: Box<LoadedApp>,
+    source: String,
+    return_address: Option<String>,
+    choices: Vec<bool>,
+    installed: bool,
+    install_message: Option<InstallMessage>,
+}
+
+struct InstallMessage {
+    text: String,
+    error: bool,
+}
+
+impl PermissionReview {
+    fn new(app: LoadedApp, source: String, return_address: Option<String>) -> Self {
+        let choices = app
+            .manifest
+            .permissions
+            .iter()
+            .map(|id| {
+                capabilities::definition(id).is_some_and(|definition| definition.default_granted)
+            })
+            .collect();
+        let installed_path = install::installed_path(&app.manifest.id);
+        let install_message = installed_path.map(|path| InstallMessage {
+            text: format!("Installed at {}", path.parent().unwrap_or(&path).display()),
+            error: false,
+        });
+        Self {
+            app: Box::new(app),
+            source,
+            return_address,
+            choices,
+            installed: install_message.is_some(),
+            install_message,
+        }
+    }
 }
 
 impl BrowserState {
     fn home() -> Self {
-        Self::Home { notice: None }
+        Self::Home(HomeState::default())
+    }
+
+    fn home_error(input: &str, notice: String) -> Self {
+        Self::Home(HomeState {
+            address: input.to_owned(),
+            notice: Some(notice),
+        })
+    }
+
+    fn from_loaded(app: LoadedApp, source: String, return_address: Option<String>) -> Self {
+        Self::PermissionReview(Box::new(PermissionReview::new(app, source, return_address)))
     }
 
     fn from_input(input: &str) -> Self {
         match parse_open_input(input) {
             Ok(OpenInput::Local(path)) => match apx::load_path(&path) {
-                Ok(app) => Self::App(Box::new(app)),
-                Err(error) => Self::Home {
-                    notice: Some(format!(
-                        "Could not open this APX package:\n\n{input}\n\n{error:#}"
-                    )),
-                },
+                Ok(app) => {
+                    let source = app.source.display().to_string();
+                    Self::from_loaded(app, source, None)
+                }
+                Err(error) => Self::home_error(
+                    input,
+                    format!("Could not open this APX package:\n\n{input}\n\n{error:#}"),
+                ),
             },
-            Ok(OpenInput::AppUrl(url)) => Self::Home {
-                notice: Some(format!(
-                    "app:// is registered with macOS, but remote app loading is not implemented in this local-only build.\n\n{url}"
-                )),
+            Ok(OpenInput::Remote(request)) => match remote_app::fetch(&request) {
+                Ok(app) => Self::from_loaded(
+                    app,
+                    request.fetch_url().to_string(),
+                    Some(request.input().to_owned()),
+                ),
+                Err(error) => Self::home_error(
+                    input,
+                    format!("Could not open {}.\n\n{error:#}", request.fetch_url()),
+                ),
             },
-            Err(error) => Self::Home {
-                notice: Some(format!(
-                    "Could not open this input:\n\n{input}\n\n{error:#}"
-                )),
-            },
+            Err(error) => Self::home_error(
+                input,
+                format!("Could not open this input:\n\n{input}\n\n{error:#}"),
+            ),
         }
     }
 }
 
 enum OpenInput {
     Local(PathBuf),
-    AppUrl(String),
+    Remote(RemoteAppUrl),
 }
 
 fn parse_open_input(input: &str) -> Result<OpenInput> {
@@ -134,9 +209,9 @@ fn parse_open_input(input: &str) -> Result<OpenInput> {
                 })?;
                 Ok(OpenInput::Local(path))
             }
-            "app" => Ok(OpenInput::AppUrl(input.to_owned())),
+            "app" | "https" => Ok(OpenInput::Remote(RemoteAppUrl::parse(input)?)),
             scheme => bail!(
-                "unsupported URL scheme `{scheme}`; this AppBrowser opens local paths, file:// URLs, and registered app:// URLs"
+                "unsupported URL scheme `{scheme}`; this AppBrowser opens local paths, file:// URLs, https:// URLs, and app:// aliases"
             ),
         }
     } else {
@@ -159,10 +234,16 @@ fn viewport_for(state: &BrowserState) -> ViewportSpec {
             height: app.manifest.window.height,
             app_id: app.manifest.id.clone(),
         },
-        BrowserState::Home { .. } => ViewportSpec {
+        BrowserState::Home(_) => ViewportSpec {
             title: HOME_TITLE.to_owned(),
             width: HOME_WIDTH,
             height: HOME_HEIGHT,
+            app_id: HOME_APP_ID.to_owned(),
+        },
+        BrowserState::PermissionReview(_) => ViewportSpec {
+            title: HOME_TITLE.to_owned(),
+            width: HOME_WIDTH,
+            height: 520,
             app_id: HOME_APP_ID.to_owned(),
         },
     }
@@ -174,18 +255,212 @@ struct BrowserApp {
     /// App windows opened from this browser process run as independent
     /// AppBrowser worker processes. Keep the handles so we can reap exits.
     children: Vec<std::process::Child>,
+    todo_store: Option<TodoStore>,
+    remote_job: Option<RemoteJob>,
+    granted: Vec<String>,
+}
+
+struct RemoteJob {
+    request: RemoteAppUrl,
+    receiver: Receiver<Result<LoadedApp, String>>,
 }
 
 impl BrowserApp {
     fn apply_state(&mut self, state: BrowserState, ctx: &eframe::egui::Context) {
+        self.remote_job = None;
         let viewport = viewport_for(&state);
         ctx.send_viewport_cmd(eframe::egui::ViewportCommand::Title(viewport.title));
         ctx.send_viewport_cmd(eframe::egui::ViewportCommand::InnerSize(
             eframe::egui::vec2(viewport.width as f32, viewport.height as f32),
         ));
         self.state = state;
+        self.attach_todo_store();
         self.initial_repaints = 2;
         ctx.request_repaint();
+    }
+
+    fn present_loaded_app(
+        &mut self,
+        app: LoadedApp,
+        source: String,
+        return_address: Option<String>,
+        ctx: &eframe::egui::Context,
+    ) {
+        self.granted.clear();
+        self.apply_state(BrowserState::from_loaded(app, source, return_address), ctx);
+    }
+
+    fn confirm_permission_review(&mut self, ctx: &eframe::egui::Context) {
+        let BrowserState::PermissionReview(review) =
+            std::mem::replace(&mut self.state, BrowserState::home())
+        else {
+            return;
+        };
+        let PermissionReview { app, choices, .. } = *review;
+        self.granted = app
+            .manifest
+            .permissions
+            .iter()
+            .zip(choices)
+            .filter(|(_, granted)| *granted)
+            .map(|(permission, _)| permission.clone())
+            .collect();
+        self.apply_state(BrowserState::App(app), ctx);
+    }
+
+    fn cancel_permission_review(&mut self, ctx: &eframe::egui::Context) {
+        let BrowserState::PermissionReview(review) =
+            std::mem::replace(&mut self.state, BrowserState::home())
+        else {
+            return;
+        };
+        self.granted.clear();
+        self.apply_state(
+            BrowserState::Home(HomeState {
+                address: review.return_address.unwrap_or_default(),
+                notice: None,
+            }),
+            ctx,
+        );
+    }
+
+    fn install_permission_review(&mut self, ctx: &eframe::egui::Context) {
+        let BrowserState::PermissionReview(review) = &mut self.state else {
+            return;
+        };
+        if review.installed {
+            return;
+        }
+        match install::install(&review.app, &review.source) {
+            Ok(installed) => {
+                review.installed = true;
+                let text = match install::apply_finder_icon(&installed, &review.app) {
+                    Ok(()) => format!("Installed to {}", installed.directory.display()),
+                    Err(error) => format!(
+                        "Installed to {}, but the Finder icon could not be applied: {error:#}",
+                        installed.directory.display()
+                    ),
+                };
+                review.install_message = Some(InstallMessage { text, error: false });
+            }
+            Err(error) => {
+                review.install_message = Some(InstallMessage {
+                    text: format!("Install failed: {error:#}"),
+                    error: true,
+                });
+            }
+        }
+        ctx.request_repaint();
+    }
+
+    fn open_home_address(&mut self, ctx: &eframe::egui::Context) {
+        if self.remote_job.is_some() {
+            return;
+        }
+        let BrowserState::Home(home) = &mut self.state else {
+            return;
+        };
+        let request = match RemoteAppUrl::parse(&home.address) {
+            Ok(request) => request,
+            Err(error) => {
+                home.notice = Some(format!("Could not use that address:\n\n{error:#}"));
+                ctx.request_repaint();
+                return;
+            }
+        };
+        home.address = request.input().to_owned();
+        home.notice = Some(request.request_note());
+        let request_for_thread = request.clone();
+        let (sender, receiver) = mpsc::channel();
+        std::thread::spawn(move || {
+            let result =
+                remote_app::fetch(&request_for_thread).map_err(|error| format!("{error:#}"));
+            let _ = sender.send(result);
+        });
+        self.remote_job = Some(RemoteJob { request, receiver });
+        ctx.request_repaint();
+    }
+
+    fn poll_remote_job(&mut self, ctx: &eframe::egui::Context) {
+        let received = match self.remote_job.as_ref().map(|job| job.receiver.try_recv()) {
+            None => return,
+            Some(Ok(result)) => result,
+            Some(Err(TryRecvError::Empty)) => {
+                ctx.request_repaint_after(Duration::from_millis(100));
+                return;
+            }
+            Some(Err(TryRecvError::Disconnected)) => {
+                self.remote_job = None;
+                if let BrowserState::Home(home) = &mut self.state {
+                    home.notice = Some("The address lookup stopped unexpectedly.".to_owned());
+                }
+                ctx.request_repaint();
+                return;
+            }
+        };
+        let job = self
+            .remote_job
+            .take()
+            .expect("remote job disappeared while receiving");
+        match received {
+            Ok(app) => {
+                self.present_loaded_app(
+                    app,
+                    job.request.fetch_url().to_string(),
+                    Some(job.request.input().to_owned()),
+                    ctx,
+                );
+            }
+            Err(error) => {
+                if let BrowserState::Home(home) = &mut self.state {
+                    home.notice = Some(format!(
+                        "Could not open {}.\n\n{error}",
+                        job.request.fetch_url()
+                    ));
+                }
+            }
+        }
+        ctx.request_repaint();
+    }
+
+    fn attach_todo_store(&mut self) {
+        self.todo_store = None;
+        let BrowserState::App(app) = &mut self.state else {
+            return;
+        };
+        if app.manifest.id != todo_store::TODO2_APP_ID {
+            return;
+        }
+        if !self
+            .granted
+            .iter()
+            .any(|permission| permission == capabilities::STORAGE)
+        {
+            return;
+        }
+        match TodoStore::open(app) {
+            Ok(store) => {
+                self.todo_store = Some(store);
+            }
+            Err(error) => {
+                eprintln!("apex-appbrowser: could not load ToDo tasks: {error:#}");
+            }
+        }
+    }
+
+    fn persist_todo(&mut self) {
+        let Self {
+            state, todo_store, ..
+        } = self;
+        let BrowserState::App(app) = state else {
+            return;
+        };
+        let Some(store) = todo_store.as_mut() else {
+            return;
+        };
+        if let Err(error) = store.save_if_changed(app) {
+            eprintln!("apex-appbrowser: could not save ToDo tasks: {error:#}");
+        }
     }
 
     fn poll_open_urls(&mut self, ctx: &eframe::egui::Context) {
@@ -266,15 +541,53 @@ impl eframe::App for BrowserApp {
         apex_appbrowser::macos::set_app_menu_title("AppBrowser");
 
         self.poll_open_urls(ui.ctx());
+        self.poll_remote_job(ui.ctx());
 
+        let loading = self.remote_job.is_some();
+        let mut address_submitted = false;
+        let mut permission_action = view::PermissionReviewAction::None;
         match &mut self.state {
             BrowserState::App(app) => {
                 view::draw(ui, &app.layout, &app.formats, &mut app.runtime);
             }
-            BrowserState::Home { notice } => {
-                view::draw_home(ui, notice.as_deref());
+            BrowserState::Home(home) => {
+                address_submitted =
+                    view::draw_home(ui, &mut home.address, home.notice.as_deref(), loading);
+            }
+            BrowserState::PermissionReview(review) => {
+                let manifest = &review.app.manifest;
+                let mut permission_ui = view::PermissionReviewUi {
+                    app_name: &manifest.name,
+                    app_id: &manifest.id,
+                    app_version: &manifest.version,
+                    source: &review.source,
+                    icon: review.app.icon.as_ref(),
+                    permissions: &manifest.permissions,
+                    choices: &mut review.choices,
+                    installed: review.installed,
+                    install_message: review
+                        .install_message
+                        .as_ref()
+                        .map(|message| message.text.as_str()),
+                    install_error: review
+                        .install_message
+                        .as_ref()
+                        .is_some_and(|message| message.error),
+                };
+                permission_action = view::draw_permission_review(ui, &mut permission_ui);
             }
         }
+        if address_submitted {
+            self.open_home_address(ui.ctx());
+        }
+        match permission_action {
+            view::PermissionReviewAction::None => {}
+            view::PermissionReviewAction::Open => self.confirm_permission_review(ui.ctx()),
+            view::PermissionReviewAction::Install => self.install_permission_review(ui.ctx()),
+            view::PermissionReviewAction::Cancel => self.cancel_permission_review(ui.ctx()),
+        }
+
+        self.persist_todo();
 
         // An egui Area starts with a hidden sizing pass. Ask for the follow-up
         // frames it needs even though this otherwise-static app requests none.
@@ -286,9 +599,10 @@ impl eframe::App for BrowserApp {
 }
 
 fn usage() -> &'static str {
-    "Usage: apex-appbrowser [path-to.apx | file:///absolute/path.apx | app://...]\n\n\
-     With no input, opens the AppBrowser home window. A local APX opens in App mode.\n\
-     app:// is registered with macOS in the AppBrowser.app bundle, but remote loading\n\
-     is not implemented in this local-only build. Navigator, permissions, and App Info\n\
-     are not implemented yet."
+    "Usage: apex-appbrowser [path-to.apx | file:///absolute/path.apx | https://... | app://...]\n\n\
+     With no input, opens the AppBrowser home window with the prototype address bar.\n\
+     A local APX opens in App mode; https:// and app:// addresses fetch a remote APX.\n\
+     In this prototype app://host/path is a visible alias for https://host/path.\n\
+     Apps are reviewed for requested permissions before opening. App Info and\n\
+     installation are not implemented yet."
 }

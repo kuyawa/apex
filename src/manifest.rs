@@ -17,6 +17,8 @@ pub struct Manifest {
     pub entry: Entry,
     #[serde(default)]
     pub permissions: Vec<String>,
+    #[serde(default)]
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -81,12 +83,10 @@ impl Manifest {
                 bail!("`entry.script` requires manifest schema `{SCHEMA_1}`");
             }
         }
-        if !self.permissions.is_empty() {
-            bail!(
-                "prototype 0 does not implement capability enforcement and refuses apps that request permissions: {:?}",
-                self.permissions
-            );
+        if let Some(icon) = &self.icon {
+            validate_relative_path(icon)?;
         }
+        crate::capabilities::validate_manifest(&self.permissions)?;
         Ok(())
     }
 }

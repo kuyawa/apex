@@ -22,7 +22,7 @@ AppBrowser is the single host application for APEX and the entry point to instal
 - App windows do not provide browser-style Cmd+T or Cmd+N shortcuts. The apps are independent windows, not tabs.
 - App-owned menus are rendered by AppView inside the app window and headed by the app's name. The OS application menu remains **AppBrowser** for host-level commands. See [ADR-015](../ARCHITECTURE.md#adr-015--app-owned-menus-are-appview-rendered-inside-the-window).
 
-The first concrete local OS integration is the macOS prototype in [Prototype 3](prototype-3.md): `AppBrowser.app` registers `.apx` documents and the `app://` scheme, launches a local package directly in App mode, and accepts `app://` into a local-only notice. Opening another package from an app window opens another AppBrowser window; the current macOS cut uses one worker process per window. Navigator, remote delivery, permissions, and other operating systems remain future work.
+The first concrete local OS integration is the macOS prototype in [Prototype 3](prototype-3.md): `AppBrowser.app` registers `.apx` documents and the `app://` scheme. [Prototype 6](prototype-6.md) adds a prototype Navigator address bar and ordinary-HTTPS delivery: for now, typing an `app://host/path` address rewrites it to `https://host/path` for the request and says so in the UI. [Prototype 7](prototype-7.md) puts a host-owned Permission Request between loading and App mode: the manifest's requested capabilities appear as switches, and ToDo 2 receives its task store only when the `storage` switch is on. [Prototype 8](prototype-8.md) names that common stop App Review, adds manifest icons and `net.kuyawa.*` IDs, and adds per-user Install into `~/Applications/APEX/<app-id>/` with a Finder icon. Opening another package from an app window opens another AppBrowser window; the current macOS cut uses one worker process per window. Signing/identity binding, the full capability catalogue, App Info, OS-level sandboxing, and other operating systems remain future work.
 
 The term "headless AppBrowser" refers to App mode.
 
@@ -54,6 +54,12 @@ Before opening, Navigator shows the pre-open identity and permission card. In Ap
   per-window for the life of the window. Treat it as a prototype placeholder
   and a likely AppBrowser command: AppView should apply the scale, and a future
   backend must not silently drop it.
+- The persistent ToDo 2 fork currently stores its task list as host-owned JSON at
+  `~/Library/Application Support/APEX/net.kuyawa.todo2/tasks.json`. This is a
+  host-side prototype store, now attached only after the Prototype 7 `storage`
+  permission is granted. It is not yet identity-bound, sandboxed, or a storage
+  contract; replace it with per-app storage and consent once AppCapabilities is
+  built.
 - Navigator's exact layout and organization of installed, bookmarked, and recent apps.
 - Whether Navigator itself is built with AppView as a trusted, built-in APEX interface.
 - Window policy per platform: whether Navigator stays behind, opens a separate app window, or becomes the app window.

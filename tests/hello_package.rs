@@ -9,7 +9,7 @@ fn hello_archive_loads() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/hello/hello.apx");
     let app = apx::load_path(&path).expect("hello.apx should load");
 
-    assert_eq!(app.manifest.id, "dev.apex.hello");
+    assert_eq!(app.manifest.id, "net.kuyawa.hello");
     assert_eq!(app.manifest.window.width, 640);
     assert_eq!(app.manifest.window.height, 360);
     assert_eq!(app.layout.kind, LayoutKind::Scene);

@@ -5,6 +5,9 @@
 **Implementation:** root crate `apex-appbrowser`, `apps/todo/source`  
 **Previous:** [Prototype 4 — Checklist and a full ToDo app](prototype-4.md)  
 **Related:** [AppView](AppView.md) · [AppLayout](AppLayout.md) · [AppFormat](AppFormat.md) · [AppScript](AppScript.md)
+**Apps:** [ToDo — first release](../apps/todo/todo.apx) · [ToDo 2 — persistent fork](../apps/todo2/todo2.apx)
+
+**Next:** [Prototype 6 — Navigator address bar and web-served APX](prototype-6.md)
 
 ## Goal
 
@@ -51,6 +54,8 @@ fewer rows keep the card height and show an empty-state message. With more rows,
 the table scrolls inside its card rather than pushing the footer away.
 
 ### Action bar
+
+The add-task text field and the Add task button share a 42px height; the field has 12px horizontal and 8px vertical inner padding so the placeholder and buttons sit on the same center line.
 
 The footer is split left/right with the new `sides` layout:
 
@@ -185,7 +190,8 @@ The full source is [apps/todo/source/script.aps](../apps/todo/source/script.aps)
 
 ## Verification
 
-- Started empty at 1000×700: header, add row, table card with column headings
+The original workspace verification (before the fixture fork) started empty at
+1000×700: header, add row, table card with column headings
   and empty state, and footer all rendered in the expected places.
 - Added `Buy milk`, `Walk dog`, `Read docs`, and `Ship APEX`. Four rows appeared
   with `Normal` buttons, flexible task titles, and right-edge `Mark done`
@@ -209,13 +215,79 @@ The full source is [apps/todo/source/script.aps](../apps/todo/source/script.aps)
 - Added 15 more rows while maximized: the table showed a scrollbar for the
   overflowing rows while the footer stayed pinned at the bottom.
 
-Final checks: 25 tests pass (17 unit, 2 Hello, 2 Counter, 4 ToDo), and
+### Fork — first-release ToDo and the persistent ToDo 2
+
+File access is not a capability yet, so the app was forked instead of making
+the first-release app read a file.
+
+- [apps/todo/todo.apx](../apps/todo/todo.apx) remains the first-release app
+  (`net.kuyawa.todo`). Its AppScript initial state hard-codes the six showcase
+  tasks, their done flags, and their High/Normal/Low priorities, with
+  `remaining = 3` and no selection. Adding, toggling, cycling, deleting, and
+  clearing last only until the window closes; there is no file access and no
+  persistence.
+- [apps/todo2/todo2.apx](../apps/todo2/todo2.apx) is a fork with
+  identity `net.kuyawa.todo2`, name **ToDo 2**, and window title
+  **ToDo 2 — APEX**. It keeps the same layout, behavior, and visuals, starts
+  empty, and adds a temporary host-owned JSON store. It has no permission gate
+  yet; permissioned file read/write is the next ToDo 2 work.
+
+The ToDo 2 store adds no AppScript syntax and does not change the picture
+above.
+
+- Tasks load when the window opens and save after an Action changes task data.
+  The default file in this macOS prototype is
+  `~/Library/Application Support/APEX/net.kuyawa.todo2/tasks.json`; tests and
+  experiments can set `APEX_TODO_STORE` to use a different file.
+- The whole list is one versioned document. Task text, done state, and priority
+  travel together in display order:
+
+```json
+{
+  "version": 1,
+  "tasks": [
+    { "text": "Ship APEX", "done": false, "priority": "High" }
+  ]
+}
+```
+
+- Loading validates the version, priority values, and the three aligned
+  arrays. It recomputes `remaining`, clears `selected` and the draft, and resets
+  the footer to **No task selected**. Selection and draft are ephemeral.
+- The host compares the canonical task snapshot after each rendered frame and
+  writes only when it changes. Writes create the directory, use a process-temp
+  file, then rename. Selection-only changes never touch the file.
+- A malformed or incompatible file logs an error and leaves that window's
+  in-memory tasks empty; the store stays disabled for that window instead of
+  overwriting the bad file.
+- This is a prototype shortcut, not a capability: any ToDo 2 window may read and
+  write that path without consent. Multiple ToDo 2 windows share the file with
+  last-writer-wins semantics. A general per-app data store, permissions, and
+  conflict handling remain AppCapabilities work.
+
+Live fork verification:
+
+- The rebuilt installed **ToDo — APEX** opened with the six baked tasks, their
+  done flags, three remaining, and no selection.
+- **ToDo 2 — APEX** opened and loaded the migrated six-task JSON from
+  `net.kuyawa.todo2` with the same priorities, done flags, and three remaining.
+- Adding `First-release only` to the first-release window raised it to four
+  remaining; ToDo 2's task-file hash and timestamp stayed unchanged and no
+  `net.kuyawa.todo` data directory was re-created. Closing and reopening
+  first-release ToDo restored the six fixtures.
+
+At the fork milestone, 29 tests passed (17 unit, 2 Hello, 2 Counter, 5 ToDo,
+3 ToDo persistence), and
 `cargo fmt --check` plus `cargo clippy --all-targets -- -D warnings` are clean.
+Prototype 6 adds three remote-URL tests; see that document for the current
+suite count.
 
 ## Limits and next
 
-- State is in memory only.
-- No task editing, sorting by priority, filters, reordering, persistence, or undo.
+- Task persistence is the temporary ToDo 2-specific JSON file above; the first
+  release ToDo records no file access. There is no general AppStorage API or
+  capability gate yet.
+- No task editing, sorting by priority, filters, reordering, or undo.
 - Priorities have three hard-coded labels and tones. They are app state, not a
   general tag/status system; the table's badges, colors, and column headings
   are prototype-specific.

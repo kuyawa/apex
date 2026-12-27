@@ -86,7 +86,7 @@ Prototype limits: `manifest.json` up to 64 KiB; layout and format files up to 1 
 ```json
 {
   "schema": "apx-proto-0",
-  "id": "dev.apex.hello",
+  "id": "net.kuyawa.hello",
   "name": "Hello",
   "version": "0.1.0",
   "window": {

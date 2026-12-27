@@ -7,7 +7,7 @@ fn counter_package_loads_and_actions_change_state() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/counter/counter.apx");
     let mut app = apx::load_path(&path).expect("counter.apx should load");
 
-    assert_eq!(app.manifest.id, "dev.apex.counter");
+    assert_eq!(app.manifest.id, "net.kuyawa.counter");
     assert_eq!(app.runtime.int("count"), Some(0));
 
     app.runtime.perform("increment").unwrap();

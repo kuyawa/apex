@@ -19,6 +19,20 @@ APX is the app package and executable unit: the **one signed, installable, launc
 - Signing, identity, updates, permission declarations, and discovery attach to the APX.
 - Modules inside the APX cannot exceed the app-level capability grant.
 
+## Identity namespace and icon — Prototype 8
+
+An app ID should use a reverse-DNS namespace the developer controls through its
+delivery origin where possible: `kuyawa.net` apps use `net.kuyawa.<app>`, hence
+`net.kuyawa.hello`, `net.kuyawa.counter`, `net.kuyawa.todo`, and
+`net.kuyawa.todo2`. This is a naming convention, not verified identity — the
+prototype has no signing or domain-ownership proof yet.
+
+The manifest's optional `icon` field is a relative path inside the APX. The
+prototype accepts one square PNG, 32–1024 px per side and at most 512 KiB.
+App Review displays it, and install applies it as a Finder custom icon. The
+icon is app presentation only; it never determines source, signer, permission,
+or install state. See [Prototype 8](prototype-8.md).
+
 ## Expected contents
 
 This is a working description, not a schema:
@@ -28,6 +42,22 @@ This is a working description, not a schema:
 - permission declarations;
 - the app's compiled APL, APF, APS, and APM content (the execution representation is open);
 - resources and assets, wherever they ultimately live in the model.
+
+## Package media type — candidate
+
+The static kuyawa.net hosts currently return `application/octet-stream` for
+`.apx`: that is the server's generic fallback for an unknown extension, not a
+designed type. For public serving, APX should get its own media type — the
+candidate is **`application/apex`**. While the container is a ZIP archive,
+`application/apex+zip` is also a possible structured-syntax spelling; that
+choice should not lock the package format to ZIP forever. We should register
+the chosen type once the spec is stable.
+
+`Content-Type` is metadata, not evidence: AppBrowser must still validate the
+APX structure, manifest, and signatures rather than trusting the header. A
+future `/apex/` server route or static `setHeaders` hook can send the type and
+`X-Content-Type-Options: nosniff`. The prototype client should accept the
+dedicated type once defined; for now it does not rely on the MIME header.
 
 ## Open questions
 

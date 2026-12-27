@@ -1,10 +1,12 @@
 state {
     draft = ""
-    todos = []
-    done = []
-    priorities = []
+    # First-release showcase fixtures: these six tasks are intentionally
+    # constants. Editing them in the app only lasts until the window closes.
+    todos = ["Ship APEX", "Review release notes", "Polish demo flow", "Send the invite", "Capture app screenshots", "Book a demo slot"]
+    done = [false, true, false, true, false, true]
+    priorities = ["High", "High", "Normal", "Normal", "Low", "Low"]
     selected = -1
-    remaining = 0
+    remaining = 3
     selection_message = "No task selected"
 }
 

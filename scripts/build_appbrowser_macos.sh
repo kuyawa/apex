@@ -98,5 +98,5 @@ fi
 echo "Registered: $registered_app"
 echo
 echo "Try: open apps/todo/todo.apx"
-echo "Or:  open 'app://todo.apx'   (local-only notice; remote loading is not implemented)"
+echo "Or:  open 'app://kuyawa.net/apex/todo.apx'   (prototype alias; fetches over https://)"
 echo "Quit a running AppBrowser before replacing its installed copy."

@@ -1,6 +1,6 @@
 {
   "schema": "apx-proto-1",
-  "id": "dev.apex.todo",
+  "id": "net.kuyawa.todo",
   "name": "ToDo",
   "version": "0.1.0",
   "window": {
@@ -13,5 +13,6 @@
     "format": "format.apf",
     "script": "script.aps"
   },
-  "permissions": []
+  "permissions": [],
+  "icon": "icon.png"
 }

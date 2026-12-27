@@ -8,6 +8,7 @@ minimal `.aps` script.
 
 - `counter.apx` — the single-file prototype package
 - `source/manifest.json` — app identity, window, entry paths, permissions
+- `source/icon.png` — the 1024 px app icon shown in App Review
 - `source/layout.apl` — a centered stack with a bound label and a button row
 - `source/format.apf` — background, label, and button appearance
 - `source/script.aps` — `count` state and the increment, decrement, and reset actions

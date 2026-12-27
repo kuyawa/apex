@@ -19,9 +19,51 @@ The capability layer makes every APEX app sandboxed and restricted. It mediates 
 
 Not every limit is a capability: resource quotas, download limits, and storage budgets are enforced separately and are not manifest permissions. See [AppResources](AppResources.md).
 
+**App storage isolation.** A shared APEX data root with one subdirectory per
+manifest ID is only an organization convention, not a security boundary.
+Every app runs as the same OS user in the prototype, and normal filesystem
+permissions do not separate sibling app folders. The runtime must therefore
+broker storage itself: give an app an opaque, identity-bound data scope, not a
+filesystem path; verify that the app is entitled to that identity (signing /
+source); deny access to other apps' scopes even when an app has some file
+capability; and use OS sandboxing where available to back that boundary.
+Current ToDo 2 persistence is a host-side temporary store because app scripts
+have no filesystem API yet — not an example of enforced isolation.
+
+**First slice — Prototype 7.** The manifest's `permissions` list now accepts
+one known capability, `storage` (own app data, Basic/yellow). A host-owned
+Permission Request shows only the requested capabilities as switches before
+opening; ToDo 2 gets its JSON store only when Storage is on. Grants are
+session-only, the manifest is not identity-verified, and no OS-level sandbox
+yet backs this. See [Prototype 7](prototype-7.md).
+
 ## Capability areas mentioned so far
 
 Files, network, devices, clipboard, notifications, background work, OS services, and data.
+
+## Proposed permission risk bands — discussion
+
+Permission rows in the pre-open card and App Info should summarize risk with a
+color, a text label, and an icon — never color alone. The band is derived by the
+runtime from its reviewed capability catalogue, including scope and duration;
+the app cannot choose its own band. "Requested risk" and "currently granted"
+are separate states.
+
+- **Green — no permissions:** the app requests no capabilities. Its own data
+  container is not a permission.
+- **Yellow — basic:** narrow, user-initiated, while-in-use access. Examples:
+  camera or microphone while the app is active, a single file the user picked,
+  approximate location in use.
+- **Orange — moderate:** broad personal data or persistent external access.
+  Examples: contacts, photo library, background location, read/write access to
+  folders outside the app support directory.
+- **Red — risky:** OS-wide or security-sensitive access. Examples:
+  Accessibility, Screen Recording, Full Disk Access, manage-all-files,
+  installing/removing software, or disabling security controls.
+
+The same capability can move between bands by scope and duration: microphone
+while active is Yellow; always-on background capture is higher. The full
+catalogue will be classified only after the capability names and scopes exist.
 
 ## Open questions
 

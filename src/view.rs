@@ -2,6 +2,8 @@ use eframe::egui::{self, Color32};
 
 use crate::apf::{Formats, Rgb};
 use crate::apl::{LayoutKind, LayoutNode};
+use crate::app_icon::AppIcon;
+use crate::capabilities;
 use crate::script::{Runtime, Value};
 
 const DEFAULT_BACKGROUND: Rgb = Rgb {
@@ -48,79 +50,451 @@ pub fn draw(ui: &mut egui::Ui, layout: &LayoutNode, formats: &Formats, runtime: 
         });
 }
 
-/// AppBrowser's local-only home surface.
+/// AppBrowser's host-owned Navigator surface.
 ///
-/// This is host UI, not an APX app. It exists so launching AppBrowser with no
-/// document (or receiving a registered `app://` URL) has a visible destination.
-pub fn draw_home(ui: &mut egui::Ui, notice: Option<&str>) {
+/// This is not an APX app or built from APL yet. The address bar is the
+/// prototype Navigator: `app://host/path` is visibly rewritten to HTTPS for
+/// the request. Returns true when the user submits the address.
+pub fn draw_home(
+    ui: &mut egui::Ui,
+    address: &mut String,
+    notice: Option<&str>,
+    loading: bool,
+) -> bool {
     const BACKGROUND: Color32 = Color32::from_rgb(0x0b, 0x12, 0x20);
     const TEXT: Color32 = Color32::from_rgb(0xf8, 0xfa, 0xfc);
     const MUTED: Color32 = Color32::from_rgb(0x94, 0xa3, 0xb8);
     const PANEL: Color32 = Color32::from_rgb(0x11, 0x1c, 0x2e);
-    const ACCENT: Color32 = Color32::from_rgb(0x38, 0xbd, 0xf8);
+    const ACCENT: Color32 = Color32::from_rgb(0x5e, 0xea, 0xd4);
+    const BUTTON_TEXT: Color32 = Color32::from_rgb(0x05, 0x2e, 0x2b);
     const WARNING: Color32 = Color32::from_rgb(0xfd, 0xe6, 0x8a);
+    const BAR_WIDTH: f32 = 620.0;
+    const FIELD_WIDTH: f32 = 532.0;
+    const GO_WIDTH: f32 = 76.0;
 
+    let mut submitted = false;
     egui::CentralPanel::no_frame()
         .frame(egui::Frame::NONE.fill(BACKGROUND))
         .show(ui, |ui| {
             ui.vertical_centered(|ui| {
-                ui.add_space(60.0);
+                ui.add_space(40.0);
                 ui.label(egui::RichText::new("AppBrowser").size(44.0).color(TEXT));
                 ui.add_space(4.0);
                 ui.label(
-                    egui::RichText::new("APEX local app runtime")
+                    egui::RichText::new("APEX app runtime")
                         .size(18.0)
                         .color(MUTED),
                 );
-                ui.add_space(34.0);
+                ui.add_space(26.0);
 
-                if let Some(notice) = notice {
-                    let panel = egui::Frame::NONE
-                        .fill(PANEL)
-                        .corner_radius(12)
-                        .inner_margin(egui::Margin::same(22));
-                    panel.show(ui, |ui| {
-                        ui.set_max_width(570.0);
-                        ui.label(
-                            egui::RichText::new(notice)
-                                .size(17.0)
-                                .color(WARNING),
+                ui.allocate_ui_with_layout(
+                    egui::vec2(BAR_WIDTH, 44.0),
+                    egui::Layout::left_to_right(egui::Align::Center),
+                    |ui| {
+                        ui.spacing_mut().item_spacing.x = 12.0;
+                        let field = ui.add(
+                            egui::TextEdit::singleline(address)
+                                .id(egui::Id::unique("apex-home-address"))
+                                .hint_text("kuyawa.net/apex/todo")
+                                .font(egui::FontId::proportional(18.0))
+                                .text_color(TEXT)
+                                .background_color(PANEL)
+                                .desired_width(FIELD_WIDTH)
+                                .min_size(egui::vec2(FIELD_WIDTH, 44.0))
+                                .margin(egui::Margin::symmetric(12, 8)),
                         );
-                    });
-                    ui.add_space(26.0);
+                        if !loading
+                            && address.is_empty()
+                            && ui.memory(|memory| memory.focused().is_none())
+                        {
+                            field.request_focus();
+                        }
+                        let entered = field.lost_focus()
+                            && ui.input(|input| input.key_pressed(egui::Key::Enter));
+                        if entered {
+                            field.request_focus();
+                        }
+                        let go = ui.add_enabled(
+                            !loading,
+                            egui::Button::new(
+                                egui::RichText::new("Go").size(18.0).color(BUTTON_TEXT),
+                            )
+                            .fill(ACCENT)
+                            .corner_radius(10)
+                            .min_size(egui::vec2(GO_WIDTH, 44.0)),
+                        );
+                        submitted = entered || go.clicked();
+                    },
+                );
+
+                ui.add_space(10.0);
+                ui.label(
+                    egui::RichText::new(
+                        "Shorthand: kuyawa.net/apex/todo becomes app://kuyawa.net/apex/todo.apx.",
+                    )
+                    .size(14.0)
+                    .color(MUTED),
+                );
+                ui.add_space(4.0);
+                ui.label(
+                    egui::RichText::new(
+                        "app:// is a prototype alias - this build requests the same host and path over https://.",
+                    )
+                    .size(14.0)
+                    .color(MUTED),
+                );
+
+                if loading {
+                    ui.add_space(14.0);
                     ui.label(
-                        egui::RichText::new("Open a local .apx package from Finder to launch an app.")
-                            .size(16.0)
-                            .color(MUTED),
-                    );
-                } else {
-                    ui.label(
-                        egui::RichText::new("Open an .apx package from Finder to launch an app.")
-                            .size(20.0)
-                            .color(TEXT),
-                    );
-                    ui.add_space(10.0);
-                    ui.label(
-                        egui::RichText::new("Local-only build · app:// links are registered")
-                            .size(16.0)
+                        egui::RichText::new("Fetching package...")
+                            .size(14.0)
                             .color(ACCENT),
-                    );
-                    ui.add_space(26.0);
-                    ui.label(
-                        egui::RichText::new("Remote app:// loading, Navigator, permissions, and App Info are not implemented yet.")
-                            .size(15.0)
-                            .color(MUTED),
                     );
                 }
 
-                ui.add_space(32.0);
+                if let Some(notice) = notice {
+                    ui.add_space(16.0);
+                    let panel = egui::Frame::NONE
+                        .fill(PANEL)
+                        .corner_radius(12)
+                        .inner_margin(egui::Margin::same(18));
+                    panel.show(ui, |ui| {
+                        ui.set_max_width(610.0);
+                        ui.label(
+                            egui::RichText::new(notice)
+                                .size(16.0)
+                                .color(WARNING),
+                        );
+                    });
+                }
+
+                ui.add_space(20.0);
+                ui.label(
+                    egui::RichText::new("Or open a local .apx file from Finder.")
+                        .size(15.0)
+                        .color(MUTED),
+                );
+                ui.add_space(18.0);
                 ui.label(
                     egui::RichText::new("AppBrowser.app · APEX prototype")
-                        .size(14.0)
+                        .size(13.0)
                         .color(MUTED),
                 );
             });
         });
+    submitted
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PermissionReviewAction {
+    None,
+    Open,
+    Install,
+    Cancel,
+}
+
+pub struct PermissionReviewUi<'a> {
+    pub app_name: &'a str,
+    pub app_id: &'a str,
+    pub app_version: &'a str,
+    pub source: &'a str,
+    pub icon: Option<&'a AppIcon>,
+    pub permissions: &'a [String],
+    pub choices: &'a mut [bool],
+    pub installed: bool,
+    pub install_message: Option<&'a str>,
+    pub install_error: bool,
+}
+
+fn risk_colors(risk: capabilities::RiskBand) -> (Color32, Color32) {
+    match risk {
+        capabilities::RiskBand::Basic => (
+            Color32::from_rgb(0x3a, 0x32, 0x18),
+            Color32::from_rgb(0xfd, 0xe6, 0x8a),
+        ),
+        capabilities::RiskBand::Moderate => (
+            Color32::from_rgb(0x40, 0x2a, 0x16),
+            Color32::from_rgb(0xfd, 0xba, 0x74),
+        ),
+        capabilities::RiskBand::Risky => (
+            Color32::from_rgb(0x45, 0x1d, 0x28),
+            Color32::from_rgb(0xfe, 0xcd, 0xd3),
+        ),
+    }
+}
+
+fn permission_switch(ui: &mut egui::Ui, on: &mut bool, label: &str) -> egui::Response {
+    let (rect, mut response) = ui.allocate_exact_size(egui::vec2(46.0, 26.0), egui::Sense::click());
+    if response.clicked() {
+        *on = !*on;
+        response.mark_changed();
+    }
+    let enabled = *on;
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::accesskit::Role::Switch, true, enabled, label)
+    });
+    let background = if enabled {
+        Color32::from_rgb(0x5e, 0xea, 0xd4)
+    } else {
+        Color32::from_rgb(0x33, 0x41, 0x55)
+    };
+    let radius = (rect.height() / 2.0) as u8;
+    ui.painter()
+        .rect_filled(rect, egui::CornerRadius::same(radius), background);
+    let knob_radius = rect.height() / 2.0 - 4.0;
+    let knob_x = if enabled {
+        rect.right() - rect.height() / 2.0
+    } else {
+        rect.left() + rect.height() / 2.0
+    };
+    ui.painter().circle_filled(
+        egui::pos2(knob_x, rect.center().y),
+        knob_radius,
+        Color32::from_rgb(0xf8, 0xfa, 0xfc),
+    );
+    response
+}
+
+/// Host-owned review shown before an app opens. The app's API never draws this.
+pub fn draw_permission_review(
+    ui: &mut egui::Ui,
+    review: &mut PermissionReviewUi<'_>,
+) -> PermissionReviewAction {
+    const BACKGROUND: Color32 = Color32::from_rgb(0x0b, 0x12, 0x20);
+    const TEXT: Color32 = Color32::from_rgb(0xf8, 0xfa, 0xfc);
+    const MUTED: Color32 = Color32::from_rgb(0x94, 0xa3, 0xb8);
+    const PANEL: Color32 = Color32::from_rgb(0x11, 0x1c, 0x2e);
+    const ACCENT: Color32 = Color32::from_rgb(0x5e, 0xea, 0xd4);
+    const BUTTON_TEXT: Color32 = Color32::from_rgb(0x05, 0x2e, 0x2b);
+    const SAFE: Color32 = Color32::from_rgb(0x86, 0xef, 0xac);
+    const SAFE_BACKGROUND: Color32 = Color32::from_rgb(0x0f, 0x2a, 0x22);
+    const INSTALL_BACKGROUND: Color32 = Color32::from_rgb(0x13, 0x2d, 0x31);
+    const ERROR: Color32 = Color32::from_rgb(0xfd, 0xa4, 0xaf);
+
+    let app_name = review.app_name;
+    let app_id = review.app_id;
+    let app_version = review.app_version;
+    let source = review.source;
+    let permissions = review.permissions;
+    let choices = &mut *review.choices;
+    let icon = review.icon;
+
+    let mut action = PermissionReviewAction::None;
+    egui::CentralPanel::no_frame()
+        .frame(
+            egui::Frame::NONE
+                .fill(BACKGROUND)
+                .inner_margin(egui::Margin {
+                    left: 70,
+                    right: 70,
+                    top: 26,
+                    bottom: 22,
+                }),
+        )
+        .show(ui, |ui| {
+            ui.vertical(|ui| {
+                ui.horizontal(|ui| {
+                    if let Some(icon) = icon {
+                        let image = egui::ColorImage::from_rgba_unmultiplied(
+                            [icon.width() as usize, icon.height() as usize],
+                            icon.rgba(),
+                        );
+                        let texture = ui.ctx().load_texture(
+                            format!("apex-app-icon:{app_id}"),
+                            image,
+                            egui::TextureOptions::LINEAR,
+                        );
+                        ui.add(egui::Image::new((texture.id(), egui::vec2(64.0, 64.0))));
+                        ui.add_space(12.0);
+                    }
+                    ui.vertical(|ui| {
+                        ui.label(egui::RichText::new("APP REVIEW").size(13.0).color(ACCENT));
+                        ui.add_space(3.0);
+                        ui.label(egui::RichText::new(app_name).size(42.0).color(TEXT));
+                        ui.add_space(2.0);
+                        ui.label(
+                            egui::RichText::new(format!("{app_id}  ·  v{app_version}"))
+                                .size(14.0)
+                                .color(MUTED),
+                        );
+                    });
+                });
+
+                ui.add_space(16.0);
+                egui::Frame::NONE
+                    .fill(PANEL)
+                    .corner_radius(12)
+                    .inner_margin(egui::Margin::symmetric(16, 11))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.label(egui::RichText::new("SOURCE").size(11.0).color(ACCENT));
+                        ui.add_space(2.0);
+                        ui.label(egui::RichText::new(source).size(15.0).color(TEXT));
+                    });
+
+                ui.add_space(20.0);
+                if permissions.is_empty() {
+                    egui::Frame::NONE
+                        .fill(SAFE_BACKGROUND)
+                        .corner_radius(14)
+                        .inner_margin(egui::Margin::symmetric(16, 15))
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            ui.label(
+                                egui::RichText::new("No permissions requested")
+                                    .size(22.0)
+                                    .color(SAFE),
+                            );
+                            ui.add_space(3.0);
+                            ui.label(
+                                egui::RichText::new("This app runs inside the default sandbox.")
+                                    .size(15.0)
+                                    .color(MUTED),
+                            );
+                        });
+                } else {
+                    let noun = if permissions.len() == 1 {
+                        "permission"
+                    } else {
+                        "permissions"
+                    };
+                    ui.label(
+                        egui::RichText::new(format!("{} {noun} requested", permissions.len()))
+                            .size(20.0)
+                            .color(TEXT),
+                    );
+                    ui.add_space(8.0);
+
+                    for (index, id) in permissions.iter().enumerate() {
+                        let Some(definition) = capabilities::definition(id) else {
+                            continue;
+                        };
+                        let Some(enabled) = choices.get_mut(index) else {
+                            continue;
+                        };
+                        let (badge_background, badge_color) = risk_colors(definition.risk);
+
+                        egui::Frame::NONE
+                            .fill(PANEL)
+                            .corner_radius(14)
+                            .inner_margin(egui::Margin::symmetric(16, 13))
+                            .show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                egui::Sides::new().height(30.0).show(
+                                    ui,
+                                    |ui| {
+                                        egui::Frame::NONE
+                                            .fill(badge_background)
+                                            .corner_radius(6)
+                                            .inner_margin(egui::Margin::symmetric(8, 3))
+                                            .show(ui, |ui| {
+                                                ui.label(
+                                                    egui::RichText::new(definition.risk.label())
+                                                        .size(11.0)
+                                                        .color(badge_color),
+                                                );
+                                            });
+                                        ui.add_space(3.0);
+                                        ui.label(
+                                            egui::RichText::new(definition.title)
+                                                .size(22.0)
+                                                .color(TEXT),
+                                        );
+                                    },
+                                    |ui| {
+                                        permission_switch(ui, enabled, definition.title);
+                                        let (state, color) = if *enabled {
+                                            ("ON", ACCENT)
+                                        } else {
+                                            ("OFF", MUTED)
+                                        };
+                                        ui.label(
+                                            egui::RichText::new(state).size(12.0).color(color),
+                                        );
+                                    },
+                                );
+                                ui.label(
+                                    egui::RichText::new(definition.description)
+                                        .size(15.0)
+                                        .color(MUTED),
+                                );
+                            });
+                        ui.add_space(8.0);
+                    }
+
+                    ui.label(
+                        egui::RichText::new(
+                            "Only the permissions switched on here are granted for this run.",
+                        )
+                        .size(14.0)
+                        .color(MUTED),
+                    );
+                }
+
+                ui.add_space(18.0);
+                ui.horizontal(|ui| {
+                    if ui
+                        .add(
+                            egui::Button::new(egui::RichText::new("Cancel").size(17.0).color(TEXT))
+                                .fill(PANEL)
+                                .corner_radius(10)
+                                .min_size(egui::vec2(96.0, 42.0)),
+                        )
+                        .clicked()
+                    {
+                        action = PermissionReviewAction::Cancel;
+                    }
+                    let install_label = if review.installed {
+                        "Installed"
+                    } else {
+                        "Install"
+                    };
+                    let install_response = ui.add_enabled(
+                        !review.installed,
+                        egui::Button::new(
+                            egui::RichText::new(install_label)
+                                .size(17.0)
+                                .color(if review.installed { MUTED } else { ACCENT }),
+                        )
+                        .fill(INSTALL_BACKGROUND)
+                        .stroke(egui::Stroke::new(
+                            1.0,
+                            if review.installed { MUTED } else { ACCENT },
+                        ))
+                        .corner_radius(10)
+                        .min_size(egui::vec2(106.0, 42.0)),
+                    );
+                    if install_response.clicked() {
+                        action = PermissionReviewAction::Install;
+                    }
+                    if ui
+                        .add(
+                            egui::Button::new(
+                                egui::RichText::new("Open app")
+                                    .size(17.0)
+                                    .color(BUTTON_TEXT),
+                            )
+                            .fill(ACCENT)
+                            .corner_radius(10)
+                            .min_size(egui::vec2(116.0, 42.0)),
+                        )
+                        .clicked()
+                    {
+                        action = PermissionReviewAction::Open;
+                    }
+                });
+                if let Some(message) = review.install_message {
+                    ui.add_space(10.0);
+                    ui.label(
+                        egui::RichText::new(message)
+                            .size(13.0)
+                            .color(if review.install_error { ERROR } else { SAFE }),
+                    );
+                }
+            });
+        });
+    action
 }
 
 fn draw_children(
@@ -361,7 +735,9 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
                         .font(egui::FontId::proportional(size as f32))
                         .text_color(rgb(color))
                         .background_color(rgb(background))
-                        .desired_width(desired_width),
+                        .desired_width(desired_width)
+                        .min_size(egui::vec2(0.0, ROW_HEIGHT))
+                        .margin(egui::Margin::symmetric(12, 8)),
                 );
                 if response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
                     submitted = true;

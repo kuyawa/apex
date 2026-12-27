@@ -7,6 +7,7 @@ It uses only AppLayout and AppFormat; no AppScript is needed yet.
 
 - `hello.apx` — the single-file prototype package (a zip archive)
 - `source/manifest.json` — app identity, window, entry paths, permissions
+- `source/icon.png` — the 1024 px app icon shown in App Review
 - `source/layout.apl` — AppLayout for the scene and label
 - `source/format.apf` — AppFormat for the background and label
 

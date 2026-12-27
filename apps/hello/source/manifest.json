@@ -1,6 +1,6 @@
 {
   "schema": "apx-proto-0",
-  "id": "dev.apex.hello",
+  "id": "net.kuyawa.hello",
   "name": "Hello",
   "version": "0.1.0",
   "window": {
@@ -12,5 +12,6 @@
     "layout": "layout.apl",
     "format": "format.apf"
   },
-  "permissions": []
+  "permissions": [],
+  "icon": "icon.png"
 }

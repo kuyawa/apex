@@ -28,6 +28,21 @@ delivery            how bytes travel: ordinary HTTPS baseline, optional app-awar
 
 Keep these layers distinct. `app://` remains the app's address even if the transport changes. The package stays valid on a static host even when an enhanced host offers better delivery.
 
+### Scheme and security — recommendation
+
+Do not split `app://` into a non-secure scheme and `apps://` into a secure one.
+Security is not a property of the app address: transport TLS, package signing,
+and runtime permissions are separate facts. A valid HTTPS certificate would
+not make a package trusted, and a locally installed signed package would not
+use transport. A second scheme would also fragment identity and invite a
+false "secure" badge.
+
+Keep one logical `app://host/path` address and report its actual delivery and
+trust facts in the runtime-owned UI. In this prototype the address currently
+maps to `https://host/path`; plain HTTP is refused. If an insecure development
+path is ever allowed, it needs an explicit warning/mode, not a second public
+scheme.
+
 ## Inputs already identified
 
 ### Games
@@ -123,6 +138,93 @@ This is a sketch to debate, not a specification.
 5. **Put it on existing web transport foundations** (TLS, HTTP/3, streams or WebTransport-style capabilities) before inventing new transport machinery. Negotiate it; fall back to the baseline.
 6. **Test it against two applications** — a small todo app with one lazy feature module, and a game that loads large assets during a live persistent session. Measure what a dedicated protocol improves that plain HTTPS does not.
 
+## Peer-to-peer distribution — wild thoughts
+
+**Status: speculation, not a proposed wire format.** Nothing in this section is
+accepted or part of the current delivery path. The identity and provenance
+model for URL, off-origin, and signed packages lives in [AppInfo](AppInfo.md).
+
+Suppose I make an app and want to distribute it from my own computer, or a
+browser supports P2P sharing, or someone opens an app from a torrent-like
+source. “How do we identify a peer?” is really four questions that must not be
+collapsed into one:
+
+| Question | Candidate | What it does not prove |
+|---|---|---|
+| Who made the app? | Publisher signature / key | Good behaviour; permission safety |
+| Which exact release and bytes are these? | Signed release manifest with a content hash / Merkle root | Who chose to hand them to you |
+| Which node am I talking to? | Peer's transport key / peer ID | That it is the publisher |
+| How did I find it? | Invite, LAN discovery, tracker, DHT, app list | Authenticity or availability |
+
+### A peer is a courier
+
+The current trust rule should not change: verify the app's signer and bytes,
+not the server or peer that carried them. A peer — including the author's own
+computer — is untrusted transport. A mirror or a stranger may seed the exact
+same valid APX. A peer claiming a friendly name cannot make a package
+official.
+
+This is the point of publisher signatures. The publisher signs a release
+manifest containing the app ID, version, permissions, and a content root.
+Peers advertise and serve content under that signed root. Chunks can come
+from different peers and be checked against the root. A torrent magnet's
+infohash is also only a content identifier: it means “these bytes”, not “this
+publisher made them”, unless it is anchored to a trusted signed release.
+
+### How a peer is identified
+
+- A connection can authenticate a fresh ephemeral key and derive a peer ID
+  from it. That gives an encrypted channel and identifies this connection
+  while it lasts; it says nothing about authorship.
+- A device may keep a persistent peer key so favourites, reputation, block
+  lists, and “same device as before” survive reconnects. This is a device
+  identity, separate from a publisher key. One peer can carry many publishers
+  and one publisher can use many peers.
+- A peer may be delegated by a publisher (a mirror authorisation), or it may
+  simply relay the publisher's signed release. Neither requires the peer to
+  become the publisher.
+- Transport keys do not imply reputation. Peer IDs are cheap to create
+  (Sybil), addresses change, and a familiar peer can serve an old or malicious
+  app. Signatures and user-visible signer state are the authority.
+
+### Publishing from your own computer without a domain
+
+If you have no domain to anchor `net.kuyawa.*`, do not claim it. A
+self-certifying publisher key can be the root: derive an ID from the public
+key (for example a key fingerprint or a `did:key`-style identifier), keep the
+display name as a nickname, and have the release signed by that key.
+
+The recipient can confirm the key fingerprint out of band: a QR code on the
+invite, a short fingerprint, or the link they already trust. That becomes a
+local “publisher key known to me” decision. On later releases the same key
+continues to verify. A domain can later add a public claim for the key; a
+domain name should not be the only way to have a transferable publisher
+identity. A friend's or community key-signing endorsement is possible but is
+another trust signal, not proof of authorship.
+
+### Discovery, privacy, and updates
+
+- Direct invitation, local network discovery, a tracker, or a DHT should only
+  find candidate peers. They can hide peers, serve stale content, or poison
+  discovery. Availability is not authenticity.
+- P2P leaks more than a normal download: peers may learn your IP address and
+  which content ID you asked for. A peer might also be the publisher, so the
+  UI must not accidentally reveal a developer's home address. Private fetch
+  modes, relays, or proxies are separate design choices.
+- Updates need signed releases, a monotonic version or sequence, freshness
+  rules, key rotation, and a rollback policy. A peer may keep serving an old,
+  validly signed release; offline nodes cannot be forced to learn about
+  revocation.
+- Content addressed by hash can be chunked, resumed, cached, and fetched from
+  many peers. None of that replaces the signed release manifest that chooses
+  the root.
+
+Open threads for a much later design: domainless publisher naming and
+petnames, key continuity and rotation, delegation to mirrors, peer reputation
+without turning it into an authority, local-network invites, anonymous fetch,
+and whether an existing P2P transport (for example BitTorrent-style content
+rooting) is enough before inventing another protocol.
+
 ## Working vocabulary
 
 - **app URL** — `app://host/path/name.apx`; names the app package.
@@ -144,6 +246,7 @@ This is a sketch to debate, not a specification.
 - What happens when an enhanced server does not support the protocol, or supports another version?
 - Which parts of the game session belong to content delivery versus the app's network capability, and how is that boundary shown to the user?
 - How is data visibility to a remote provider described in App Info and controlled by the app's permissions?
+- If peer-to-peer delivery is ever explored, what identifies a peer separately from a publisher, and how is content anchored to a signed release?
 - What should the protocol be called, and how is it versioned?
 
 ## Not yet decided
@@ -152,8 +255,10 @@ This is a sketch to debate, not a specification.
 - Transport, framing, and negotiation details.
 - The manifest schema and APX archive layout.
 - Whether persistent sessions are part of the protocol or a separate runtime service.
+- Whether peer-to-peer delivery belongs in the protocol, a separate transport, or nowhere at all.
 - Whether assets are represented as resources inside the graph, as modules, or both.
 
 ## Change log
 
 - **2026-12-25** — Created from the architecture discussion. Recorded accepted guardrails, game and ordinary-app inputs, candidate requirements, a rough direction to test, and open questions. No protocol design is settled.
+- **2026-12-27** — Added speculative peer-to-peer distribution notes: peer identity, publisher identity, content identity, and discovery remain separate. No design is settled.
