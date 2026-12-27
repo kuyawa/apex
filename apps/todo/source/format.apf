@@ -1,0 +1,30 @@
+format "page" {
+    background "#0b1220"
+}
+
+format "heading" {
+    color "#f8fafc"
+    size 32
+}
+
+format "hint" {
+    color "#94a3b8"
+    size 16
+}
+
+format "input" {
+    background "#111c2e"
+    color "#f8fafc"
+    size 20
+}
+
+format "button" {
+    background "#1e293b"
+    color "#e2e8f0"
+    size 20
+}
+
+format "list" {
+    color "#e2e8f0"
+    size 20
+}

@@ -10,6 +10,8 @@ pub enum LayoutKind {
     Stack,
     Row,
     Button,
+    TextField,
+    List,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,6 +21,9 @@ pub struct LayoutNode {
     pub format: Option<String>,
     pub bind: Option<String>,
     pub action: Option<String>,
+    pub submit: Option<String>,
+    pub placeholder: Option<String>,
+    pub select: Option<String>,
     pub children: Vec<LayoutNode>,
 }
 
@@ -54,6 +59,9 @@ impl LayoutNode {
         if let Some(name) = &self.bind {
             result.push(name);
         }
+        if let Some(name) = &self.select {
+            result.push(name);
+        }
         for child in &self.children {
             child.collect_bindings(result);
         }
@@ -61,6 +69,9 @@ impl LayoutNode {
 
     fn collect_actions<'a>(&'a self, result: &mut Vec<&'a str>) {
         if let Some(name) = &self.action {
+            result.push(name);
+        }
+        if let Some(name) = &self.submit {
             result.push(name);
         }
         for child in &self.children {
@@ -103,6 +114,8 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         "stack" => LayoutKind::Stack,
         "row" => LayoutKind::Row,
         "button" => LayoutKind::Button,
+        "textfield" => LayoutKind::TextField,
+        "list" => LayoutKind::List,
         _ => bail!("line {line}: unknown layout node `{word}`"),
     };
 
@@ -115,6 +128,9 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
     let mut format = None;
     let mut bind = None;
     let mut action = None;
+    let mut submit = None;
+    let mut placeholder = None;
+    let mut select = None;
     let mut children = Vec::new();
     let has_block = cursor.eat_lbrace();
 
@@ -128,7 +144,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                 Some(TokenKind::Ident(current)) => {
                     let property = current.clone();
                     match property.as_str() {
-                        "format" | "bind" | "action" => {
+                        "format" | "bind" | "action" | "submit" | "placeholder" | "select" => {
                             let (_, property_line) = cursor.expect_ident("a node property")?;
                             let (value, _) =
                                 cursor.expect_string("a string value for the property")?;
@@ -155,6 +171,30 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                                     }
                                     action = Some(value);
                                 }
+                                "submit" => {
+                                    if submit.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `submit` on `{word}`"
+                                        );
+                                    }
+                                    submit = Some(value);
+                                }
+                                "placeholder" => {
+                                    if placeholder.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `placeholder` on `{word}`"
+                                        );
+                                    }
+                                    placeholder = Some(value);
+                                }
+                                "select" => {
+                                    if select.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `select` on `{word}`"
+                                        );
+                                    }
+                                    select = Some(value);
+                                }
                                 _ => unreachable!(),
                             }
                         }
@@ -180,6 +220,9 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         format,
         bind,
         action,
+        submit,
+        placeholder,
+        select,
         children,
     })
 }
@@ -190,8 +233,8 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             if node.text.is_some() {
                 bail!("`scene` does not take a text literal");
             }
-            if node.bind.is_some() || node.action.is_some() {
-                bail!("`scene` cannot have a `bind` or `action` property");
+            if has_binding_or_action_properties(node) {
+                bail!("`scene` cannot have binding or action properties");
             }
             if node.children.is_empty() {
                 bail!("`scene` has no children");
@@ -204,8 +247,8 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             if node.format.is_some() {
                 bail!("`center` does not accept a `format` property");
             }
-            if node.bind.is_some() || node.action.is_some() {
-                bail!("`center` cannot have a `bind` or `action` property");
+            if has_binding_or_action_properties(node) {
+                bail!("`center` cannot have binding or action properties");
             }
             if node.children.len() != 1 {
                 bail!("`center` must contain exactly one child");
@@ -223,8 +266,8 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             if node.format.is_some() {
                 bail!("`{name}` does not accept a `format` property");
             }
-            if node.bind.is_some() || node.action.is_some() {
-                bail!("`{name}` cannot have a `bind` or `action` property");
+            if has_binding_or_action_properties(node) {
+                bail!("`{name}` cannot have binding or action properties");
             }
             if node.children.is_empty() {
                 bail!("`{name}` needs at least one child");
@@ -236,6 +279,9 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             }
             if node.action.is_some() {
                 bail!("`label` cannot have an `action` property");
+            }
+            if node.submit.is_some() || node.placeholder.is_some() || node.select.is_some() {
+                bail!("`label` only accepts `format` and `bind` properties");
             }
             if node.text.is_none() == node.bind.is_none() {
                 bail!("`label` needs exactly one of a text literal or a `bind` property");
@@ -253,6 +299,9 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             if node.bind.is_some() {
                 bail!("`button` cannot bind its caption in this prototype");
             }
+            if node.submit.is_some() || node.placeholder.is_some() || node.select.is_some() {
+                bail!("`button` only accepts `format` and `action` properties");
+            }
             if !node.children.is_empty() {
                 bail!("`button` cannot contain child nodes");
             }
@@ -264,11 +313,69 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
                 bail!("`button` requires an `action` property");
             }
         }
+        LayoutKind::TextField => {
+            if node.text.is_some() {
+                bail!("`textfield` does not take a text literal");
+            }
+            if !node.children.is_empty() {
+                bail!("`textfield` cannot contain child nodes");
+            }
+            if node.action.is_some() || node.select.is_some() {
+                bail!("`textfield` does not accept `action` or `select` properties");
+            }
+            if node
+                .bind
+                .as_deref()
+                .is_none_or(|name| name.trim().is_empty())
+            {
+                bail!("`textfield` requires a `bind` state property");
+            }
+            if node
+                .submit
+                .as_deref()
+                .is_some_and(|name| name.trim().is_empty())
+            {
+                bail!("`textfield` cannot submit an empty action name");
+            }
+        }
+        LayoutKind::List => {
+            if node.text.is_some() {
+                bail!("`list` does not take a text literal");
+            }
+            if !node.children.is_empty() {
+                bail!("`list` cannot contain child nodes");
+            }
+            if node.action.is_some() || node.submit.is_some() || node.placeholder.is_some() {
+                bail!("`list` does not accept `action`, `submit`, or `placeholder` properties");
+            }
+            if node
+                .bind
+                .as_deref()
+                .is_none_or(|name| name.trim().is_empty())
+            {
+                bail!("`list` requires a `bind` state property");
+            }
+            if node
+                .select
+                .as_deref()
+                .is_some_and(|name| name.trim().is_empty())
+            {
+                bail!("`list` cannot select an empty state name");
+            }
+        }
     }
     for child in &node.children {
         validate_node(child)?;
     }
     Ok(())
+}
+
+fn has_binding_or_action_properties(node: &LayoutNode) -> bool {
+    node.bind.is_some()
+        || node.action.is_some()
+        || node.submit.is_some()
+        || node.placeholder.is_some()
+        || node.select.is_some()
 }
 
 #[cfg(test)]

@@ -6,9 +6,9 @@ use anyhow::{Context, Result, bail};
 use zip::ZipArchive;
 
 use crate::apf::{self, Formats};
-use crate::apl::{self, LayoutNode};
+use crate::apl::{self, LayoutKind, LayoutNode};
 use crate::manifest::{self, Manifest};
-use crate::script::{Runtime, Script};
+use crate::script::{Runtime, Script, Value};
 
 pub const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
 pub const MAX_TEXT_BYTES: u64 = 1024 * 1024;
@@ -77,6 +77,7 @@ pub fn load_path(path: &Path) -> Result<LoadedApp> {
             bail!("layout references unknown action `{action}`");
         }
     }
+    validate_binding_types(&layout, &runtime)?;
 
     Ok(LoadedApp {
         manifest,
@@ -85,6 +86,60 @@ pub fn load_path(path: &Path) -> Result<LoadedApp> {
         runtime,
         source,
     })
+}
+
+fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
+    match node.kind {
+        LayoutKind::Label => {
+            if let Some(binding) = &node.bind {
+                match runtime.value(binding) {
+                    Some(Value::List(_)) => {
+                        bail!(
+                            "label binding `{binding}` is a list; labels need a displayable value"
+                        );
+                    }
+                    Some(_) => {}
+                    None => {}
+                }
+            }
+        }
+        LayoutKind::TextField => {
+            if let Some(binding) = &node.bind
+                && !matches!(runtime.value(binding), Some(Value::Text(_)))
+            {
+                bail!("textfield binding `{binding}` must be a text state variable");
+            }
+        }
+        LayoutKind::List => {
+            if let Some(binding) = &node.bind {
+                match runtime.value(binding) {
+                    Some(Value::List(items))
+                        if items.iter().all(|item| matches!(item, Value::Text(_))) => {}
+                    Some(Value::List(_)) => {
+                        bail!("list binding `{binding}` must contain only text items");
+                    }
+                    Some(other) => {
+                        bail!(
+                            "list binding `{binding}` must be a list, got {}",
+                            other.type_name()
+                        );
+                    }
+                    None => {}
+                }
+            }
+            if let Some(selection) = &node.select
+                && !matches!(runtime.value(selection), Some(Value::Int(_)))
+            {
+                bail!("list selection `{selection}` must be an integer state variable");
+            }
+        }
+        _ => {}
+    }
+
+    for child in &node.children {
+        validate_binding_types(child, runtime)?;
+    }
+    Ok(())
 }
 
 fn read_package_file(root: &Path, name: &str, limit: u64) -> Result<Vec<u8>> {

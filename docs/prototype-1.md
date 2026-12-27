@@ -5,6 +5,8 @@
 **Implementation:** root crate `apex-appbrowser`  
 **Related:** [Prototype 0](prototype-0.md) · [Prototype 0 design notes](prototype-0-design.md) · [ARCHITECTURE.md](../ARCHITECTURE.md) · [AppView](AppView.md) · [AppLayout](AppLayout.md) · [AppFormat](AppFormat.md) · [AppScript](AppScript.md) · [AppPackage](AppPackage.md)
 
+**Next:** [Prototype 2 — ToDo](prototype-2.md) adds text/list state, text fields, lists, selection, and conditionals.
+
 ## Goal
 
 The first interactive APEX app: a Counter whose displayed number changes when its AppView buttons are clicked. This introduces state, named actions, and the first `.aps` script.

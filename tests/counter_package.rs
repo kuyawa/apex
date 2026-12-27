@@ -8,17 +8,17 @@ fn counter_package_loads_and_actions_change_state() {
     let mut app = apx::load_path(&path).expect("counter.apx should load");
 
     assert_eq!(app.manifest.id, "dev.apex.counter");
-    assert_eq!(app.runtime.value("count"), Some(0));
+    assert_eq!(app.runtime.int("count"), Some(0));
 
     app.runtime.perform("increment").unwrap();
     app.runtime.perform("increment").unwrap();
-    assert_eq!(app.runtime.value("count"), Some(2));
+    assert_eq!(app.runtime.int("count"), Some(2));
 
     app.runtime.perform("decrement").unwrap();
-    assert_eq!(app.runtime.value("count"), Some(1));
+    assert_eq!(app.runtime.int("count"), Some(1));
 
     app.runtime.perform("reset").unwrap();
-    assert_eq!(app.runtime.value("count"), Some(0));
+    assert_eq!(app.runtime.int("count"), Some(0));
 }
 
 #[test]

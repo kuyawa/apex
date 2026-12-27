@@ -13,6 +13,15 @@ pub enum TokenKind {
     Slash,
     LParen,
     RParen,
+    EqEq,
+    Ne,
+    Lt,
+    Le,
+    Gt,
+    Ge,
+    LBracket,
+    RBracket,
+    Comma,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -126,6 +135,15 @@ fn describe(kind: &TokenKind) -> &'static str {
         TokenKind::Slash => "`/`",
         TokenKind::LParen => "`(`",
         TokenKind::RParen => "`)`",
+        TokenKind::EqEq => "`==`",
+        TokenKind::Ne => "`!=`",
+        TokenKind::Lt => "`<`",
+        TokenKind::Le => "`<=`",
+        TokenKind::Gt => "`>`",
+        TokenKind::Ge => "`>=`",
+        TokenKind::LBracket => "`[`",
+        TokenKind::RBracket => "`]`",
+        TokenKind::Comma => "`,`",
     }
 }
 
@@ -164,8 +182,78 @@ pub fn lex(source: &str) -> Result<Vec<Token>> {
                     i += 1;
                 }
                 '=' => {
+                    if chars.get(i + 1) == Some(&'=') {
+                        tokens.push(Token {
+                            kind: TokenKind::EqEq,
+                            line: line_no,
+                        });
+                        i += 2;
+                    } else {
+                        tokens.push(Token {
+                            kind: TokenKind::Equals,
+                            line: line_no,
+                        });
+                        i += 1;
+                    }
+                }
+                '!' => {
+                    if chars.get(i + 1) == Some(&'=') {
+                        tokens.push(Token {
+                            kind: TokenKind::Ne,
+                            line: line_no,
+                        });
+                        i += 2;
+                    } else {
+                        bail!("line {line_no}: unexpected `!`; only `!=` is supported");
+                    }
+                }
+                '<' => {
+                    if chars.get(i + 1) == Some(&'=') {
+                        tokens.push(Token {
+                            kind: TokenKind::Le,
+                            line: line_no,
+                        });
+                        i += 2;
+                    } else {
+                        tokens.push(Token {
+                            kind: TokenKind::Lt,
+                            line: line_no,
+                        });
+                        i += 1;
+                    }
+                }
+                '>' => {
+                    if chars.get(i + 1) == Some(&'=') {
+                        tokens.push(Token {
+                            kind: TokenKind::Ge,
+                            line: line_no,
+                        });
+                        i += 2;
+                    } else {
+                        tokens.push(Token {
+                            kind: TokenKind::Gt,
+                            line: line_no,
+                        });
+                        i += 1;
+                    }
+                }
+                '[' => {
                     tokens.push(Token {
-                        kind: TokenKind::Equals,
+                        kind: TokenKind::LBracket,
+                        line: line_no,
+                    });
+                    i += 1;
+                }
+                ']' => {
+                    tokens.push(Token {
+                        kind: TokenKind::RBracket,
+                        line: line_no,
+                    });
+                    i += 1;
+                }
+                ',' => {
+                    tokens.push(Token {
+                        kind: TokenKind::Comma,
                         line: line_no,
                     });
                     i += 1;
@@ -257,7 +345,21 @@ pub fn lex(source: &str) -> Result<Vec<Token>> {
                         && !chars[i].is_whitespace()
                         && !matches!(
                             chars[i],
-                            '{' | '}' | '"' | '=' | '+' | '-' | '*' | '/' | '(' | ')'
+                            '{' | '}'
+                                | '"'
+                                | '='
+                                | '!'
+                                | '<'
+                                | '>'
+                                | '+'
+                                | '-'
+                                | '*'
+                                | '/'
+                                | '('
+                                | ')'
+                                | '['
+                                | ']'
+                                | ','
                         )
                     {
                         i += 1;

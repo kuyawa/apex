@@ -2,60 +2,169 @@ use std::collections::{HashMap, HashSet};
 
 use anyhow::{Context, Result, bail};
 
-use crate::lexer::{Cursor, TokenKind, lex};
+use crate::lexer::{Cursor, Token, TokenKind, lex};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Value {
+    Int(i64),
+    Text(String),
+    Bool(bool),
+    List(Vec<Value>),
+}
+
+impl Value {
+    pub fn type_name(&self) -> &'static str {
+        match self {
+            Value::Int(_) => "integer",
+            Value::Text(_) => "text",
+            Value::Bool(_) => "bool",
+            Value::List(_) => "list",
+        }
+    }
+
+    pub fn display_text(&self) -> Option<String> {
+        match self {
+            Value::Int(value) => Some(value.to_string()),
+            Value::Text(value) => Some(value.clone()),
+            Value::Bool(value) => Some(value.to_string()),
+            Value::List(_) => None,
+        }
+    }
+}
+
+fn expect_int(value: &Value, what: &str) -> Result<i64> {
+    match value {
+        Value::Int(value) => Ok(*value),
+        other => bail!("{what}: expected integer, got {}", other.type_name()),
+    }
+}
+
+fn expect_bool(value: &Value, what: &str) -> Result<bool> {
+    match value {
+        Value::Bool(value) => Ok(*value),
+        other => bail!("{what}: expected bool, got {}", other.type_name()),
+    }
+}
+
+fn expect_list<'a>(value: &'a Value, what: &str) -> Result<&'a [Value]> {
+    match value {
+        Value::List(items) => Ok(items),
+        other => bail!("{what}: expected list, got {}", other.type_name()),
+    }
+}
+
+fn eval_int_binary(
+    left: &Expr,
+    right: &Expr,
+    state: &HashMap<String, Value>,
+    symbol: &str,
+    operation: impl FnOnce(i64, i64) -> Option<i64>,
+) -> Result<Value> {
+    let left_value = expect_int(&left.eval(state)?, &format!("left operand of `{symbol}`"))?;
+    let right_value = expect_int(&right.eval(state)?, &format!("right operand of `{symbol}`"))?;
+    Ok(Value::Int(
+        operation(left_value, right_value)
+            .with_context(|| format!("integer overflow in `{symbol}`"))?,
+    ))
+}
+
+fn eval_int_comparison(
+    left: &Expr,
+    right: &Expr,
+    state: &HashMap<String, Value>,
+    symbol: &str,
+    comparison: impl FnOnce(i64, i64) -> bool,
+) -> Result<Value> {
+    let left_value = expect_int(&left.eval(state)?, &format!("left operand of `{symbol}`"))?;
+    let right_value = expect_int(&right.eval(state)?, &format!("right operand of `{symbol}`"))?;
+    Ok(Value::Bool(comparison(left_value, right_value)))
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Expr {
     Int(i64),
+    Text(String),
+    Bool(bool),
+    List(Vec<Expr>),
     Var(String),
     Neg(Box<Expr>),
     Add(Box<Expr>, Box<Expr>),
     Sub(Box<Expr>, Box<Expr>),
     Mul(Box<Expr>, Box<Expr>),
     Div(Box<Expr>, Box<Expr>),
+    Eq(Box<Expr>, Box<Expr>),
+    Ne(Box<Expr>, Box<Expr>),
+    Lt(Box<Expr>, Box<Expr>),
+    Le(Box<Expr>, Box<Expr>),
+    Gt(Box<Expr>, Box<Expr>),
+    Ge(Box<Expr>, Box<Expr>),
+    Call { name: String, args: Vec<Expr> },
 }
 
 impl Expr {
-    fn eval(&self, state: &HashMap<String, i64>) -> Result<i64> {
+    fn eval(&self, state: &HashMap<String, Value>) -> Result<Value> {
         match self {
-            Expr::Int(value) => Ok(*value),
+            Expr::Int(value) => Ok(Value::Int(*value)),
+            Expr::Text(value) => Ok(Value::Text(value.clone())),
+            Expr::Bool(value) => Ok(Value::Bool(*value)),
+            Expr::List(items) => {
+                let values = items
+                    .iter()
+                    .map(|item| item.eval(state))
+                    .collect::<Result<Vec<_>>>()?;
+                Ok(Value::List(values))
+            }
             Expr::Var(name) => state
                 .get(name)
-                .copied()
+                .cloned()
                 .with_context(|| format!("unknown state variable `{name}`")),
-            Expr::Neg(inner) => inner
-                .eval(state)?
-                .checked_neg()
-                .context("integer overflow in negation"),
-            Expr::Add(left, right) => {
-                let left = left.eval(state)?;
-                let right = right.eval(state)?;
-                left.checked_add(right).context("integer overflow in `+`")
+            Expr::Neg(inner) => {
+                let value = expect_int(&inner.eval(state)?, "negation")?;
+                Ok(Value::Int(
+                    value
+                        .checked_neg()
+                        .context("integer overflow in negation")?,
+                ))
             }
-            Expr::Sub(left, right) => {
-                let left = left.eval(state)?;
-                let right = right.eval(state)?;
-                left.checked_sub(right).context("integer overflow in `-`")
-            }
-            Expr::Mul(left, right) => {
-                let left = left.eval(state)?;
-                let right = right.eval(state)?;
-                left.checked_mul(right).context("integer overflow in `*`")
-            }
+            Expr::Add(left, right) => eval_int_binary(left, right, state, "+", i64::checked_add),
+            Expr::Sub(left, right) => eval_int_binary(left, right, state, "-", i64::checked_sub),
+            Expr::Mul(left, right) => eval_int_binary(left, right, state, "*", i64::checked_mul),
             Expr::Div(left, right) => {
-                let left = left.eval(state)?;
-                let right = right.eval(state)?;
-                if right == 0 {
+                let left_value = expect_int(&left.eval(state)?, "left operand of `/`")?;
+                let right_value = expect_int(&right.eval(state)?, "right operand of `/`")?;
+                if right_value == 0 {
                     bail!("division by zero");
                 }
-                left.checked_div(right).context("integer overflow in `/`")
+                Ok(Value::Int(
+                    left_value
+                        .checked_div(right_value)
+                        .context("integer overflow in `/`")?,
+                ))
+            }
+            Expr::Eq(left, right) => Ok(Value::Bool(left.eval(state)? == right.eval(state)?)),
+            Expr::Ne(left, right) => Ok(Value::Bool(left.eval(state)? != right.eval(state)?)),
+            Expr::Lt(left, right) => eval_int_comparison(left, right, state, "<", |a, b| a < b),
+            Expr::Le(left, right) => eval_int_comparison(left, right, state, "<=", |a, b| a <= b),
+            Expr::Gt(left, right) => eval_int_comparison(left, right, state, ">", |a, b| a > b),
+            Expr::Ge(left, right) => eval_int_comparison(left, right, state, ">=", |a, b| a >= b),
+            Expr::Call { name, args } => {
+                let values = args
+                    .iter()
+                    .map(|argument| argument.eval(state))
+                    .collect::<Result<Vec<_>>>()?;
+                eval_call(name, &values)
             }
         }
     }
 
     fn collect_vars(&self, vars: &mut HashSet<String>) {
         match self {
-            Expr::Int(_) => {}
+            Expr::Int(_) | Expr::Text(_) | Expr::Bool(_) => {}
+            Expr::List(items) => {
+                for item in items {
+                    item.collect_vars(vars);
+                }
+            }
             Expr::Var(name) => {
                 vars.insert(name.clone());
             }
@@ -63,11 +172,64 @@ impl Expr {
             Expr::Add(left, right)
             | Expr::Sub(left, right)
             | Expr::Mul(left, right)
-            | Expr::Div(left, right) => {
+            | Expr::Div(left, right)
+            | Expr::Eq(left, right)
+            | Expr::Ne(left, right)
+            | Expr::Lt(left, right)
+            | Expr::Le(left, right)
+            | Expr::Gt(left, right)
+            | Expr::Ge(left, right) => {
                 left.collect_vars(vars);
                 right.collect_vars(vars);
             }
+            Expr::Call { args, .. } => {
+                for argument in args {
+                    argument.collect_vars(vars);
+                }
+            }
         }
+    }
+}
+
+fn eval_call(name: &str, args: &[Value]) -> Result<Value> {
+    match name {
+        "len" => {
+            if args.len() != 1 {
+                bail!("`len` expects 1 argument, got {}", args.len());
+            }
+            let length = match &args[0] {
+                Value::List(items) => items.len(),
+                Value::Text(text) => text.chars().count(),
+                other => bail!("`len` expects a list or text, got {}", other.type_name()),
+            };
+            Ok(Value::Int(length as i64))
+        }
+        "append" => {
+            if args.len() != 2 {
+                bail!("`append` expects 2 arguments, got {}", args.len());
+            }
+            let items = expect_list(&args[0], "`append` first argument")?;
+            let mut result = items.to_vec();
+            result.push(args[1].clone());
+            Ok(Value::List(result))
+        }
+        "remove" => {
+            if args.len() != 2 {
+                bail!("`remove` expects 2 arguments, got {}", args.len());
+            }
+            let items = expect_list(&args[0], "`remove` first argument")?;
+            let index = expect_int(&args[1], "`remove` index")?;
+            if index < 0 || index as usize >= items.len() {
+                bail!(
+                    "`remove` index {index} is out of range for a list of length {}",
+                    items.len()
+                );
+            }
+            let mut result = items.to_vec();
+            result.remove(index as usize);
+            Ok(Value::List(result))
+        }
+        other => bail!("unknown function `{other}`"),
     }
 }
 
@@ -77,14 +239,24 @@ pub struct Assignment {
     pub expr: Expr,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Statement {
+    Assign(Assignment),
+    If {
+        condition: Expr,
+        then_body: Vec<Statement>,
+        else_body: Vec<Statement>,
+    },
+}
+
 #[derive(Debug, Clone)]
 pub struct Script {
     init: Vec<Assignment>,
-    actions: HashMap<String, Vec<Assignment>>,
+    actions: HashMap<String, Vec<Statement>>,
 }
 
 impl Script {
-    /// Parse prototype-1 AppScript:
+    /// Parse prototype AppScript.
     ///
     /// ```text
     /// state {
@@ -97,10 +269,12 @@ impl Script {
     /// ```
     ///
     /// The script starts with exactly one `state` block, followed by zero or
-    /// more `action` blocks. Statements are assignments. Expressions use
-    /// 64-bit integers with unary `-`, parentheses, and the operators
-    /// `+`, `-`, `*`, `/` with the usual precedence. A line beginning with
-    /// `#` is a comment; newlines are otherwise whitespace.
+    /// more `action` blocks. Statements are assignments and `if` blocks.
+    /// Values are 64-bit integers, text, booleans, and lists. Expressions use
+    /// unary `-`, parentheses, arithmetic `+ - * /`, comparisons
+    /// `== != < <= > >=`, and the built-ins `len`, `append`, and `remove`.
+    /// A line beginning with `#` is a comment; newlines are otherwise
+    /// whitespace.
     pub fn parse(source: &str) -> Result<Self> {
         let mut cursor = Cursor::new(lex(source)?);
         if cursor.is_eof() {
@@ -132,7 +306,7 @@ impl Script {
             bail!("`state` block needs at least one variable");
         }
 
-        let mut actions: HashMap<String, Vec<Assignment>> = HashMap::new();
+        let mut actions: HashMap<String, Vec<Statement>> = HashMap::new();
         while !cursor.is_eof() {
             let (keyword, line) = cursor.expect_ident("an `action` block")?;
             if keyword != "action" {
@@ -146,19 +320,9 @@ impl Script {
                 bail!("duplicate action `{name}`");
             }
 
-            cursor.expect_lbrace("after the action name")?;
-            let mut body = Vec::new();
-            loop {
-                if cursor.eat_rbrace() {
-                    break;
-                }
-                if cursor.is_eof() {
-                    bail!("unclosed action `{name}`");
-                }
-                body.push(parse_assignment(&mut cursor)?);
-            }
+            let body = parse_block(&mut cursor)?;
             if body.is_empty() {
-                bail!("action `{name}` has no assignments");
+                bail!("action `{name}` has no statements");
             }
             actions.insert(name, body);
         }
@@ -168,8 +332,8 @@ impl Script {
             assignment.expr.collect_vars(&mut references);
         }
         for body in actions.values() {
-            for assignment in body {
-                assignment.expr.collect_vars(&mut references);
+            for statement in body {
+                collect_statement_vars(statement, &mut references);
             }
         }
         for name in &references {
@@ -186,6 +350,65 @@ impl Script {
     }
 }
 
+fn collect_statement_vars(statement: &Statement, vars: &mut HashSet<String>) {
+    match statement {
+        Statement::Assign(assignment) => assignment.expr.collect_vars(vars),
+        Statement::If {
+            condition,
+            then_body,
+            else_body,
+        } => {
+            condition.collect_vars(vars);
+            for statement in then_body {
+                collect_statement_vars(statement, vars);
+            }
+            for statement in else_body {
+                collect_statement_vars(statement, vars);
+            }
+        }
+    }
+}
+
+fn parse_block(cursor: &mut Cursor) -> Result<Vec<Statement>> {
+    cursor.expect_lbrace("a block")?;
+    let mut statements = Vec::new();
+    loop {
+        if cursor.eat_rbrace() {
+            break;
+        }
+        if cursor.is_eof() {
+            bail!("unclosed block");
+        }
+        statements.push(parse_statement(cursor)?);
+    }
+    Ok(statements)
+}
+
+fn parse_statement(cursor: &mut Cursor) -> Result<Statement> {
+    let is_if = matches!(cursor.peek_kind(), Some(TokenKind::Ident(word)) if word == "if");
+    if is_if {
+        cursor.bump();
+        let condition = parse_expr(cursor)?;
+        let then_body = parse_block(cursor)?;
+        let else_body = if matches!(
+            cursor.peek_kind(),
+            Some(TokenKind::Ident(word)) if word == "else"
+        ) {
+            cursor.bump();
+            parse_block(cursor)?
+        } else {
+            Vec::new()
+        };
+        Ok(Statement::If {
+            condition,
+            then_body,
+            else_body,
+        })
+    } else {
+        Ok(Statement::Assign(parse_assignment(cursor)?))
+    }
+}
+
 fn parse_assignment(cursor: &mut Cursor) -> Result<Assignment> {
     let (target, line) = cursor.expect_ident("a state variable")?;
     if !is_state_name(&target) {
@@ -197,7 +420,34 @@ fn parse_assignment(cursor: &mut Cursor) -> Result<Assignment> {
 }
 
 fn parse_expr(cursor: &mut Cursor) -> Result<Expr> {
-    parse_additive(cursor)
+    parse_comparison(cursor)
+}
+
+fn parse_comparison(cursor: &mut Cursor) -> Result<Expr> {
+    let mut expr = parse_additive(cursor)?;
+    loop {
+        let operator = match cursor.peek_kind() {
+            Some(TokenKind::EqEq) => "==",
+            Some(TokenKind::Ne) => "!=",
+            Some(TokenKind::Lt) => "<",
+            Some(TokenKind::Le) => "<=",
+            Some(TokenKind::Gt) => ">",
+            Some(TokenKind::Ge) => ">=",
+            _ => break,
+        };
+        cursor.bump();
+        let right = parse_additive(cursor)?;
+        expr = match operator {
+            "==" => Expr::Eq(Box::new(expr), Box::new(right)),
+            "!=" => Expr::Ne(Box::new(expr), Box::new(right)),
+            "<" => Expr::Lt(Box::new(expr), Box::new(right)),
+            "<=" => Expr::Le(Box::new(expr), Box::new(right)),
+            ">" => Expr::Gt(Box::new(expr), Box::new(right)),
+            ">=" => Expr::Ge(Box::new(expr), Box::new(right)),
+            _ => unreachable!(),
+        };
+    }
+    Ok(expr)
 }
 
 fn parse_additive(cursor: &mut Cursor) -> Result<Expr> {
@@ -263,13 +513,25 @@ fn parse_primary(cursor: &mut Cursor) -> Result<Expr> {
                     .parse::<i64>()
                     .with_context(|| format!("line {line}: invalid integer `{word}`"))?;
                 Ok(Expr::Int(value))
+            } else if word == "true" {
+                cursor.bump();
+                Ok(Expr::Bool(true))
+            } else if word == "false" {
+                cursor.bump();
+                Ok(Expr::Bool(false))
             } else if is_state_name(&word) {
                 cursor.bump();
-                Ok(Expr::Var(word))
+                if matches!(cursor.peek_kind(), Some(TokenKind::LParen)) {
+                    parse_call(word, cursor)
+                } else {
+                    Ok(Expr::Var(word))
+                }
             } else {
                 bail!("line {line}: invalid value `{word}` in expression");
             }
         }
+        Some(TokenKind::Str(_)) => Ok(Expr::Text(cursor.expect_string("a text literal")?.0)),
+        Some(TokenKind::LBracket) => parse_list_literal(cursor),
         Some(TokenKind::LParen) => {
             cursor.bump();
             let expr = parse_expr(cursor)?;
@@ -281,9 +543,42 @@ fn parse_primary(cursor: &mut Cursor) -> Result<Expr> {
     }
 }
 
+fn parse_list_literal(cursor: &mut Cursor) -> Result<Expr> {
+    cursor.bump(); // [
+    let mut items = Vec::new();
+    if matches!(cursor.peek_kind(), Some(TokenKind::RBracket)) {
+        cursor.bump();
+        return Ok(Expr::List(items));
+    }
+    items.push(parse_expr(cursor)?);
+    while matches!(cursor.peek_kind(), Some(TokenKind::Comma)) {
+        cursor.bump();
+        items.push(parse_expr(cursor)?);
+    }
+    expect_rbracket(cursor)?;
+    Ok(Expr::List(items))
+}
+
+fn parse_call(name: String, cursor: &mut Cursor) -> Result<Expr> {
+    if !matches!(name.as_str(), "len" | "append" | "remove") {
+        bail!("unknown function `{name}`");
+    }
+    cursor.bump(); // (
+    let mut args = Vec::new();
+    if !matches!(cursor.peek_kind(), Some(TokenKind::RParen)) {
+        args.push(parse_expr(cursor)?);
+        while matches!(cursor.peek_kind(), Some(TokenKind::Comma)) {
+            cursor.bump();
+            args.push(parse_expr(cursor)?);
+        }
+    }
+    expect_rparen(cursor)?;
+    Ok(Expr::Call { name, args })
+}
+
 fn expect_equals(cursor: &mut Cursor) -> Result<()> {
     match cursor.bump() {
-        Some(crate::lexer::Token {
+        Some(Token {
             kind: TokenKind::Equals,
             ..
         }) => Ok(()),
@@ -294,7 +589,7 @@ fn expect_equals(cursor: &mut Cursor) -> Result<()> {
 
 fn expect_rparen(cursor: &mut Cursor) -> Result<()> {
     match cursor.bump() {
-        Some(crate::lexer::Token {
+        Some(Token {
             kind: TokenKind::RParen,
             ..
         }) => Ok(()),
@@ -303,7 +598,21 @@ fn expect_rparen(cursor: &mut Cursor) -> Result<()> {
     }
 }
 
+fn expect_rbracket(cursor: &mut Cursor) -> Result<()> {
+    match cursor.bump() {
+        Some(Token {
+            kind: TokenKind::RBracket,
+            ..
+        }) => Ok(()),
+        Some(token) => bail!("line {}: expected `]`", token.line),
+        None => bail!("unexpected end of file; expected `]`"),
+    }
+}
+
 fn is_state_name(name: &str) -> bool {
+    if matches!(name, "if" | "else" | "true" | "false" | "state" | "action") {
+        return false;
+    }
     let mut chars = name.chars();
     match chars.next() {
         Some(first) if first.is_ascii_alphabetic() || first == '_' => {}
@@ -314,8 +623,8 @@ fn is_state_name(name: &str) -> bool {
 
 #[derive(Debug, Clone, Default)]
 pub struct Runtime {
-    values: HashMap<String, i64>,
-    actions: HashMap<String, Vec<Assignment>>,
+    values: HashMap<String, Value>,
+    actions: HashMap<String, Vec<Statement>>,
 }
 
 impl Runtime {
@@ -339,28 +648,72 @@ impl Runtime {
         })
     }
 
-    pub fn value(&self, name: &str) -> Option<i64> {
-        self.values.get(name).copied()
+    pub fn value(&self, name: &str) -> Option<&Value> {
+        self.values.get(name)
+    }
+
+    pub fn value_mut(&mut self, name: &str) -> Option<&mut Value> {
+        self.values.get_mut(name)
+    }
+
+    pub fn int(&self, name: &str) -> Option<i64> {
+        match self.values.get(name) {
+            Some(Value::Int(value)) => Some(*value),
+            _ => None,
+        }
     }
 
     pub fn has_action(&self, name: &str) -> bool {
         self.actions.contains_key(name)
     }
 
+    pub fn set_int(&mut self, name: &str, value: i64) -> Result<()> {
+        match self.values.get_mut(name) {
+            Some(Value::Int(slot)) => {
+                *slot = value;
+                Ok(())
+            }
+            Some(other) => bail!(
+                "state variable `{name}` is {}, not an integer",
+                other.type_name()
+            ),
+            None => bail!("unknown state variable `{name}`"),
+        }
+    }
+
     pub fn perform(&mut self, name: &str) -> Result<()> {
-        let Some(assignments) = self.actions.get(name).cloned() else {
+        let Some(statements) = self.actions.get(name).cloned() else {
             bail!("unknown action `{name}`");
         };
 
         let mut next = self.values.clone();
-        for assignment in &assignments {
-            let value = assignment.expr.eval(&next).with_context(|| {
-                format!("action `{name}` setting state `{}`", assignment.target)
-            })?;
-            next.insert(assignment.target.clone(), value);
+        for statement in &statements {
+            execute_statement(statement, &mut next).with_context(|| format!("action `{name}`"))?;
         }
         self.values = next;
         Ok(())
+    }
+}
+
+fn execute_statement(statement: &Statement, state: &mut HashMap<String, Value>) -> Result<()> {
+    match statement {
+        Statement::Assign(assignment) => {
+            let value = assignment.expr.eval(state)?;
+            state.insert(assignment.target.clone(), value);
+            Ok(())
+        }
+        Statement::If {
+            condition,
+            then_body,
+            else_body,
+        } => {
+            let condition = expect_bool(&condition.eval(state)?, "`if` condition")?;
+            let branch = if condition { then_body } else { else_body };
+            for statement in branch {
+                execute_statement(statement, state)?;
+            }
+            Ok(())
+        }
     }
 }
 
@@ -386,6 +739,31 @@ mod tests {
         }
     "#;
 
+    const TODO: &str = r#"
+        state {
+            draft = ""
+            todos = []
+            selected = -1
+        }
+
+        action "add" {
+            if draft != "" {
+                todos = append(todos, draft)
+                draft = ""
+                selected = len(todos) - 1
+            }
+        }
+
+        action "delete" {
+            if selected >= 0 {
+                if selected < len(todos) {
+                    todos = remove(todos, selected)
+                    selected = -1
+                }
+            }
+        }
+    "#;
+
     #[test]
     fn parses_and_runs_counter_actions() {
         let script = Script::parse(COUNTER).unwrap();
@@ -394,14 +772,14 @@ mod tests {
         assert!(script.has_action("reset"));
 
         let mut runtime = Runtime::from_script(Some(&script)).unwrap();
-        assert_eq!(runtime.value("count"), Some(0));
+        assert_eq!(runtime.int("count"), Some(0));
         runtime.perform("increment").unwrap();
         runtime.perform("increment").unwrap();
-        assert_eq!(runtime.value("count"), Some(2));
+        assert_eq!(runtime.int("count"), Some(2));
         runtime.perform("decrement").unwrap();
-        assert_eq!(runtime.value("count"), Some(1));
+        assert_eq!(runtime.int("count"), Some(1));
         runtime.perform("reset").unwrap();
-        assert_eq!(runtime.value("count"), Some(0));
+        assert_eq!(runtime.int("count"), Some(0));
     }
 
     #[test]
@@ -419,8 +797,8 @@ mod tests {
         )
         .unwrap();
         let runtime = Runtime::from_script(Some(&script)).unwrap();
-        assert_eq!(runtime.value("result"), Some(14));
-        assert_eq!(runtime.value("grouped"), Some(20));
+        assert_eq!(runtime.int("result"), Some(14));
+        assert_eq!(runtime.int("grouped"), Some(20));
     }
 
     #[test]
@@ -434,5 +812,41 @@ mod tests {
         )
         .unwrap_err();
         assert!(error.to_string().contains("unknown state variable"));
+    }
+
+    #[test]
+    fn todo_script_adds_and_deletes_text_items() {
+        let script = Script::parse(TODO).unwrap();
+        let mut runtime = Runtime::from_script(Some(&script)).unwrap();
+
+        if let Some(Value::Text(draft)) = runtime.value_mut("draft") {
+            *draft = "Buy milk".to_owned();
+        }
+        runtime.perform("add").unwrap();
+        assert_eq!(
+            runtime.value("todos"),
+            Some(&Value::List(vec![Value::Text("Buy milk".into())]))
+        );
+        assert_eq!(runtime.int("selected"), Some(0));
+
+        runtime.perform("add").unwrap(); // empty draft is ignored
+        assert_eq!(
+            runtime.value("todos"),
+            Some(&Value::List(vec![Value::Text("Buy milk".into())]))
+        );
+
+        if let Some(Value::Text(draft)) = runtime.value_mut("draft") {
+            *draft = "Walk dog".to_owned();
+        }
+        runtime.perform("add").unwrap();
+        assert_eq!(runtime.int("selected"), Some(1));
+        assert_eq!(runtime.value("todos").unwrap().type_name(), "list");
+
+        runtime.perform("delete").unwrap();
+        assert_eq!(
+            runtime.value("todos"),
+            Some(&Value::List(vec![Value::Text("Buy milk".into())]))
+        );
+        assert_eq!(runtime.int("selected"), Some(-1));
     }
 }

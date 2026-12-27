@@ -35,6 +35,7 @@ A piece document collects its responsibilities, vocabulary, accepted boundaries,
 | [Prototype 0 — Hello World](prototype-0.md) | The first local APX/APL/APF vertical slice and its provisional formats | Prototype |
 | [Prototype 0 design notes](prototype-0-design.md) | Why the first AppLayout and AppFormat syntax was designed this way: constraints, influences, rejected alternatives | Prototype notes |
 | [Prototype 1 — Counter](prototype-1.md) | State, named Actions, buttons/bindings, and the first AppScript | Prototype |
+| [Prototype 2 — ToDo](prototype-2.md) | TextField, List, text/list values, conditionals, selection | Prototype |
 
 ## Status key
 
