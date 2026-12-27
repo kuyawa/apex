@@ -1,0 +1,16 @@
+{
+  "schema": "apx-proto-0",
+  "id": "dev.apex.hello",
+  "name": "Hello",
+  "version": "0.1.0",
+  "window": {
+    "title": "Hello — APEX",
+    "width": 640,
+    "height": 360
+  },
+  "entry": {
+    "layout": "layout.apl",
+    "format": "format.apf"
+  },
+  "permissions": []
+}

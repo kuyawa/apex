@@ -5,6 +5,8 @@
 **General record:** [ARCHITECTURE.md](../ARCHITECTURE.md) — ADR-001, ADR-003, ADR-005  
 **Related:** [AppView](AppView.md) · [AppLayout](AppLayout.md) · [AppScript](AppScript.md) · [AppModules](AppModules.md)
 
+**Prototype 0:** [syntax](prototype-0.md) · [design rationale](prototype-0-design.md)
+
 ## Purpose
 
 AppFormat describes the **appearance** of an app: themes, control states, design tokens, and formatting. Appearance is separate from structure (APL) and behavior (AppView/APS).

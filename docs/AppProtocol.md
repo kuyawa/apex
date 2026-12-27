@@ -2,8 +2,8 @@
 
 **Status:** Research notes — no wire protocol is designed or accepted  
 **Piece:** `app://` address resolution and delivery of APX packages, modules, and resources  
-**General record:** [ARCHITECTURE.md](../ARCHITECTURE.md) — ADR-005, ADR-006, ADR-007, ADR-010  
-**Related:** [AppBrowser](AppBrowser.md) · [AppPackage](AppPackage.md) · [AppModules](AppModules.md) · [AppView](AppView.md) · [AppCapabilities](AppCapabilities.md)
+**General record:** [ARCHITECTURE.md](../ARCHITECTURE.md) — ADR-005, ADR-006, ADR-007, ADR-010, ADR-014  
+**Related:** [AppBrowser](AppBrowser.md) · [AppPackage](AppPackage.md) · [AppModules](AppModules.md) · [AppView](AppView.md) · [AppCapabilities](AppCapabilities.md) · [AppResources](AppResources.md)
 
 ## Purpose
 
@@ -108,6 +108,7 @@ These are things a protocol might need to cover. None is a settled design.
 
 - A static host must continue to work for the same APX.
 - Enhanced support should be negotiated, not assumed; fall back to ordinary HTTPS delivery when it is absent.
+- Size, count, and decompression limits are enforced on the actual byte stream; see [AppResources](AppResources.md) for the per-package safeguards.
 - Existing web building blocks to weigh before adding new machinery: HTTP range requests, HTTP/2 and HTTP/3 multiplexing, caching and CDN behavior, WebSocket, and WebTransport's streams and datagrams.
 - The case for a dedicated protocol must name what those building blocks cannot cover for apps. This is the research question for the next protocol pass.
 

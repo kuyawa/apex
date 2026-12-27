@@ -2,8 +2,8 @@
 
 **Status:** Seed  
 **Artifact:** APX (`.apx`)  
-**General record:** [ARCHITECTURE.md](../ARCHITECTURE.md) — ADR-005, ADR-007, ADR-009, ADR-010, ADR-011  
-**Related:** [AppModules](AppModules.md) · [AppLayout](AppLayout.md) · [AppFormat](AppFormat.md) · [AppScript](AppScript.md) · [AppProtocol](AppProtocol.md) · [AppCapabilities](AppCapabilities.md) · [AppInfo](AppInfo.md)
+**General record:** [ARCHITECTURE.md](../ARCHITECTURE.md) — ADR-005, ADR-007, ADR-009, ADR-010, ADR-011, ADR-014  
+**Related:** [AppModules](AppModules.md) · [AppLayout](AppLayout.md) · [AppFormat](AppFormat.md) · [AppScript](AppScript.md) · [AppProtocol](AppProtocol.md) · [AppCapabilities](AppCapabilities.md) · [AppInfo](AppInfo.md) · [AppResources](AppResources.md)
 
 ## Purpose
 

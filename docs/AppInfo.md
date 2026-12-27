@@ -2,8 +2,8 @@
 
 **Status:** Working draft  
 **Piece:** Runtime-owned identity, provenance, install-state, and permission UI  
-**General record:** [ARCHITECTURE.md](../ARCHITECTURE.md) — ADR-008, ADR-009, ADR-010, ADR-011  
-**Related:** [AppBrowser](AppBrowser.md) · [AppView](AppView.md) · [AppCapabilities](AppCapabilities.md) · [AppPackage](AppPackage.md) · [AppProtocol](AppProtocol.md)
+**General record:** [ARCHITECTURE.md](../ARCHITECTURE.md) — ADR-008, ADR-009, ADR-010, ADR-011, ADR-014  
+**Related:** [AppBrowser](AppBrowser.md) · [AppView](AppView.md) · [AppCapabilities](AppCapabilities.md) · [AppPackage](AppPackage.md) · [AppProtocol](AppProtocol.md) · [AppResources](AppResources.md)
 
 ## Purpose
 
@@ -21,7 +21,7 @@ This is the working specification for ADR-011. It is runtime UI, not an app feat
 
 ## The three surfaces
 
-1. **Pre-open card (Navigator).** After resolving an app URL or selecting an uninstalled local APX, Navigator shows the app's identity, source, signer state, and requested permissions before the app opens. Open, Install, and Cancel are the available decisions. For an already installed app it shows the installed state and offers Open and App Info.
+1. **Pre-open card (Navigator).** After resolving an app URL or selecting an uninstalled local APX, Navigator shows the app's identity, source, signer state, requested permissions, download size, and free-space requirement before the app opens. Open, Install, and Cancel are the available decisions. For an already installed app it shows the installed state and offers Open and App Info.
 2. **Trust chip (App mode).** In the app's window chrome, always visible to the user and unavailable to app content: app icon and name, source host, signer state, Installed or Temporary state, and a permission indicator. Activating it opens App Info. It is the app-mode equivalent of the browser's lock icon.
 3. **App Info.** The full, canonical view of what the user is running and what it can access. It is available for installed and temporary apps, local and remote.
 
@@ -32,7 +32,7 @@ This is the working specification for ADR-011. It is runtime UI, not an app feat
 | **Identity** | App name and icon; canonical app URL; source host; publisher/signer and verification state; app version. |
 | **State** | Installed or Temporary; where it came from; update channel when installed. |
 | **Permissions** | Every requested capability, grouped by purpose where the manifest supplies one; current grant state; session-scoped or persistent; controls to grant or revoke; whether a permission is required or optional. |
-| **Storage and data** | Storage used; temporary or persistent; Clear data. For an app backed by a remote service, a separate statement of what the remote service receives, distinct from local device permissions. |
+| **Storage and data** | Package/download size; storage used; temporary or persistent; Clear data. For an app backed by a remote service, a separate statement of what the remote service receives, distinct from local device permissions. |
 | **Actions** | Install or Update; Open when relevant; Remove/Uninstall; Discard for a temporary run. |
 
 ## Interaction rules
@@ -60,3 +60,4 @@ This is the working specification for ADR-011. It is runtime UI, not an app feat
 - The wording for remote-service data statements and how much detail is practical.
 - Accessibility, keyboard access, and localization of the trust UI.
 - How the runtime conveys a temporary run's pending discard and the consequences of installing.
+- How download-size estimates and large-download confirmations are displayed; thresholds are specified with [AppResources](AppResources.md).

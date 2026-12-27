@@ -1,7 +1,7 @@
 # APEX — Architecture Record
 
 **Status:** Living document  
-**Last updated:** 2026-12-25  
+**Last updated:** 2026-12-26  
 **Source brief:** [apex.txt](apex.txt)  
 **Piece documents:** [docs/README.md](docs/README.md)
 
@@ -41,6 +41,8 @@ The web is the model, not the target. APEX borrows what browsers proved — reac
 | **[AppProtocol](docs/AppProtocol.md)** | `app://` addressing and delivery of packages, modules, and resources. Ordinary web hosting is the baseline; an app-aware protocol is open research. |
 | **[Capability layer](docs/AppCapabilities.md)** | Runtime broker that mediates all access to files, network, devices, clipboard, notifications, OS services, and data. |
 | **[AppInfo](docs/AppInfo.md)** | Runtime-owned trust surface: pre-open card, trust chip, and the full App Info view. |
+
+APEX is an open standard, not a single browser. The specification and conformance suite are the durable contract; our AppBrowser is the reference implementation, and any party may build another conforming AppBrowser. See [docs/standards.md](docs/standards.md) and ADR-013.
 
 ```
 app://example.com/todo.apx
@@ -195,6 +197,30 @@ For an installed app, grants attach to the app identity. For a temporary run the
 
 **Consequences.** Current architecture and piece documentation use AppLayout and [docs/AppLayout.md](docs/AppLayout.md). AppMarkup remains only as historical terminology in this ADR and the piece document's former-name note. APL syntax and authoring model remain open.
 
+### ADR-013 — APEX is an open standard with independent AppBrowser implementations
+
+**Status:** Accepted
+
+**Decision.** APEX is defined by a public specification and conformance suite, not by our AppBrowser. Any party may build an AppBrowser that implements the standard. Our AppBrowser is the reference implementation. App identity and behavior belong to the APX and the APEX contracts, not to a storefront or one runtime implementation. Independent implementations are not required to use our engine or runtime code.
+
+The standard covers APX/APM packaging and identity, APL/APF/APS semantics, AppView behavior and control contracts, capability semantics, `app://` addressing and delivery, and compatibility versioning. Implementation language, rendering technology, window chrome, Navigator UI, tooling, and storefront experience remain implementation freedom.
+
+**Why.** The web's openness comes from a public, testable contract that multiple independent engines can implement. If APEX is to be universal in the same sense, its app contract must outlive any one implementation, storefront, or platform host. Third parties can then reach platforms we have not, and apps can keep running through changes of implementation or distribution.
+
+**Consequences.** Specifications and conformance tests are first-class deliverables from day one, not documentation written after the code. "APEX-compatible" must be testable through a fair process. Compatibility and security trust are separate signals. Governance should move toward a neutral process as adoption grows. Details and open questions are in [docs/standards.md](docs/standards.md).
+
+### ADR-014 — Resource limits are quotas and consent, not capabilities
+
+**Status:** Accepted
+
+**Decision.** APEX separates security capabilities from resource limits. Capabilities grant authority over protected resources. Quotas are hard runtime and platform limits on resources — package and manifest size, module and resource counts, decompressed size, downloaded bytes, storage, memory, CPU, network bandwidth, background work, and related costs. One-off consent confirms a specific costly operation, such as a large download, but cannot waive hard quotas or capability rules.
+
+All size and count declarations are untrusted. The runtime enforces limits on actual bytes and operations: it rejects over-limit transfers, validates package structures and hashes, reserves storage, cleans up failed or cancelled downloads, and prevents an app from raising its own quota. The standard defines mandatory baseline limits and enforcement points; hosts may be stricter. A host or user may choose a larger allowance for a particular package as host policy, never as an APX permission.
+
+**Why.** A resource-exhaustion attack is not an authorization request. Asking a user to approve "10 TB" would make safety depend on a click, while a server can lie about its size anyway. The device must be protected even when the user consents to a costly action.
+
+**Consequences.** Resource use is not a capability named "download" or "size". App Info should surface package/download size, storage needs, and large-download confirmations. Large legitimate assets are optional signed modules/resources loaded under the same quotas. Details and open numeric limits are in [docs/AppResources.md](docs/AppResources.md).
+
 ## First milestone
 
 The first proof of the architecture is one complete loop:
@@ -221,6 +247,8 @@ These are not yet decided. Each should become an ADR when settled.
 - **Temporary and installed details.** Default behavior for URL opens, data migration and permission promotion on install, recents retention, and cleanup UX.
 - **Navigator implementation.** Whether Navigator is built with AppView as a trusted built-in app.
 - **Platform hosts.** OS integration and window policy on each target platform, and the order in which hosts are built.
+- **Standards governance and conformance.** Normative specification form, conformance-suite maintenance, rules for the APEX-compatible mark, visual determinism, security signals, and eventual neutral governance.
+- **Resource limits and quotas.** Baseline numeric limits, quota accounting, confirmation thresholds, storage eviction, and how quota failures are surfaced.
 
 ### Delivery-protocol inputs already identified
 
@@ -235,3 +263,5 @@ These are use cases to return to when the `app://` delivery protocol is discusse
 - **2026-12-25** — Noted games as a use case and requirement input for the future `app://` delivery-protocol discussion.
 - **2026-12-25** — Split piece-level knowledge into [docs/](docs/README.md). Added AppProtocol research notes and the initial piece documents. Moved the detailed App Info specification to [docs/AppInfo.md](docs/AppInfo.md).
 - **2026-12-25** — Renamed AppMarkup to AppLayout (ADR-012). `.apl` is unchanged; APL syntax and authoring model remain open.
+- **2026-12-25** — Made APEX an open standard with independent AppBrowser implementations (ADR-013) and added the [standards](docs/standards.md) working draft.
+- **2026-12-26** — Recorded resource governance as quotas and consent rather than capabilities (ADR-014) and added the [AppResources](docs/AppResources.md) working draft.

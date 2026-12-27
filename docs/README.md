@@ -21,6 +21,20 @@ A piece document collects its responsibilities, vocabulary, accepted boundaries,
 | [AppInfo](AppInfo.md) | Trust surface / App Info | Pre-open card, trust chip, App Info | Working draft |
 | [AppProtocol](AppProtocol.md) | `app://` | Address resolution and app-aware delivery | Research notes |
 
+## Cross-cutting documents
+
+| Document | Covers | Status |
+|---|---|---|
+| [Standards](standards.md) | The APEX open standard, conformance, multiple AppBrowsers, governance | Working draft |
+| [AppResources](AppResources.md) | Resource limits, quotas, consent, untrusted sizes, download and storage safeguards | Working draft |
+
+## Prototype specifications
+
+| Document | Covers | Status |
+|---|---|---|
+| [Prototype 0 — Hello World](prototype-0.md) | The first local APX/APL/APF vertical slice and its provisional formats | Prototype |
+| [Prototype 0 design notes](prototype-0-design.md) | Why the first AppLayout and AppFormat syntax was designed this way: constraints, influences, rejected alternatives | Prototype notes |
+
 ## Status key
 
 - **Seed** — the piece's responsibility and accepted boundaries are recorded; its detailed design has not been developed yet.

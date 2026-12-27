@@ -6,6 +6,8 @@
 **General record:** [ARCHITECTURE.md](../ARCHITECTURE.md) — ADR-001, ADR-004, ADR-005, ADR-012  
 **Related:** [AppView](AppView.md) · [AppFormat](AppFormat.md) · [AppScript](AppScript.md) · [AppModules](AppModules.md)
 
+**Prototype 0:** [syntax](prototype-0.md) · [design rationale](prototype-0-design.md)
+
 ## Purpose
 
 AppLayout describes the **layout and structure** of an app's scenes and AppView controls. It is declarative and app-native; it is not HTML and does not describe a document. The name deliberately avoids "markup": APL is not assumed to be tag-based, and its form is still open.

@@ -2,8 +2,8 @@
 
 **Status:** Seed  
 **Piece:** Sandbox, permissions, and the runtime capability broker  
-**General record:** [ARCHITECTURE.md](../ARCHITECTURE.md) — ADR-009, ADR-010, ADR-011  
-**Related:** [AppInfo](AppInfo.md) · [AppPackage](AppPackage.md) · [AppModules](AppModules.md) · [AppScript](AppScript.md) · [AppProtocol](AppProtocol.md)
+**General record:** [ARCHITECTURE.md](../ARCHITECTURE.md) — ADR-009, ADR-010, ADR-011, ADR-014  
+**Related:** [AppInfo](AppInfo.md) · [AppPackage](AppPackage.md) · [AppModules](AppModules.md) · [AppScript](AppScript.md) · [AppProtocol](AppProtocol.md) · [AppResources](AppResources.md)
 
 ## Purpose
 
@@ -16,6 +16,8 @@ The capability layer makes every APEX app sandboxed and restricted. It mediates 
 - **Modules cannot escalate.** A module declares the capabilities it uses, but effective access is bounded by both the app grant and the module declaration. Revocation applies to the entire app and its modules.
 - **Visible and revocable.** Current grants are shown in [AppInfo](AppInfo.md), with controls to grant or revoke. A module requesting more access later is a request to the app, never a silent change.
 - **Runtime-owned.** The security model belongs to the runtime, not to each app. The app cannot draw over or imitate permission UI.
+
+Not every limit is a capability: resource quotas, download limits, and storage budgets are enforced separately and are not manifest permissions. See [AppResources](AppResources.md).
 
 ## Capability areas mentioned so far
 
