@@ -6,6 +6,8 @@
 
 **Design rationale:** [Prototype 0 — Design Notes for AppLayout and AppFormat](prototype-0-design.md)
 
+**Next:** [Prototype 1 — Counter](prototype-1.md) adds AppScript, buttons, bindings, and state.
+
 ## Goal
 
 The first working end-to-end APEX slice: a local `.apx` package opens in an AppBrowser window and displays one AppView label centered in the window.

@@ -7,6 +7,9 @@ pub enum LayoutKind {
     Scene,
     Center,
     Label,
+    Stack,
+    Row,
+    Button,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -14,6 +17,8 @@ pub struct LayoutNode {
     pub kind: LayoutKind,
     pub text: Option<String>,
     pub format: Option<String>,
+    pub bind: Option<String>,
+    pub action: Option<String>,
     pub children: Vec<LayoutNode>,
 }
 
@@ -24,12 +29,42 @@ impl LayoutNode {
         result
     }
 
+    pub fn referenced_bindings(&self) -> Vec<&str> {
+        let mut result = Vec::new();
+        self.collect_bindings(&mut result);
+        result
+    }
+
+    pub fn referenced_actions(&self) -> Vec<&str> {
+        let mut result = Vec::new();
+        self.collect_actions(&mut result);
+        result
+    }
+
     fn collect_formats<'a>(&'a self, result: &mut Vec<&'a str>) {
         if let Some(name) = &self.format {
             result.push(name);
         }
         for child in &self.children {
             child.collect_formats(result);
+        }
+    }
+
+    fn collect_bindings<'a>(&'a self, result: &mut Vec<&'a str>) {
+        if let Some(name) = &self.bind {
+            result.push(name);
+        }
+        for child in &self.children {
+            child.collect_bindings(result);
+        }
+    }
+
+    fn collect_actions<'a>(&'a self, result: &mut Vec<&'a str>) {
+        if let Some(name) = &self.action {
+            result.push(name);
+        }
+        for child in &self.children {
+            child.collect_actions(result);
         }
     }
 }
@@ -65,6 +100,9 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         "scene" => LayoutKind::Scene,
         "center" => LayoutKind::Center,
         "label" => LayoutKind::Label,
+        "stack" => LayoutKind::Stack,
+        "row" => LayoutKind::Row,
+        "button" => LayoutKind::Button,
         _ => bail!("line {line}: unknown layout node `{word}`"),
     };
 
@@ -75,6 +113,8 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
     };
 
     let mut format = None;
+    let mut bind = None;
+    let mut action = None;
     let mut children = Vec::new();
     let has_block = cursor.eat_lbrace();
 
@@ -85,26 +125,52 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                     cursor.bump();
                     break;
                 }
-                Some(TokenKind::Ident(current)) if current == "format" => {
-                    let (_, property_line) = cursor.expect_ident("`format`")?;
-                    let (name, value_line) = cursor.expect_string("a format name")?;
-                    if format.is_some() {
-                        bail!("line {value_line}: duplicate `format` on `{word}`");
+                Some(TokenKind::Ident(current)) => {
+                    let property = current.clone();
+                    match property.as_str() {
+                        "format" | "bind" | "action" => {
+                            let (_, property_line) = cursor.expect_ident("a node property")?;
+                            let (value, _) =
+                                cursor.expect_string("a string value for the property")?;
+                            match property.as_str() {
+                                "format" => {
+                                    if format.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `format` on `{word}`"
+                                        );
+                                    }
+                                    format = Some(value);
+                                }
+                                "bind" => {
+                                    if bind.is_some() {
+                                        bail!("line {property_line}: duplicate `bind` on `{word}`");
+                                    }
+                                    bind = Some(value);
+                                }
+                                "action" => {
+                                    if action.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `action` on `{word}`"
+                                        );
+                                    }
+                                    action = Some(value);
+                                }
+                                _ => unreachable!(),
+                            }
+                        }
+                        _ => children.push(parse_node(cursor)?),
                     }
-                    let _ = property_line;
-                    format = Some(name);
                 }
-                Some(TokenKind::Ident(_)) => children.push(parse_node(cursor)?),
                 Some(_) => {
                     let line = cursor.peek().map(|token| token.line).unwrap_or(0);
-                    bail!("line {line}: expected a child node or `format` property");
+                    bail!("line {line}: expected a child node or a property");
                 }
                 None => bail!("unclosed block for `{word}` beginning at line {line}"),
             }
         }
     }
 
-    if matches!(kind, LayoutKind::Scene | LayoutKind::Center) && !has_block {
+    if kind != LayoutKind::Label && !has_block {
         bail!("line {line}: `{word}` requires a block");
     }
 
@@ -112,6 +178,8 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         kind,
         text,
         format,
+        bind,
+        action,
         children,
     })
 }
@@ -122,6 +190,9 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             if node.text.is_some() {
                 bail!("`scene` does not take a text literal");
             }
+            if node.bind.is_some() || node.action.is_some() {
+                bail!("`scene` cannot have a `bind` or `action` property");
+            }
             if node.children.is_empty() {
                 bail!("`scene` has no children");
             }
@@ -131,18 +202,66 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
                 bail!("`center` does not take a text literal");
             }
             if node.format.is_some() {
-                bail!("`center` does not accept a `format` property in prototype 0");
+                bail!("`center` does not accept a `format` property");
+            }
+            if node.bind.is_some() || node.action.is_some() {
+                bail!("`center` cannot have a `bind` or `action` property");
             }
             if node.children.len() != 1 {
-                bail!("prototype 0 requires `center` to contain exactly one child");
+                bail!("`center` must contain exactly one child");
+            }
+        }
+        LayoutKind::Stack | LayoutKind::Row => {
+            let name = if node.kind == LayoutKind::Stack {
+                "stack"
+            } else {
+                "row"
+            };
+            if node.text.is_some() {
+                bail!("`{name}` does not take a text literal");
+            }
+            if node.format.is_some() {
+                bail!("`{name}` does not accept a `format` property");
+            }
+            if node.bind.is_some() || node.action.is_some() {
+                bail!("`{name}` cannot have a `bind` or `action` property");
+            }
+            if node.children.is_empty() {
+                bail!("`{name}` needs at least one child");
             }
         }
         LayoutKind::Label => {
-            if node.text.is_none() {
-                bail!("`label` requires a text literal");
-            }
             if !node.children.is_empty() {
                 bail!("`label` cannot contain child nodes");
+            }
+            if node.action.is_some() {
+                bail!("`label` cannot have an `action` property");
+            }
+            if node.text.is_none() == node.bind.is_none() {
+                bail!("`label` needs exactly one of a text literal or a `bind` property");
+            }
+            if let Some(binding) = &node.bind
+                && binding.trim().is_empty()
+            {
+                bail!("`label` cannot bind to an empty state name");
+            }
+        }
+        LayoutKind::Button => {
+            if node.text.is_none() {
+                bail!("`button` requires a text literal");
+            }
+            if node.bind.is_some() {
+                bail!("`button` cannot bind its caption in this prototype");
+            }
+            if !node.children.is_empty() {
+                bail!("`button` cannot contain child nodes");
+            }
+            if let Some(action) = &node.action {
+                if action.trim().is_empty() {
+                    bail!("`button` cannot use an empty action name");
+                }
+            } else {
+                bail!("`button` requires an `action` property");
             }
         }
     }
@@ -163,6 +282,37 @@ mod tests {
             center {
                 label "Hello, World!" {
                     format "title"
+                }
+            }
+        }
+    "#;
+
+    const COUNTER: &str = r#"
+        scene {
+            format "page"
+            center {
+                stack {
+                    label "Counter" {
+                        format "caption"
+                    }
+                    label {
+                        bind "count"
+                        format "number"
+                    }
+                    row {
+                        button "−1" {
+                            action "decrement"
+                            format "button"
+                        }
+                        button "Reset" {
+                            action "reset"
+                            format "button"
+                        }
+                        button "+1" {
+                            action "increment"
+                            format "button"
+                        }
+                    }
                 }
             }
         }
@@ -197,5 +347,30 @@ mod tests {
     fn rejects_a_missing_root_scene() {
         let error = parse(r#"label "no root""#).unwrap_err();
         assert!(error.to_string().contains("scene"));
+    }
+
+    #[test]
+    fn parses_counter_layout_with_bindings_and_actions() {
+        let root = parse(COUNTER).unwrap();
+        let stack = &root.children[0].children[0];
+        assert_eq!(stack.kind, LayoutKind::Stack);
+        assert_eq!(stack.children[0].text.as_deref(), Some("Counter"));
+        assert_eq!(stack.children[1].bind.as_deref(), Some("count"));
+        assert!(stack.children[1].text.is_none());
+        let row = &stack.children[2];
+        assert_eq!(row.kind, LayoutKind::Row);
+        assert_eq!(row.children.len(), 3);
+        assert_eq!(row.children[0].action.as_deref(), Some("decrement"));
+        assert_eq!(root.referenced_bindings(), vec!["count"]);
+        assert_eq!(
+            root.referenced_actions(),
+            vec!["decrement", "reset", "increment"]
+        );
+    }
+
+    #[test]
+    fn button_requires_an_action() {
+        let error = parse(r#"scene { button "Click" { format "button" } }"#).unwrap_err();
+        assert!(error.to_string().contains("action"));
     }
 }

@@ -1,6 +1,6 @@
 # APEX — Universal App Platform
 
-> Architecture decisions: [ARCHITECTURE.md](ARCHITECTURE.md) · Piece documentation: [docs/](docs/README.md) · Standards: [docs/standards.md](docs/standards.md) · Resource policy: [docs/AppResources.md](docs/AppResources.md) · Prototype 0: [docs/prototype-0.md](docs/prototype-0.md)
+> Architecture decisions: [ARCHITECTURE.md](ARCHITECTURE.md) · Piece documentation: [docs/](docs/README.md) · Standards: [docs/standards.md](docs/standards.md) · Resource policy: [docs/AppResources.md](docs/AppResources.md) · Prototypes: [0](docs/prototype-0.md) · [1](docs/prototype-1.md)
 
 ### The problem
 

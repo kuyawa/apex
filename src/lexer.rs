@@ -6,6 +6,13 @@ pub enum TokenKind {
     Str(String),
     LBrace,
     RBrace,
+    Equals,
+    Plus,
+    Minus,
+    Star,
+    Slash,
+    LParen,
+    RParen,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -112,6 +119,13 @@ fn describe(kind: &TokenKind) -> &'static str {
         TokenKind::Str(_) => "a string",
         TokenKind::LBrace => "`{`",
         TokenKind::RBrace => "`}`",
+        TokenKind::Equals => "`=`",
+        TokenKind::Plus => "`+`",
+        TokenKind::Minus => "`-`",
+        TokenKind::Star => "`*`",
+        TokenKind::Slash => "`/`",
+        TokenKind::LParen => "`(`",
+        TokenKind::RParen => "`)`",
     }
 }
 
@@ -145,6 +159,55 @@ pub fn lex(source: &str) -> Result<Vec<Token>> {
                 '}' => {
                     tokens.push(Token {
                         kind: TokenKind::RBrace,
+                        line: line_no,
+                    });
+                    i += 1;
+                }
+                '=' => {
+                    tokens.push(Token {
+                        kind: TokenKind::Equals,
+                        line: line_no,
+                    });
+                    i += 1;
+                }
+                '+' => {
+                    tokens.push(Token {
+                        kind: TokenKind::Plus,
+                        line: line_no,
+                    });
+                    i += 1;
+                }
+                '-' => {
+                    tokens.push(Token {
+                        kind: TokenKind::Minus,
+                        line: line_no,
+                    });
+                    i += 1;
+                }
+                '*' => {
+                    tokens.push(Token {
+                        kind: TokenKind::Star,
+                        line: line_no,
+                    });
+                    i += 1;
+                }
+                '/' => {
+                    tokens.push(Token {
+                        kind: TokenKind::Slash,
+                        line: line_no,
+                    });
+                    i += 1;
+                }
+                '(' => {
+                    tokens.push(Token {
+                        kind: TokenKind::LParen,
+                        line: line_no,
+                    });
+                    i += 1;
+                }
+                ')' => {
+                    tokens.push(Token {
+                        kind: TokenKind::RParen,
                         line: line_no,
                     });
                     i += 1;
@@ -192,7 +255,10 @@ pub fn lex(source: &str) -> Result<Vec<Token>> {
                     let start = i;
                     while i < chars.len()
                         && !chars[i].is_whitespace()
-                        && !matches!(chars[i], '{' | '}' | '"')
+                        && !matches!(
+                            chars[i],
+                            '{' | '}' | '"' | '=' | '+' | '-' | '*' | '/' | '(' | ')'
+                        )
                     {
                         i += 1;
                     }

@@ -3,6 +3,8 @@ use std::path::PathBuf;
 use anyhow::{Context, Result, bail};
 use apex_appbrowser::apf::Formats;
 use apex_appbrowser::apl::LayoutNode;
+use apex_appbrowser::apx::LoadedApp;
+use apex_appbrowser::script::Runtime;
 use apex_appbrowser::{apx, view};
 
 fn main() {
@@ -27,12 +29,18 @@ fn run() -> Result<()> {
     }
 
     let path = resolve_input(&input)?;
-    let app = apx::load_path(&path)?;
+    let LoadedApp {
+        manifest,
+        layout,
+        formats,
+        runtime,
+        ..
+    } = apx::load_path(&path)?;
 
-    let title = app.manifest.window.title.clone();
-    let app_id = app.manifest.id.clone();
-    let width = app.manifest.window.width as f32;
-    let height = app.manifest.window.height as f32;
+    let title = manifest.window.title.clone();
+    let app_id = manifest.id.clone();
+    let width = manifest.window.width as f32;
+    let height = manifest.window.height as f32;
 
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
@@ -44,8 +52,10 @@ fn run() -> Result<()> {
 
     let app_creator: eframe::AppCreator<'_> = Box::new(move |_creation_context| {
         Ok(Box::new(BrowserApp {
-            layout: app.layout,
-            formats: app.formats,
+            layout,
+            formats,
+            runtime,
+            initial_repaints: 2,
         }))
     });
 
@@ -57,11 +67,19 @@ fn run() -> Result<()> {
 struct BrowserApp {
     layout: LayoutNode,
     formats: Formats,
+    runtime: Runtime,
+    initial_repaints: u8,
 }
 
 impl eframe::App for BrowserApp {
     fn ui(&mut self, ui: &mut eframe::egui::Ui, _frame: &mut eframe::Frame) {
-        view::draw(ui, &self.layout, &self.formats);
+        view::draw(ui, &self.layout, &self.formats, &mut self.runtime);
+        // An egui Area starts with a hidden sizing pass. Ask for the follow-up
+        // frames it needs even though this otherwise-static app requests none.
+        if self.initial_repaints > 0 {
+            ui.ctx().request_repaint();
+            self.initial_repaints -= 1;
+        }
     }
 }
 
@@ -86,6 +104,6 @@ fn resolve_input(input: &str) -> Result<PathBuf> {
 
 fn usage() -> &'static str {
     "Usage: apex-appbrowser <path-to-apx | file:///absolute/path/to.apx>\n\n\
-     Prototype 0 opens a local APX in App mode.\n\
+     Prototype opens a local APX in App mode.\n\
      The Navigator, app:// addressing, permissions, and App Info are not implemented yet."
 }

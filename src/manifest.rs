@@ -3,7 +3,8 @@ use std::path::{Component, Path};
 use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 
-pub const SCHEMA: &str = "apx-proto-0";
+pub const SCHEMA_0: &str = "apx-proto-0";
+pub const SCHEMA_1: &str = "apx-proto-1";
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -31,6 +32,8 @@ pub struct WindowSpec {
 pub struct Entry {
     pub layout: String,
     pub format: String,
+    #[serde(default)]
+    pub script: Option<String>,
 }
 
 impl Manifest {
@@ -42,9 +45,9 @@ impl Manifest {
     }
 
     fn validate(&self) -> Result<()> {
-        if self.schema != SCHEMA {
+        if !matches!(self.schema.as_str(), SCHEMA_0 | SCHEMA_1) {
             bail!(
-                "unsupported manifest schema `{}`; expected `{SCHEMA}`",
+                "unsupported manifest schema `{}`; expected `{SCHEMA_0}` or `{SCHEMA_1}`",
                 self.schema
             );
         }
@@ -72,6 +75,12 @@ impl Manifest {
         }
         validate_relative_path(&self.entry.layout)?;
         validate_relative_path(&self.entry.format)?;
+        if let Some(script) = &self.entry.script {
+            validate_relative_path(script)?;
+            if self.schema == SCHEMA_0 {
+                bail!("`entry.script` requires manifest schema `{SCHEMA_1}`");
+            }
+        }
         if !self.permissions.is_empty() {
             bail!(
                 "prototype 0 does not implement capability enforcement and refuses apps that request permissions: {:?}",

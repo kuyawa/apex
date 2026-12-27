@@ -8,6 +8,7 @@ use zip::ZipArchive;
 use crate::apf::{self, Formats};
 use crate::apl::{self, LayoutNode};
 use crate::manifest::{self, Manifest};
+use crate::script::{Runtime, Script};
 
 pub const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
 pub const MAX_TEXT_BYTES: u64 = 1024 * 1024;
@@ -17,6 +18,7 @@ pub struct LoadedApp {
     pub manifest: Manifest,
     pub layout: LayoutNode,
     pub formats: Formats,
+    pub runtime: Runtime,
     pub source: PathBuf,
 }
 
@@ -48,9 +50,31 @@ pub fn load_path(path: &Path) -> Result<LoadedApp> {
     let formats =
         apf::parse(format_text).with_context(|| format!("parsing {}", manifest.entry.format))?;
 
+    let script = match &manifest.entry.script {
+        Some(path) => {
+            let script_bytes = read_package_file(&source, path, MAX_TEXT_BYTES)
+                .with_context(|| format!("reading {path}"))?;
+            let script_text = std::str::from_utf8(&script_bytes)
+                .with_context(|| format!("{path} is not valid UTF-8"))?;
+            Some(Script::parse(script_text).with_context(|| format!("parsing {path}"))?)
+        }
+        None => None,
+    };
+    let runtime = Runtime::from_script(script.as_ref()).context("initializing app state")?;
+
     for name in layout.referenced_formats() {
         if !formats.contains(name) {
             bail!("layout references undefined format `{name}`");
+        }
+    }
+    for binding in layout.referenced_bindings() {
+        if runtime.value(binding).is_none() {
+            bail!("layout binds to unknown state variable `{binding}`");
+        }
+    }
+    for action in layout.referenced_actions() {
+        if !runtime.has_action(action) {
+            bail!("layout references unknown action `{action}`");
         }
     }
 
@@ -58,6 +82,7 @@ pub fn load_path(path: &Path) -> Result<LoadedApp> {
         manifest,
         layout,
         formats,
+        runtime,
         source,
     })
 }

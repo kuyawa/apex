@@ -1,0 +1,19 @@
+format "page" {
+    background "#0b1220"
+}
+
+format "caption" {
+    color "#94a3b8"
+    size 18
+}
+
+format "number" {
+    color "#f8fafc"
+    size 88
+}
+
+format "button" {
+    background "#1e293b"
+    color "#e2e8f0"
+    size 20
+}

@@ -5,6 +5,8 @@
 **General record:** [ARCHITECTURE.md](../ARCHITECTURE.md) — ADR-001, ADR-004, ADR-005, ADR-010  
 **Related:** [AppView](AppView.md) · [AppLayout](AppLayout.md) · [AppFormat](AppFormat.md) · [AppModules](AppModules.md) · [AppCapabilities](AppCapabilities.md)
 
+**Prototype 1:** [syntax and runtime](prototype-1.md)
+
 ## Purpose
 
 AppScript is the app's **logic**: state, actions, and handlers. App code expresses what the app does rather than manipulating a document tree.
