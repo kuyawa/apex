@@ -6,7 +6,7 @@
 **General record:** [ARCHITECTURE.md](../ARCHITECTURE.md) — ADR-001, ADR-004, ADR-005, ADR-012  
 **Related:** [AppView](AppView.md) · [AppFormat](AppFormat.md) · [AppScript](AppScript.md) · [AppModules](AppModules.md)
 
-**Prototypes:** [0](prototype-0.md) · [0 design notes](prototype-0-design.md) · [1](prototype-1.md) · [2](prototype-2.md)
+**Prototypes:** [0](prototype-0.md) · [0 design notes](prototype-0-design.md) · [1](prototype-1.md) · [2](prototype-2.md) · [3](prototype-3.md) · [4](prototype-4.md) · [5](prototype-5.md)
 
 ## Purpose
 

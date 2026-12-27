@@ -1,39 +1,77 @@
-# AppLayout prototype 2 for the ToDo app.
+# AppLayout prototype 5: the full-window ToDo workspace.
 scene {
     format "page"
 
-    center {
-        stack {
+    screen {
+        header {
+            label "APEX  /  TASKS" {
+                format "eyebrow"
+            }
             label "ToDo" {
-                format "heading"
+                format "title"
             }
-
-            label "Type a task. Enter adds it." {
-                format "hint"
+            label "A clear list for a clear mind." {
+                format "subtitle"
             }
+        }
 
-            row {
-                textfield {
-                    bind "draft"
-                    placeholder "What needs doing?"
-                    submit "add"
-                    format "input"
+        row {
+            fill "true"
+            textfield {
+                bind "draft"
+                placeholder "What needs doing?"
+                submit "add"
+                fill "true"
+                format "input"
+            }
+            button "Add task" {
+                action "add"
+                format "add"
+            }
+        }
+
+        table {
+            bind "todos"
+            checked "done"
+            badge "priorities"
+            select "selected"
+            toggle "toggle"
+            cycle "cycle_priority"
+            delete "delete"
+            onselect "select"
+            empty "Nothing on your list yet."
+            format "table"
+        }
+
+        footer {
+            format "footer"
+            sides {
+                row {
+                    label {
+                        bind "remaining"
+                        format "count"
+                    }
+                    label "REMAINING" {
+                        format "footer_label"
+                    }
+                    label "CURRENT TASK" {
+                        format "footer_label"
+                    }
+                    label {
+                        bind "selection_message"
+                        format "selection"
+                    }
                 }
-                button "Add" {
-                    action "add"
-                    format "button"
+                row {
+                    button "Clear completed" {
+                        action "clear_completed"
+                        format "clear"
+                    }
+                    button "Delete selected" {
+                        action "delete"
+                        format "danger"
+                    }
                 }
-            }
-
-            list {
-                bind "todos"
-                select "selected"
-                format "list"
-            }
-
-            button "Delete selected" {
-                action "delete"
-                format "button"
             }
         }
     }

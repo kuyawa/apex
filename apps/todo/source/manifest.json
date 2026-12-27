@@ -5,8 +5,8 @@
   "version": "0.1.0",
   "window": {
     "title": "ToDo — APEX",
-    "width": 640,
-    "height": 520
+    "width": 1000,
+    "height": 700
   },
   "entry": {
     "layout": "layout.apl",

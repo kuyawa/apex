@@ -36,6 +36,9 @@ A piece document collects its responsibilities, vocabulary, accepted boundaries,
 | [Prototype 0 design notes](prototype-0-design.md) | Why the first AppLayout and AppFormat syntax was designed this way: constraints, influences, rejected alternatives | Prototype notes |
 | [Prototype 1 — Counter](prototype-1.md) | State, named Actions, buttons/bindings, and the first AppScript | Prototype |
 | [Prototype 2 — ToDo](prototype-2.md) | TextField, List, text/list values, conditionals, selection | Prototype |
+| [Prototype 3 — AppBrowser.app](prototype-3.md) | macOS app bundle, `.apx` file association, `app://` registration, local launch-event handling | Prototype |
+| [Prototype 4 — Checklist and full ToDo](prototype-4.md) | Checkbox list, keyboard selection, task actions, list built-ins | Prototype |
+| [Prototype 5 — ToDo workspace](prototype-5.md) | Screen shell, Table, Sides, fill sizing, priority badges, showcase visual design | Prototype |
 
 ## Status key
 

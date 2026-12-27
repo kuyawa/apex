@@ -133,6 +133,121 @@ fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
                 bail!("list selection `{selection}` must be an integer state variable");
             }
         }
+        LayoutKind::Checklist => {
+            let mut item_count = None;
+            if let Some(binding) = &node.bind {
+                match runtime.value(binding) {
+                    Some(Value::List(items))
+                        if items.iter().all(|item| matches!(item, Value::Text(_))) =>
+                    {
+                        item_count = Some(items.len());
+                    }
+                    Some(Value::List(_)) => {
+                        bail!("checklist binding `{binding}` must contain only text items");
+                    }
+                    Some(other) => {
+                        bail!(
+                            "checklist binding `{binding}` must be a list, got {}",
+                            other.type_name()
+                        );
+                    }
+                    None => {}
+                }
+            }
+            if let Some(checked) = &node.checked {
+                match runtime.value(checked) {
+                    Some(Value::List(flags))
+                        if flags.iter().all(|flag| matches!(flag, Value::Bool(_))) =>
+                    {
+                        if let Some(count) = item_count
+                            && flags.len() != count
+                        {
+                            bail!(
+                                "checklist checked binding `{checked}` has {} flags for {count} items",
+                                flags.len()
+                            );
+                        }
+                    }
+                    Some(Value::List(_)) => {
+                        bail!("checklist checked binding `{checked}` must contain only booleans");
+                    }
+                    Some(other) => {
+                        bail!(
+                            "checklist checked binding `{checked}` must be a list, got {}",
+                            other.type_name()
+                        );
+                    }
+                    None => {}
+                }
+            }
+            if let Some(selection) = &node.select
+                && !matches!(runtime.value(selection), Some(Value::Int(_)))
+            {
+                bail!("checklist selection `{selection}` must be an integer state variable");
+            }
+        }
+        LayoutKind::Table => {
+            let mut item_count = None;
+            if let Some(binding) = &node.bind {
+                match runtime.value(binding) {
+                    Some(Value::List(items))
+                        if items.iter().all(|item| matches!(item, Value::Text(_))) =>
+                    {
+                        item_count = Some(items.len());
+                    }
+                    Some(Value::List(_)) => {
+                        bail!("table binding `{binding}` must contain only text items");
+                    }
+                    Some(other) => {
+                        bail!(
+                            "table binding `{binding}` must be a list, got {}",
+                            other.type_name()
+                        );
+                    }
+                    None => {}
+                }
+            }
+            for (property, binding, expected) in [
+                ("checked", &node.checked, "only booleans"),
+                ("badge", &node.badge, "only text items"),
+            ] {
+                if let Some(binding) = binding {
+                    match runtime.value(binding) {
+                        Some(Value::List(values))
+                            if if property == "checked" {
+                                values.iter().all(|value| matches!(value, Value::Bool(_)))
+                            } else {
+                                values.iter().all(|value| matches!(value, Value::Text(_)))
+                            } =>
+                        {
+                            if let Some(count) = item_count
+                                && values.len() != count
+                            {
+                                bail!(
+                                    "table {property} binding `{binding}` has {} values for {count} items",
+                                    values.len()
+                                );
+                            }
+                        }
+                        Some(Value::List(_)) => {
+                            bail!("table {property} binding `{binding}` must contain {expected}");
+                        }
+                        Some(other) => {
+                            bail!(
+                                "table {property} binding `{binding}` must be a list, got {}",
+                                other.type_name()
+                            );
+                        }
+                        None => {}
+                    }
+                }
+            }
+            if let Some(selection) = &node.select
+                && !matches!(runtime.value(selection), Some(Value::Int(_)))
+            {
+                bail!("table selection `{selection}` must be an integer state variable");
+            }
+        }
         _ => {}
     }
 

@@ -1,20 +1,26 @@
-# ToDo — the first interactive list APEX prototype app
+# ToDo — the APEX workspace reference app
 
-ToDo adds text input, a live text/list state model, click selection, and
-actionable keyboard submit. It uses AppScript prototype 2: text, bool, list
-values; comparisons; `if`; and the built-ins `len`, `append`, and `remove`.
+A full-window task workspace: a large title and subtitle, a wide add field,
+a table that stretches to fill the center, and a footer bar with the remaining
+count, the current task, and the clear/delete actions.
+
+Each row has a priority badge button on the left (click to cycle
+**Normal → High → Low → Normal**), a selectable task title, and a **Mark done**
+button on the right that becomes **Reopen** for completed tasks. Completed
+titles are dimmed and struck through. Selecting a task puts its title in the
+footer beside **CURRENT TASK**.
 
 ## Files
 
 - `todo.apx` — the single-file prototype package
-- `source/manifest.json` — app identity, window, entry paths, permissions
-- `source/layout.apl` — TextField, a button row, and a bound List
-- `source/format.apf` — background, text, input, button, and list appearance
-- `source/script.aps` — `draft`, `todos`, and `selected` state and two actions
+- `source/manifest.json` — app identity, 1000×700 window, entry paths, permissions
+- `source/layout.apl` — Screen, Header, Footer, Sides, add row, and Table
+- `source/format.apf` — ink, mint, priority, button, and footer palette
+- `source/script.aps` — aligned task/done/priority lists and all Actions
 
-The formats are documented in [the prototype 2 spec](../../docs/prototype-2.md).
+See [Prototype 5](../../docs/prototype-5.md) for the design and layout contract.
 
-## Open the app
+## Open and use
 
 From the repository root:
 
@@ -22,8 +28,14 @@ From the repository root:
 cargo run -- apps/todo/todo.apx
 ```
 
-Type a task and press **Enter** (or click **Add**). Click a task to select it,
-then click **Delete selected**.
+Type a task and press **Enter** (or click **Add task**). Click a title to select
+it; click the priority badge to raise or lower its priority; click **Mark done**
+or **Reopen** to change its state. With the table focused, **Up/Down** moves the
+selection, **Space/Enter** toggles the selected task, and **Delete/Backspace**
+removes it. The footer bar also has **Clear completed** and **Delete selected**.
+
+The list fills the available window height and scrolls inside its card if there
+are more rows than fit. The state is in memory only and resets on relaunch.
 
 ## Edit and repack
 

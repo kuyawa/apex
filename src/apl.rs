@@ -6,12 +6,18 @@ use crate::lexer::{Cursor, TokenKind, lex};
 pub enum LayoutKind {
     Scene,
     Center,
+    Screen,
+    Header,
+    Footer,
+    Sides,
     Label,
     Stack,
     Row,
     Button,
     TextField,
     List,
+    Checklist,
+    Table,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -24,6 +30,14 @@ pub struct LayoutNode {
     pub submit: Option<String>,
     pub placeholder: Option<String>,
     pub select: Option<String>,
+    pub checked: Option<String>,
+    pub toggle: Option<String>,
+    pub delete: Option<String>,
+    pub badge: Option<String>,
+    pub cycle: Option<String>,
+    pub onselect: Option<String>,
+    pub empty: Option<String>,
+    pub fill: Option<String>,
     pub children: Vec<LayoutNode>,
 }
 
@@ -62,6 +76,12 @@ impl LayoutNode {
         if let Some(name) = &self.select {
             result.push(name);
         }
+        if let Some(name) = &self.checked {
+            result.push(name);
+        }
+        if let Some(name) = &self.badge {
+            result.push(name);
+        }
         for child in &self.children {
             child.collect_bindings(result);
         }
@@ -72,6 +92,18 @@ impl LayoutNode {
             result.push(name);
         }
         if let Some(name) = &self.submit {
+            result.push(name);
+        }
+        if let Some(name) = &self.toggle {
+            result.push(name);
+        }
+        if let Some(name) = &self.delete {
+            result.push(name);
+        }
+        if let Some(name) = &self.cycle {
+            result.push(name);
+        }
+        if let Some(name) = &self.onselect {
             result.push(name);
         }
         for child in &self.children {
@@ -110,12 +142,18 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
     let kind = match word.as_str() {
         "scene" => LayoutKind::Scene,
         "center" => LayoutKind::Center,
+        "screen" => LayoutKind::Screen,
+        "header" => LayoutKind::Header,
+        "footer" => LayoutKind::Footer,
+        "sides" => LayoutKind::Sides,
         "label" => LayoutKind::Label,
         "stack" => LayoutKind::Stack,
         "row" => LayoutKind::Row,
         "button" => LayoutKind::Button,
         "textfield" => LayoutKind::TextField,
         "list" => LayoutKind::List,
+        "checklist" => LayoutKind::Checklist,
+        "table" => LayoutKind::Table,
         _ => bail!("line {line}: unknown layout node `{word}`"),
     };
 
@@ -131,6 +169,14 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
     let mut submit = None;
     let mut placeholder = None;
     let mut select = None;
+    let mut checked = None;
+    let mut toggle = None;
+    let mut delete = None;
+    let mut badge = None;
+    let mut cycle = None;
+    let mut onselect = None;
+    let mut empty = None;
+    let mut fill = None;
     let mut children = Vec::new();
     let has_block = cursor.eat_lbrace();
 
@@ -144,7 +190,9 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                 Some(TokenKind::Ident(current)) => {
                     let property = current.clone();
                     match property.as_str() {
-                        "format" | "bind" | "action" | "submit" | "placeholder" | "select" => {
+                        "format" | "bind" | "action" | "submit" | "placeholder" | "select"
+                        | "checked" | "toggle" | "delete" | "badge" | "cycle" | "onselect"
+                        | "empty" | "fill" => {
                             let (_, property_line) = cursor.expect_ident("a node property")?;
                             let (value, _) =
                                 cursor.expect_string("a string value for the property")?;
@@ -195,6 +243,68 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                                     }
                                     select = Some(value);
                                 }
+                                "checked" => {
+                                    if checked.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `checked` on `{word}`"
+                                        );
+                                    }
+                                    checked = Some(value);
+                                }
+                                "toggle" => {
+                                    if toggle.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `toggle` on `{word}`"
+                                        );
+                                    }
+                                    toggle = Some(value);
+                                }
+                                "delete" => {
+                                    if delete.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `delete` on `{word}`"
+                                        );
+                                    }
+                                    delete = Some(value);
+                                }
+                                "badge" => {
+                                    if badge.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `badge` on `{word}`"
+                                        );
+                                    }
+                                    badge = Some(value);
+                                }
+                                "cycle" => {
+                                    if cycle.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `cycle` on `{word}`"
+                                        );
+                                    }
+                                    cycle = Some(value);
+                                }
+                                "onselect" => {
+                                    if onselect.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `onselect` on `{word}`"
+                                        );
+                                    }
+                                    onselect = Some(value);
+                                }
+                                "empty" => {
+                                    if empty.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `empty` on `{word}`"
+                                        );
+                                    }
+                                    empty = Some(value);
+                                }
+                                "fill" => {
+                                    if fill.is_some() {
+                                        bail!("line {property_line}: duplicate `fill` on `{word}`");
+                                    }
+                                    fill = Some(value);
+                                }
                                 _ => unreachable!(),
                             }
                         }
@@ -223,11 +333,38 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         submit,
         placeholder,
         select,
+        checked,
+        toggle,
+        delete,
+        badge,
+        cycle,
+        onselect,
+        empty,
+        fill,
         children,
     })
 }
 
 fn validate_node(node: &LayoutNode) -> Result<()> {
+    if node.kind != LayoutKind::Table
+        && (node.badge.is_some()
+            || node.cycle.is_some()
+            || node.onselect.is_some()
+            || node.empty.is_some())
+    {
+        bail!("`badge`, `cycle`, `onselect`, and `empty` are only valid on `table` nodes");
+    }
+    if node.fill.is_some() && !matches!(node.kind, LayoutKind::Row | LayoutKind::TextField) {
+        bail!("`fill` is only valid on `row` and `textfield` nodes");
+    }
+    if node
+        .fill
+        .as_deref()
+        .is_some_and(|value| !matches!(value, "true" | "false"))
+    {
+        bail!("`fill` must be `\"true\"` or `\"false\"`");
+    }
+
     match node.kind {
         LayoutKind::Scene => {
             if node.text.is_some() {
@@ -252,6 +389,66 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             }
             if node.children.len() != 1 {
                 bail!("`center` must contain exactly one child");
+            }
+        }
+        LayoutKind::Screen => {
+            if node.text.is_some() {
+                bail!("`screen` does not take a text literal");
+            }
+            if node.format.is_some() {
+                bail!("`screen` does not accept a `format` property");
+            }
+            if has_binding_or_action_properties(node) {
+                bail!("`screen` cannot have binding or action properties");
+            }
+            let headers = node
+                .children
+                .iter()
+                .filter(|child| child.kind == LayoutKind::Header)
+                .count();
+            let footers = node
+                .children
+                .iter()
+                .filter(|child| child.kind == LayoutKind::Footer)
+                .count();
+            if headers != 1 {
+                bail!("`screen` requires exactly one `header` child");
+            }
+            if footers != 1 {
+                bail!("`screen` requires exactly one `footer` child");
+            }
+            let body_count = node
+                .children
+                .iter()
+                .filter(|child| !matches!(child.kind, LayoutKind::Header | LayoutKind::Footer))
+                .count();
+            if body_count == 0 {
+                bail!("`screen` needs at least one body child between its header and footer");
+            }
+        }
+        LayoutKind::Header | LayoutKind::Footer => {
+            if node.text.is_some() {
+                bail!("`header` and `footer` do not take a text literal");
+            }
+            if has_binding_or_action_properties(node) {
+                bail!("`header` and `footer` cannot have binding or action properties");
+            }
+            if node.children.is_empty() {
+                bail!("`header` and `footer` need at least one child");
+            }
+        }
+        LayoutKind::Sides => {
+            if node.text.is_some() {
+                bail!("`sides` does not take a text literal");
+            }
+            if node.format.is_some() {
+                bail!("`sides` does not accept a `format` property");
+            }
+            if has_binding_or_action_properties(node) {
+                bail!("`sides` cannot have binding or action properties");
+            }
+            if node.children.len() != 2 {
+                bail!("`sides` requires exactly two children: left and right");
             }
         }
         LayoutKind::Stack | LayoutKind::Row => {
@@ -280,7 +477,13 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             if node.action.is_some() {
                 bail!("`label` cannot have an `action` property");
             }
-            if node.submit.is_some() || node.placeholder.is_some() || node.select.is_some() {
+            if node.submit.is_some()
+                || node.placeholder.is_some()
+                || node.select.is_some()
+                || node.checked.is_some()
+                || node.toggle.is_some()
+                || node.delete.is_some()
+            {
                 bail!("`label` only accepts `format` and `bind` properties");
             }
             if node.text.is_none() == node.bind.is_none() {
@@ -299,7 +502,13 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             if node.bind.is_some() {
                 bail!("`button` cannot bind its caption in this prototype");
             }
-            if node.submit.is_some() || node.placeholder.is_some() || node.select.is_some() {
+            if node.submit.is_some()
+                || node.placeholder.is_some()
+                || node.select.is_some()
+                || node.checked.is_some()
+                || node.toggle.is_some()
+                || node.delete.is_some()
+            {
                 bail!("`button` only accepts `format` and `action` properties");
             }
             if !node.children.is_empty() {
@@ -320,8 +529,15 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             if !node.children.is_empty() {
                 bail!("`textfield` cannot contain child nodes");
             }
-            if node.action.is_some() || node.select.is_some() {
-                bail!("`textfield` does not accept `action` or `select` properties");
+            if node.action.is_some()
+                || node.select.is_some()
+                || node.checked.is_some()
+                || node.toggle.is_some()
+                || node.delete.is_some()
+            {
+                bail!(
+                    "`textfield` does not accept `action`, `select`, `checked`, `toggle`, or `delete` properties"
+                );
             }
             if node
                 .bind
@@ -345,8 +561,16 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             if !node.children.is_empty() {
                 bail!("`list` cannot contain child nodes");
             }
-            if node.action.is_some() || node.submit.is_some() || node.placeholder.is_some() {
-                bail!("`list` does not accept `action`, `submit`, or `placeholder` properties");
+            if node.action.is_some()
+                || node.submit.is_some()
+                || node.placeholder.is_some()
+                || node.checked.is_some()
+                || node.toggle.is_some()
+                || node.delete.is_some()
+            {
+                bail!(
+                    "`list` does not accept `action`, `submit`, `placeholder`, `checked`, `toggle`, or `delete` properties"
+                );
             }
             if node
                 .bind
@@ -363,6 +587,61 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
                 bail!("`list` cannot select an empty state name");
             }
         }
+        LayoutKind::Checklist => {
+            if node.text.is_some() {
+                bail!("`checklist` does not take a text literal");
+            }
+            if !node.children.is_empty() {
+                bail!("`checklist` cannot contain child nodes");
+            }
+            if node.action.is_some() || node.submit.is_some() || node.placeholder.is_some() {
+                bail!(
+                    "`checklist` does not accept `action`, `submit`, or `placeholder` properties"
+                );
+            }
+            for (property, value, required) in [
+                ("bind", &node.bind, true),
+                ("checked", &node.checked, true),
+                ("select", &node.select, true),
+                ("toggle", &node.toggle, true),
+                ("delete", &node.delete, false),
+            ] {
+                if required && value.is_none() {
+                    bail!("`checklist` requires a `{property}` state property or action");
+                }
+                if value.as_deref().is_some_and(|name| name.trim().is_empty()) {
+                    bail!("`checklist` cannot use an empty `{property}` name");
+                }
+            }
+        }
+        LayoutKind::Table => {
+            if node.text.is_some() {
+                bail!("`table` does not take a text literal");
+            }
+            if !node.children.is_empty() {
+                bail!("`table` cannot contain child nodes");
+            }
+            if node.action.is_some() || node.submit.is_some() || node.placeholder.is_some() {
+                bail!("`table` does not accept `action`, `submit`, or `placeholder` properties");
+            }
+            for (property, value, required) in [
+                ("bind", &node.bind, true),
+                ("checked", &node.checked, true),
+                ("badge", &node.badge, true),
+                ("select", &node.select, true),
+                ("toggle", &node.toggle, true),
+                ("cycle", &node.cycle, true),
+                ("delete", &node.delete, false),
+                ("onselect", &node.onselect, false),
+            ] {
+                if required && value.is_none() {
+                    bail!("`table` requires a `{property}` state property or action");
+                }
+                if value.as_deref().is_some_and(|name| name.trim().is_empty()) {
+                    bail!("`table` cannot use an empty `{property}` name");
+                }
+            }
+        }
     }
     for child in &node.children {
         validate_node(child)?;
@@ -376,6 +655,9 @@ fn has_binding_or_action_properties(node: &LayoutNode) -> bool {
         || node.submit.is_some()
         || node.placeholder.is_some()
         || node.select.is_some()
+        || node.checked.is_some()
+        || node.toggle.is_some()
+        || node.delete.is_some()
 }
 
 #[cfg(test)]
@@ -479,5 +761,139 @@ mod tests {
     fn button_requires_an_action() {
         let error = parse(r#"scene { button "Click" { format "button" } }"#).unwrap_err();
         assert!(error.to_string().contains("action"));
+    }
+
+    #[test]
+    fn parses_a_checklist_with_its_state_and_actions() {
+        let root = parse(
+            r#"
+                scene {
+                    checklist {
+                        bind "todos"
+                        checked "done"
+                        select "selected"
+                        toggle "toggle"
+                        delete "delete"
+                        format "list"
+                    }
+                }
+            "#,
+        )
+        .unwrap();
+        let node = &root.children[0];
+        assert_eq!(node.kind, LayoutKind::Checklist);
+        assert_eq!(node.bind.as_deref(), Some("todos"));
+        assert_eq!(node.checked.as_deref(), Some("done"));
+        assert_eq!(node.select.as_deref(), Some("selected"));
+        assert_eq!(node.toggle.as_deref(), Some("toggle"));
+        assert_eq!(node.delete.as_deref(), Some("delete"));
+        assert_eq!(node.format.as_deref(), Some("list"));
+        assert_eq!(
+            root.referenced_bindings(),
+            vec!["todos", "selected", "done"]
+        );
+        assert_eq!(root.referenced_actions(), vec!["toggle", "delete"]);
+    }
+
+    #[test]
+    fn checklist_requires_checked_select_and_toggle() {
+        for (missing, source) in [
+            (
+                "checked",
+                r#"scene { checklist { bind "todos" select "selected" toggle "toggle" } }"#,
+            ),
+            (
+                "select",
+                r#"scene { checklist { bind "todos" checked "done" toggle "toggle" } }"#,
+            ),
+            (
+                "toggle",
+                r#"scene { checklist { bind "todos" checked "done" select "selected" } }"#,
+            ),
+        ] {
+            let error = parse(source).unwrap_err().to_string();
+            assert!(error.contains(missing), "{missing}: {error}");
+        }
+    }
+
+    #[test]
+    fn parses_screen_sides_table_and_fill_properties() {
+        let root = parse(
+            r#"
+                scene {
+                    screen {
+                        header { label "Title" }
+                        row {
+                            fill "true"
+                            textfield { bind "draft" fill "true" submit "add" }
+                            button "Add" { action "add" }
+                        }
+                        table {
+                            bind "todos"
+                            checked "done"
+                            badge "priorities"
+                            select "selected"
+                            toggle "toggle"
+                            cycle "cycle"
+                            onselect "select"
+                            delete "delete"
+                            empty "Nothing here."
+                        }
+                        footer {
+                            sides {
+                                row { label "left" }
+                                row { button "Clear" { action "clear" } }
+                            }
+                        }
+                    }
+                }
+            "#,
+        )
+        .unwrap();
+        let screen = &root.children[0];
+        assert_eq!(screen.kind, LayoutKind::Screen);
+        assert_eq!(screen.children[0].kind, LayoutKind::Header);
+        assert_eq!(screen.children[1].kind, LayoutKind::Row);
+        assert_eq!(screen.children[1].fill.as_deref(), Some("true"));
+        assert_eq!(screen.children[1].children[0].fill.as_deref(), Some("true"));
+        let table = &screen.children[2];
+        assert_eq!(table.kind, LayoutKind::Table);
+        assert_eq!(table.badge.as_deref(), Some("priorities"));
+        assert_eq!(table.cycle.as_deref(), Some("cycle"));
+        assert_eq!(table.onselect.as_deref(), Some("select"));
+        assert_eq!(table.empty.as_deref(), Some("Nothing here."));
+        assert_eq!(screen.children[3].kind, LayoutKind::Footer);
+        assert_eq!(screen.children[3].children[0].kind, LayoutKind::Sides);
+        assert_eq!(
+            root.referenced_bindings(),
+            vec!["draft", "todos", "selected", "done", "priorities"]
+        );
+        assert_eq!(
+            root.referenced_actions(),
+            vec!["add", "add", "toggle", "delete", "cycle", "select", "clear"]
+        );
+    }
+
+    #[test]
+    fn screen_and_sides_validate_their_required_structure() {
+        let missing_header = parse(r#"scene { screen { footer { label "f" } label "body" } }"#)
+            .unwrap_err()
+            .to_string();
+        assert!(missing_header.contains("header"), "{missing_header}");
+
+        let missing_footer = parse(r#"scene { screen { header { label "h" } label "body" } }"#)
+            .unwrap_err()
+            .to_string();
+        assert!(missing_footer.contains("footer"), "{missing_footer}");
+
+        let bad_sides = parse(r#"scene { sides { label "only one side" } }"#)
+            .unwrap_err()
+            .to_string();
+        assert!(bad_sides.contains("exactly two"), "{bad_sides}");
+
+        let bad_fill = parse(r#"scene { label "nope" { fill "true" } }"#)
+            .unwrap_err()
+            .to_string();
+        assert!(bad_fill.contains("fill"), "{bad_fill}");
     }
 }

@@ -5,6 +5,8 @@
 **Implementation:** root crate `apex-appbrowser`  
 **Related:** [Prototype 0](prototype-0.md) · [Prototype 1](prototype-1.md) · [ARCHITECTURE.md](../ARCHITECTURE.md) · [AppView](AppView.md) · [AppLayout](AppLayout.md) · [AppFormat](AppFormat.md) · [AppScript](AppScript.md) · [AppPackage](AppPackage.md)
 
+**Next:** [Prototype 3 — AppBrowser.app](prototype-3.md) → [Prototype 4 — Checklist and full ToDo](prototype-4.md)
+
 ## Goal
 
 The first interactive list APEX app. ToDo introduces text input, a list bound to app state, list selection, conditional AppScript, and text/list values.
@@ -153,4 +155,4 @@ The visible list in the screenshot is `Walk dog`, `Ship APEX`, and `Read docs` (
 - No persistence, undo/redo, reordering, scrolling tests with large lists, or virtualized lists.
 - Input widget behavior, selection color, and focus styling come from egui until the real AppView engine replaces it.
 
-The next logical step is a task completion state (checkbox semantics), then a proper AppView List contract with keyboard selection and Delete, and then the App Info/permission card.
+Prototype 4 adds the task completion state, checklist keyboard selection, Delete, and a remaining count.

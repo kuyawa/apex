@@ -221,6 +221,18 @@ All size and count declarations are untrusted. The runtime enforces limits on ac
 
 **Consequences.** Resource use is not a capability named "download" or "size". App Info should surface package/download size, storage needs, and large-download confirmations. Large legitimate assets are optional signed modules/resources loaded under the same quotas. Details and open numeric limits are in [docs/AppResources.md](docs/AppResources.md).
 
+### ADR-015 — App-owned menus are AppView-rendered inside the window
+
+**Status:** Accepted
+
+**Decision.** App-owned menus are rendered by AppView inside the app window and headed by the app's name. The host OS application menu is not renamed per app: on macOS it remains the host application menu (AppBrowser) for host and window commands such as Quit, Hide, and opening a new empty window. App Actions may later be mirrored into an OS-level focused-app menu as a native presentation, but that does not change host identity.
+
+**Why.** Menus are part of the uniform app surface: AppView already owns semantic controls, Actions, menus, and shortcuts (ADR-004). The host OS menu structures differ across platforms. On macOS the application menu belongs to the process, so a single AppBrowser process hosting several independent app windows cannot truthfully rename its application menu for each one. Host commands also belong to AppBrowser, not to the open app.
+
+**Consequences.** The first AppView-rendered app menu follows this decision. The OS menu stays host-level and retains AppBrowser's application name; app identity is carried by the in-window menu heading and the window title. Native OS menu mirroring is optional future presentation, not required for menu support.
+
+**Platform note.** macOS has one global application menu per application; with this decision it stays AppBrowser's, not each app's. Windows and Linux do not have that macOS-style global application menu by default: a Windows app may draw a menu bar inside each window, and Linux shells vary (in-window menus are typical; KDE-style global menus are optional). APEX does not use or inject native menu bars for app menus on those platforms either — AppView renders the app's menu inside its window everywhere. Only macOS has a host application-menu surface to keep host-level. File associations and URL-scheme registration are separate OS integrations and do not change menu ownership.
+
 ## First milestone
 
 The first proof of the architecture is one complete loop:
@@ -265,3 +277,4 @@ These are use cases to return to when the `app://` delivery protocol is discusse
 - **2026-12-25** — Renamed AppMarkup to AppLayout (ADR-012). `.apl` is unchanged; APL syntax and authoring model remain open.
 - **2026-12-25** — Made APEX an open standard with independent AppBrowser implementations (ADR-013) and added the [standards](docs/standards.md) working draft.
 - **2026-12-26** — Recorded resource governance as quotas and consent rather than capabilities (ADR-014) and added the [AppResources](docs/AppResources.md) working draft.
+- **2026-12-27** — Settled app-owned menu placement: AppView renders them inside the app window under the app's name; the OS application menu remains host-level (ADR-015).

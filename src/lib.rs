@@ -5,3 +5,6 @@ pub mod lexer;
 pub mod manifest;
 pub mod script;
 pub mod view;
+
+#[cfg(target_os = "macos")]
+pub mod macos;

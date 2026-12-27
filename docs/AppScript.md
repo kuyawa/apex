@@ -39,9 +39,9 @@ The boundary is deliberate:
 - **One named Action, many presentations.** The same Action can eventually appear in a button, menu, shortcut, or context menu. Prototype 1 first proved button references; menus and shortcuts are still future AppView work.
 - **Typed bindings at the boundary.** AppView knows whether it is binding text, a number, a list, or a selection, and invalid packages fail before the window opens.
 
-## Current prototype snapshot — 2026-12-26
+## Current prototype snapshot — 2026-12-27
 
-The first AppScript exists in two steps:
+AppScript has been exercised in three prototype steps:
 
 ### Prototype 1 — Counter
 
@@ -66,7 +66,7 @@ Added:
 - `list` bindings to text lists, with a separate integer state variable for selection; and
 - load-time binding type validation.
 
-The current ToDo script demonstrates the shape:
+Prototype 2's ToDo script demonstrated the shape:
 
 ```aps
 state {
@@ -93,7 +93,29 @@ action "delete" {
 }
 ```
 
+### Prototype 4 — full ToDo
+
+Added four generic list built-ins:
+
+- `get(list, index)` — read a value at an index;
+- `set(list, index, value)` — return a new list with that index replaced;
+- `count_true(list)` — count `true` items in a boolean list;
+- `where(items, flags, wanted)` — filter items by an equal-length boolean flag list.
+
+The ToDo app now keeps aligned `todos` and `done` lists plus `selected` and
+`remaining` state. `clear_completed` uses `where`; `toggle` uses `get` and
+`set`. The full script and the control contract are in
+[docs/prototype-4.md](prototype-4.md).
+
 The complete prototype-2 grammar and semantics are in [docs/prototype-2.md](prototype-2.md). None of this syntax is settled as the final AppScript; it is the current executable subset.
+
+### Prototype 5 — ToDo workspace
+
+No new language syntax. The redesigned ToDo adds the aligned `priorities` text
+list and `selection_message` state, a `select` Action called by the table when
+selection changes, and a `cycle_priority` Action. It uses the same list
+built-ins, including `where` to filter the task, done-flag, and priority lists
+together. The design and the script are in [docs/prototype-5.md](prototype-5.md).
 
 ### Current limitations
 

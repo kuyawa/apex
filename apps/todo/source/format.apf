@@ -1,30 +1,67 @@
 format "page" {
-    background "#0b1220"
+    background "#07101d"
 }
 
-format "heading" {
+format "eyebrow" {
+    color "#5eead4"
+    size 13
+}
+
+format "title" {
     color "#f8fafc"
-    size 32
+    size 54
 }
 
-format "hint" {
-    color "#94a3b8"
-    size 16
+format "subtitle" {
+    color "#93a6bd"
+    size 19
 }
 
 format "input" {
-    background "#111c2e"
+    background "#13243a"
     color "#f8fafc"
     size 20
 }
 
-format "button" {
-    background "#1e293b"
-    color "#e2e8f0"
+format "add" {
+    background "#5eead4"
+    color "#052e2b"
+    size 18
+}
+
+format "table" {
+    background "#0c192b"
+    color "#e8f0fb"
     size 20
 }
 
-format "list" {
-    color "#e2e8f0"
-    size 20
+format "footer" {
+    background "#0b1626"
+}
+
+format "count" {
+    color "#5eead4"
+    size 32
+}
+
+format "footer_label" {
+    color "#8fa4bd"
+    size 13
+}
+
+format "selection" {
+    color "#dbe7f6"
+    size 18
+}
+
+format "clear" {
+    background "#182b40"
+    color "#dbe7f6"
+    size 15
+}
+
+format "danger" {
+    background "#3b2030"
+    color "#fecdd3"
+    size 15
 }

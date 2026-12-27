@@ -229,6 +229,84 @@ fn eval_call(name: &str, args: &[Value]) -> Result<Value> {
             result.remove(index as usize);
             Ok(Value::List(result))
         }
+        "get" => {
+            if args.len() != 2 {
+                bail!("`get` expects 2 arguments, got {}", args.len());
+            }
+            let items = expect_list(&args[0], "`get` first argument")?;
+            let index = expect_int(&args[1], "`get` index")?;
+            if index < 0 || index as usize >= items.len() {
+                bail!(
+                    "`get` index {index} is out of range for a list of length {}",
+                    items.len()
+                );
+            }
+            Ok(items[index as usize].clone())
+        }
+        "set" => {
+            if args.len() != 3 {
+                bail!("`set` expects 3 arguments, got {}", args.len());
+            }
+            let items = expect_list(&args[0], "`set` first argument")?;
+            let index = expect_int(&args[1], "`set` index")?;
+            if index < 0 || index as usize >= items.len() {
+                bail!(
+                    "`set` index {index} is out of range for a list of length {}",
+                    items.len()
+                );
+            }
+            let mut result = items.to_vec();
+            result[index as usize] = args[2].clone();
+            Ok(Value::List(result))
+        }
+        "count_true" => {
+            if args.len() != 1 {
+                bail!("`count_true` expects 1 argument, got {}", args.len());
+            }
+            let items = expect_list(&args[0], "`count_true` argument")?;
+            let mut count = 0i64;
+            for item in items {
+                match item {
+                    Value::Bool(true) => count += 1,
+                    Value::Bool(false) => {}
+                    other => bail!(
+                        "`count_true` expects a list of booleans, got {}",
+                        other.type_name()
+                    ),
+                }
+            }
+            Ok(Value::Int(count))
+        }
+        "where" => {
+            if args.len() != 3 {
+                bail!("`where` expects 3 arguments, got {}", args.len());
+            }
+            let items = expect_list(&args[0], "`where` first argument")?;
+            let flags = expect_list(&args[1], "`where` second argument")?;
+            let wanted = expect_bool(&args[2], "`where` third argument")?;
+            if items.len() != flags.len() {
+                bail!(
+                    "`where` arguments 1 and 2 must have the same length, got {} and {}",
+                    items.len(),
+                    flags.len()
+                );
+            }
+            let mut result = Vec::new();
+            for (item, flag) in items.iter().zip(flags.iter()) {
+                match flag {
+                    Value::Bool(flag) => {
+                        if *flag == wanted {
+                            result.push(item.clone());
+                        }
+                    }
+                    other => bail!(
+                        "`where` second argument must be a list of booleans, got {}",
+                        other.type_name()
+                    ),
+                }
+            }
+            Ok(Value::List(result))
+        }
         other => bail!("unknown function `{other}`"),
     }
 }
@@ -272,7 +350,8 @@ impl Script {
     /// more `action` blocks. Statements are assignments and `if` blocks.
     /// Values are 64-bit integers, text, booleans, and lists. Expressions use
     /// unary `-`, parentheses, arithmetic `+ - * /`, comparisons
-    /// `== != < <= > >=`, and the built-ins `len`, `append`, and `remove`.
+    /// `== != < <= > >=`, and the built-ins `len`, `append`, `remove`, `get`,
+    /// `set`, `count_true`, and `where`.
     /// A line beginning with `#` is a comment; newlines are otherwise
     /// whitespace.
     pub fn parse(source: &str) -> Result<Self> {
@@ -560,7 +639,10 @@ fn parse_list_literal(cursor: &mut Cursor) -> Result<Expr> {
 }
 
 fn parse_call(name: String, cursor: &mut Cursor) -> Result<Expr> {
-    if !matches!(name.as_str(), "len" | "append" | "remove") {
+    if !matches!(
+        name.as_str(),
+        "len" | "append" | "remove" | "get" | "set" | "count_true" | "where"
+    ) {
         bail!("unknown function `{name}`");
     }
     cursor.bump(); // (
@@ -799,6 +881,79 @@ mod tests {
         let runtime = Runtime::from_script(Some(&script)).unwrap();
         assert_eq!(runtime.int("result"), Some(14));
         assert_eq!(runtime.int("grouped"), Some(20));
+    }
+
+    #[test]
+    fn list_builtins_index_update_count_and_filter() {
+        let script = Script::parse(
+            r#"
+                state {
+                    values = [10, 20, 30]
+                    flags = [true, false, true]
+                    second = get(values, 1)
+                    changed = set(values, 1, 99)
+                    unfinished = where(values, flags, false)
+                    finished = where(values, flags, true)
+                    done_count = count_true(flags)
+                }
+            "#,
+        )
+        .unwrap();
+        let runtime = Runtime::from_script(Some(&script)).unwrap();
+
+        assert_eq!(runtime.int("second"), Some(20));
+        assert_eq!(
+            runtime.value("changed"),
+            Some(&Value::List(vec![
+                Value::Int(10),
+                Value::Int(99),
+                Value::Int(30)
+            ]))
+        );
+        assert_eq!(
+            runtime.value("unfinished"),
+            Some(&Value::List(vec![Value::Int(20)]))
+        );
+        assert_eq!(
+            runtime.value("finished"),
+            Some(&Value::List(vec![Value::Int(10), Value::Int(30)]))
+        );
+        assert_eq!(runtime.int("done_count"), Some(2));
+    }
+
+    #[test]
+    fn list_builtins_reject_bad_shapes() {
+        let out_of_range = Script::parse(
+            r#"
+                state {
+                    values = [1, 2]
+                    bad = get(values, 2)
+                }
+            "#,
+        )
+        .unwrap();
+        assert!(
+            format!(
+                "{:#}",
+                Runtime::from_script(Some(&out_of_range)).unwrap_err()
+            )
+            .contains("out of range")
+        );
+
+        let mismatched = Script::parse(
+            r#"
+                state {
+                    values = [1, 2]
+                    flags = [true]
+                    bad = where(values, flags, true)
+                }
+            "#,
+        )
+        .unwrap();
+        assert!(
+            format!("{:#}", Runtime::from_script(Some(&mismatched)).unwrap_err())
+                .contains("same length")
+        );
     }
 
     #[test]
