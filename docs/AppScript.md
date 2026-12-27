@@ -1,39 +1,170 @@
 # AppScript — APS
 
-**Status:** Seed  
+**Status:** Working draft — a prototype language exists; the final syntax and execution model are not settled  
 **Artifact:** AppScript (`.aps`)  
 **General record:** [ARCHITECTURE.md](../ARCHITECTURE.md) — ADR-001, ADR-004, ADR-005, ADR-010  
-**Related:** [AppView](AppView.md) · [AppLayout](AppLayout.md) · [AppFormat](AppFormat.md) · [AppModules](AppModules.md) · [AppCapabilities](AppCapabilities.md)
+**Related:** [AppView](AppView.md) · [AppLayout](AppLayout.md) · [AppFormat](AppFormat.md) · [AppModules](AppModules.md) · [AppCapabilities](AppCapabilities.md) · [AppPackage](AppPackage.md)
 
-**Prototypes:** [1 — state and actions](prototype-1.md) · [2 — text, lists, conditionals](prototype-2.md)
+**Prototype specifications:** [Prototype 1 — state and actions](prototype-1.md) · [Prototype 2 — text, lists, conditionals](prototype-2.md)
 
 ## Purpose
 
-AppScript is the app's **logic**: state, actions, and handlers. App code expresses what the app does rather than manipulating a document tree.
+AppScript is the app's **logic**: state, actions, and handlers. App code expresses what the app does, not how to manipulate a control tree or document.
+
+The boundary is deliberate:
+
+- **AppView** owns focus, selection, actions, events, menus, and shortcuts as runtime services.
+- **AppLayout** describes structure and references state and actions.
+- **AppFormat** describes appearance.
+- **AppScript** owns application state, action implementations, and domain logic.
+- All access to files, network, devices, clipboard, notifications, OS services, and other capabilities is mediated by the capability layer.
+- APS lives in APX modules. The entry module can provide the landing view's logic; later code arrives in further APMs.
+- The language syntax and execution representation remain open. The current implementation is a provisional Rust interpreter, not a final definition.
+
+## What AppScript is not
+
+- It is not DOM scripting or document-event handling.
+- It does not directly manipulate widgets, focus, or selection. It changes state and implements named Actions; AppView presents and dispatches them.
+- It is not a layout language. Expressions of structure belong to APL.
+- It should not receive ambient authority to the OS. Capabilities must be explicit and mediated.
+- It is not yet a universal server or general-purpose language. That direction belongs to APEX's wider language story.
 
 ## Accepted direction
 
-- APS code handles semantic events and Actions supplied by the runtime. It does not manage DOM-style event plumbing or implement focus, selection, menus, and shortcuts from scratch.
-- App code owns application state, action implementations, and domain logic. Runtime services provide the app-facing control behavior.
-- Access to files, network, devices, clipboard, notifications, OS services, and other capabilities is mediated by the capability layer.
-- APS lives in APX modules. The entry module can run the landing view; later code arrives in further APMs.
-- The language and execution representation are not settled. The architecture record leaves execution and package internals open.
+- **Action-oriented.** AppView invokes a named Action; AppScript implements what that Action does to app state. Standard actions such as `selectAll`, `copy`, `paste`, and `undo` are supplied by the runtime where applicable; apps add domain actions.
+- **State changes, not control mutation.** The expected programming surface is state, actions, and handlers, not direct widget mutation.
+- **Runtime-owned UI mechanics.** App code does not listen to low-level button events or reimplement menus, focus, selection, and shortcuts.
+- **Capability-mediated.** File, network, device, clipboard, notification, background, and OS access goes through the capability model.
+- **Module-aware.** APS is packaged in APX modules; later APMs can add logic as they load.
+- **One named Action, many presentations.** The same Action can eventually appear in a button, menu, shortcut, or context menu. Prototype 1 first proved button references; menus and shortcuts are still future AppView work.
+- **Typed bindings at the boundary.** AppView knows whether it is binding text, a number, a list, or a selection, and invalid packages fail before the window opens.
 
-## Ideas raised in discussion
+## Current prototype snapshot — 2026-12-26
 
-- An Action can be declared with a label, an optional shortcut, an enabled condition, and an implementation; the same Action is referenced by controls and menus.
-- Standard actions such as `selectAll`, `copy`, `paste`, and `undo` are supplied by the runtime where applicable, and apps add their own domain actions.
-- State changes and actions, rather than direct control mutation, are the expected programming surface.
+The first AppScript exists in two steps:
+
+### Prototype 1 — Counter
+
+Introduced:
+
+- a `state { ... }` block with integer variables;
+- named `action "name" { ... }` blocks;
+- assignments and integer expressions with `+`, `-`, `*`, `/`, parentheses, and unary minus;
+- an AppView button referencing an Action by name;
+- a label bound to integer state; and
+- transactional action evaluation: assignments run against a state copy and commit only if all succeed.
+
+### Prototype 2 — ToDo
+
+Added:
+
+- **Value types in the prototype:** integer, text, bool, and list;
+- **Statements:** assignment and `if` / `else`;
+- **Expressions:** `==`, `!=`, `<`, `<=`, `>`, `>=`, list literals, booleans `true`/`false`, and string literals;
+- **Built-ins:** `len`, `append`, and `remove`;
+- `textfield` bindings to mutable text state, with Enter dispatching a named submit Action;
+- `list` bindings to text lists, with a separate integer state variable for selection; and
+- load-time binding type validation.
+
+The current ToDo script demonstrates the shape:
+
+```aps
+state {
+    draft = ""
+    todos = []
+    selected = -1
+}
+
+action "add" {
+    if draft != "" {
+        todos = append(todos, draft)
+        draft = ""
+        selected = len(todos) - 1
+    }
+}
+
+action "delete" {
+    if selected >= 0 {
+        if selected < len(todos) {
+            todos = remove(todos, selected)
+            selected = -1
+        }
+    }
+}
+```
+
+The complete prototype-2 grammar and semantics are in [docs/prototype-2.md](prototype-2.md). None of this syntax is settled as the final AppScript; it is the current executable subset.
+
+### Current limitations
+
+The prototype interpreter does **not** yet have:
+
+- user-defined functions, loops, maps/records, floating point, or a static type system;
+- logical operators (`&&`, `||`, `!`), `else if`, or richer string operations;
+- asynchronous work, concurrency, background tasks, cancellation, or timers;
+- modules/imports, capability APIs, error recovery/logging, or persistence APIs;
+- metadata for Actions (label, shortcut, enabled/checked state) in the language itself;
+- a formatter, language server, debugger, test framework, or standard library;
+- a final execution representation (the prototype is a tree-walking Rust interpreter; a portable bytecode/Wasm target remains a candidate, not a decision).
+
+## AI-first authoring principles
+
+The working thesis is that **AI is the primary author** of APEX software. Human-readable source remains as the audit, learning, and trust surface — not an obsolete layer. AppScript should be designed first for what makes AI effective, then for human inspection.
+
+From the design discussion:
+
+- **Small, strict grammar.** Unknown nodes and properties fail before the app opens. Strictness gives a model immediate feedback rather than silent nonsense.
+- **Explicit references.** State bindings and Action names are checked rather than inferred through hidden conventions.
+- **State as data.** A model can inspect and change state without painting or mutating widgets.
+- **Readable is not a cost.** Readable source gives models good examples, compact diffs, error locations, and an audit path.
+- **Token efficiency is a measured goal, not character golf.** The relevant cost is tokens generated, context read, failed attempts, and repair, not bytes alone. AppScript has not been formally token-benchmarked yet.
+- **Tooling is the multiplier.** A canonical AST, formatter, structured edit/diff operations, a compact grammar summary, fast diagnostics, and a reliable preview/test loop matter more than a tiny abbreviation.
+- **Do not make the format AI-only.** Compiled binary IR is appropriate for runtime delivery; source should remain inspectable and versioned.
+
+This means AppScript will evolve on the run: every syntax version must earn its place through actual app authoring, and AI authoring quality and token cost should be measured once enough sample apps exist.
+
+## Runtime and security shape
+
+- A script is parsed and its state initialized before AppView opens the app window.
+- Actions are invoked by AppView when a bound control triggers them.
+- The interpreter cannot read files, open sockets, or call the OS directly. Those operations will exist only as capability-brokered APIs.
+- Action evaluation is transactional; failures do not commit partial state.
+- Resource limits (CPU, memory, network, storage) are quotas enforced by the runtime. They are not app permissions (see [AppResources](AppResources.md)).
+- The prototype parses and runs entire scripts from the APX. Module-level loading and concurrency are future work.
+
+## Directions worth exploring
+
+These are ideas, not accepted language decisions:
+
+- compile AppScript to WebAssembly or another portable target, while keeping a readable source form;
+- a gradual/static type system with explicit capabilities;
+- first-class Action declarations with label, shortcut, enabled condition, and handler;
+- modules that declare capability needs and are loaded by the runtime;
+- functions, records, patterns, and a small standard library designed for AI generation;
+- deterministic testing hooks and machine-readable diagnostics;
+- a language server and canonical AST editing API for AI tools;
+- conformance and token-efficiency benchmarks across models.
+
+## Long-term horizon
+
+The broader APEX ambition discussed is a universal language and model spanning the stack — from the app, through the server and script, to the layout. AppScript is the first implemented language layer and a possible seed for that direction, not its final scope. The separate working name "Aether" was dropped in discussion: the long-term language is simply APEX.
+
+That horizon is a direction for exploration, not a settled architecture decision, and it does not change how prototype 1 or 2 work today. Server execution, shared layout semantics, and a self-hosted language are future work.
 
 ## Open questions
 
-- Language syntax and semantics; whether APS is a new language or uses an existing one compiled to the runtime.
-- Type system, state model, and reactivity model.
-- The action and event API, including how handlers are attached and how enabled/checked states are expressed.
-- Asynchronous work, concurrency, background tasks, and cancellation.
+- What is the final syntax and semantics — a new language or existing syntax compiled to the runtime?
+- What is the execution representation: bytecode, Wasm, native slices, or a mix?
+- Type system and state model; whether variables are typed explicitly or inferred.
+- How Actions declare metadata (label, shortcut, enabled/checked state) and how AppView presents them.
+- How asynchronous work, concurrency, background tasks, cancellation, and timers behave.
 - Module imports, code splitting, and how APS interacts with APMs.
-- The capability API exposed to app code.
-- Error handling, logging, and crash reporting.
-- Testing, debugging, and developer tooling.
-- Sandbox and execution model shared with the APX execution model.
-- How APS and APL share symbols, bindings, and editor tooling.
+- The capability API exposed to app code and how effects are declared or checked.
+- Error handling, logging, crash reporting, persistence, and recovery.
+- Testing, debugging, profiling, and developer/AI tooling.
+- The source-versus-compiled representation inside APX.
+- How AI authoring accuracy and token efficiency are measured and improved.
+
+## Change log
+
+- **2026-12-26** — Expanded from a seed note into the consolidated AppScript reference. Linked prototype 1 and prototype 2, recorded current syntax and limitations, AI-first principles, runtime/security shape, exploratory directions, and open questions.
