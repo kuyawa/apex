@@ -117,6 +117,13 @@ selection changes, and a `cycle_priority` Action. It uses the same list
 built-ins, including `where` to filter the task, done-flag, and priority lists
 together. The design and the script are in [docs/prototype-5.md](prototype-5.md).
 
+### Expense Ledger helpers
+
+The Expense Ledger prototype added `matches`, `flags_and`, `sum`,
+`format_cents`, `is_cents`, `parse_cents`, `is_date`, `join`, `pick`, and
+`sort_indices` on both runtimes, plus list `empty` text. See the
+[Expense Ledger](expense-ledger.md) record for semantics and tests.
+
 ### Current limitations
 
 The prototype interpreter does **not** yet have:
@@ -193,3 +200,16 @@ That horizon is a direction for exploration, not a settled architecture decision
 - **2026-12-28** — Tic-Tac-Toe (app idea #2) added optional button caption
   binding, button `enabled` state, row `nowrap`, and button `fill`/`square`
   sizing. See [Tic-Tac-Toe](tic-tac-toe.md).
+- **2026-12-28** — Expense Ledger added list/money/date helpers and list
+  `empty`; built the first in-memory multi-column data app. Scene redesign
+  added named scenes with `when`, a responsive `datatable`, and removed the
+  budget. See [Expense Ledger](expense-ledger.md).
+
+
+## Functions and imports — Expenses Database probe (2026-12-28)
+
+`import "sqlite"` and `function "name" (params) { ... }` were added for the
+first bundled AppScript module. A function returns by assigning `result`;
+functions get a copy of state plus parameters. Modules are bundled function
+libraries with manifest-declared exports and capabilities. See
+[Expenses Database](expenses-database.md).

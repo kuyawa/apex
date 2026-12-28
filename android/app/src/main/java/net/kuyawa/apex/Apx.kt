@@ -18,6 +18,14 @@ private const val MAX_TEXT_BYTES = 1024 * 1024
 private const val MAX_MANIFEST_BYTES = 64 * 1024
 private const val MAX_ICON_BYTES = 512 * 1024
 
+data class ModuleInfo(
+    val name: String,
+    val version: String,
+    val entry: String,
+    val capabilities: List<String>,
+    val exports: List<String>,
+)
+
 data class ManifestInfo(
     val schema: String,
     val id: String,
@@ -31,6 +39,7 @@ data class ManifestInfo(
     val scriptPath: String?,
     val permissions: List<String>,
     val iconPath: String?,
+    val modules: List<ModuleInfo> = emptyList(),
 )
 
 data class ApxApp(
@@ -171,13 +180,41 @@ private fun parseManifest(text: String): ManifestInfo {
     val permissionArray = obj.optJSONArray("permissions") ?: JSONArray()
     for (i in 0 until permissionArray.length()) {
         val permission = permissionArray.getString(i)
-        if (permission !in setOf("storage")) throw ApexError("Unknown permission '$permission'")
+        if (permission !in setOf("storage", "files")) throw ApexError("Unknown permission '$permission'")
         if (permission in permissions) throw ApexError("Duplicate permission '$permission'")
         permissions += permission
     }
     val icon = obj.optString("icon", "").takeIf { it.isNotEmpty() }
     for (path in listOfNotNull(layout, format, script, icon)) {
         if (!safeRelativePath(path)) throw ApexError("Manifest entry has an unsafe path: $path")
+    }
+    val modules = mutableListOf<ModuleInfo>()
+    val moduleArray = obj.optJSONArray("modules") ?: JSONArray()
+    for (i in 0 until moduleArray.length()) {
+        val module = moduleArray.getJSONObject(i)
+        val moduleName = module.getString("name")
+        if (!Regex("[A-Za-z0-9._-]{1,64}").matches(moduleName)) throw ApexError("Invalid module name '$moduleName'")
+        if (modules.any { it.name == moduleName }) throw ApexError("Duplicate module '$moduleName'")
+        val moduleEntry = module.getString("entry")
+        if (!safeRelativePath(moduleEntry)) throw ApexError("Module entry has an unsafe path: $moduleEntry")
+        val moduleCaps = mutableListOf<String>()
+        val capsArray = module.optJSONArray("capabilities") ?: JSONArray()
+        for (k in 0 until capsArray.length()) {
+            val cap = capsArray.getString(k)
+            if (cap != "storage") throw ApexError("Unknown capability '$cap'")
+            if (cap !in permissions) throw ApexError("Module '$moduleName' requests unpermitted capability '$cap'")
+            if (cap !in moduleCaps) moduleCaps += cap
+        }
+        val exports = mutableListOf<String>()
+        val exportArray = module.getJSONArray("exports")
+        for (k in 0 until exportArray.length()) {
+            val export = exportArray.getString(k)
+            if (!Regex("[A-Za-z_][A-Za-z0-9_]{0,127}").matches(export)) throw ApexError("Invalid module export '$export'")
+            if (export in exports) throw ApexError("Module '$moduleName' repeats export '$export'")
+            exports += export
+        }
+        if (exports.isEmpty()) throw ApexError("Module '$moduleName' exports no functions")
+        modules += ModuleInfo(moduleName, module.getString("version"), moduleEntry, moduleCaps, exports)
     }
     return ManifestInfo(
         schema = schema,
@@ -192,6 +229,7 @@ private fun parseManifest(text: String): ManifestInfo {
         scriptPath = script,
         permissions = permissions,
         iconPath = icon,
+        modules = modules,
     )
 }
 
@@ -223,8 +261,28 @@ fun loadApx(bytes: ByteArray, label: String): ApxApp {
             entries[path] ?: throw ApexError("'$path' is missing from the APX")
         val root = parseLayout(String(required(manifest.layoutPath), StandardCharsets.UTF_8))
         val formats = parseFormats(String(required(manifest.formatPath), StandardCharsets.UTF_8))
-        val script = manifest.scriptPath?.let {
+        var script = manifest.scriptPath?.let {
             parseScript(String(required(it), StandardCharsets.UTF_8))
+        }
+        if (script != null) {
+            val mergedFunctions = LinkedHashMap(script.functions)
+            for (import in script.imports) {
+                val spec = manifest.modules.firstOrNull { it.name == import }
+                    ?: throw ApexError("Imported module '$import' is not declared in the manifest")
+                val moduleScript = parseScript(String(required(spec.entry), StandardCharsets.UTF_8))
+                if (moduleScript.imports.isNotEmpty()) throw ApexError("Module '${spec.name}' imports another module; nested imports are not supported")
+                if (moduleScript.init.isNotEmpty() || moduleScript.actions.isNotEmpty()) {
+                    throw ApexError("Module '${spec.name}' must contain functions only (no state or actions)")
+                }
+                if (moduleScript.functions.size != spec.exports.size) throw ApexError("Module '${spec.name}' exports must list every function")
+                for (export in spec.exports) {
+                    val fn = moduleScript.functions[export]
+                        ?: throw ApexError("Module '${spec.name}' exports missing function '$export'")
+                    if (mergedFunctions.containsKey(export)) throw ApexError("Module export '$export' is defined more than once")
+                    mergedFunctions[export] = fn
+                }
+            }
+            script = script.copy(functions = mergedFunctions)
         }
         val icon = manifest.iconPath?.let { path ->
             required(path).also(::validatePngIcon)

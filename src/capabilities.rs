@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use anyhow::{Result, bail};
 
 pub const STORAGE: &str = "storage";
+pub const FILES: &str = "files";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RiskBand {
@@ -31,13 +32,22 @@ pub struct CapabilityDefinition {
     pub default_granted: bool,
 }
 
-pub const CAPABILITIES: &[CapabilityDefinition] = &[CapabilityDefinition {
-    id: STORAGE,
-    title: "App storage",
-    description: "Read and write its own app data, including its task list.",
-    risk: RiskBand::Basic,
-    default_granted: true,
-}];
+pub const CAPABILITIES: &[CapabilityDefinition] = &[
+    CapabilityDefinition {
+        id: STORAGE,
+        title: "App storage",
+        description: "Read and write its own app data.",
+        risk: RiskBand::Basic,
+        default_granted: true,
+    },
+    CapabilityDefinition {
+        id: FILES,
+        title: "Files you choose",
+        description: "Read only files you pick with the system file picker. No folder or photo library access.",
+        risk: RiskBand::Basic,
+        default_granted: true,
+    },
+];
 
 pub fn definition(id: &str) -> Option<&'static CapabilityDefinition> {
     CAPABILITIES.iter().find(|capability| capability.id == id)

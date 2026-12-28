@@ -1,0 +1,18 @@
+{
+  "schema": "apx-proto-1",
+  "id": "net.kuyawa.expenseledger",
+  "name": "Expense Ledger",
+  "version": "0.1.0",
+  "window": {
+    "title": "Expense Ledger — APEX",
+    "width": 960,
+    "height": 820
+  },
+  "entry": {
+    "layout": "layout.apl",
+    "format": "format.apf",
+    "script": "script.aps"
+  },
+  "permissions": [],
+  "icon": "icon.png"
+}

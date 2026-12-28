@@ -88,6 +88,11 @@ not just colored.
 
 ### 3. Expense Ledger — the real utility and storage probe
 
+**SQLite follow-up:** [Expenses Database](expenses-database.md) is a separate SQLite-backed experiment with the first bundled AppScript module.
+
+**Status:** Implemented as a verified list-first, two-scene in-memory prototype
+on macOS and Android — see the [Expense Ledger implementation record](expense-ledger.md). Storage contract and export remain open questions.
+
 Amount in cents (not floating point), category, date, note. Add/edit/delete,
 monthly totals, category filter, sort, search, and optional CSV export.
 Include a budget or “remaining this month” number.
@@ -114,6 +119,8 @@ storage API) only after the contract is clear. The important showcase is a
 clean data model, not “we embedded a database”.
 
 ### 4. Gallery — pictures first, video later
+
+**Status:** Implemented and verified on macOS and Android for the single-photo viewer; EXIF, persistent recents, grid and video remain future. See [Gallery](gallery.md).
 
 Start with: pick one image through the OS file picker, show it full-size,
 zoom/pan, list EXIF basics, and keep a small recent-files list. Then add a

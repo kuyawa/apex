@@ -5,8 +5,10 @@ use std::time::Duration;
 use anyhow::{Context, Result, bail};
 use apex_appbrowser::apx::{self, LoadedApp};
 use apex_appbrowser::capabilities;
+use apex_appbrowser::file_picker;
 use apex_appbrowser::install;
 use apex_appbrowser::remote_app::{self, RemoteAppUrl};
+use apex_appbrowser::sqlite_storage;
 use apex_appbrowser::todo_store::{self, TodoStore};
 use apex_appbrowser::view;
 
@@ -278,6 +280,14 @@ impl BrowserApp {
         ));
         self.state = state;
         self.attach_todo_store();
+        self.attach_sqlite_store();
+        file_picker::set_granted(
+            matches!(self.state, BrowserState::App(_))
+                && self
+                    .granted
+                    .iter()
+                    .any(|permission| permission == capabilities::FILES),
+        );
         self.initial_repaints = 2;
         ctx.request_repaint();
     }
@@ -424,6 +434,41 @@ impl BrowserApp {
             }
         }
         ctx.request_repaint();
+    }
+
+    fn attach_sqlite_store(&mut self) {
+        sqlite_storage::close();
+        let BrowserState::App(app) = &mut self.state else {
+            return;
+        };
+        if !self
+            .granted
+            .iter()
+            .any(|permission| permission == capabilities::STORAGE)
+        {
+            return;
+        }
+        if !app
+            .manifest
+            .modules
+            .iter()
+            .any(|module| module.name == "sqlite")
+        {
+            return;
+        }
+        match sqlite_storage::open(&app.manifest.id) {
+            Ok(_) => {
+                if let Err(error) = app.runtime.perform("on_open") {
+                    sqlite_storage::close();
+                    eprintln!(
+                        "apex-appbrowser: could not open Expenses Database storage: {error:#}"
+                    );
+                }
+            }
+            Err(error) => {
+                eprintln!("apex-appbrowser: could not open Expenses Database storage: {error:#}")
+            }
+        }
     }
 
     fn attach_todo_store(&mut self) {

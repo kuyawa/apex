@@ -11,6 +11,7 @@ pub enum LayoutKind {
     Footer,
     Sides,
     Label,
+    Image,
     Stack,
     Row,
     Button,
@@ -18,6 +19,7 @@ pub enum LayoutKind {
     List,
     Checklist,
     Table,
+    DataTable,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +43,9 @@ pub struct LayoutNode {
     pub enabled: Option<String>,
     pub nowrap: Option<String>,
     pub square: Option<String>,
+    pub when: Option<String>,
+    pub headers: Option<String>,
+    pub bindings: Option<String>,
     pub children: Vec<LayoutNode>,
 }
 
@@ -87,6 +92,17 @@ impl LayoutNode {
         }
         if let Some(name) = &self.enabled {
             result.push(name);
+        }
+        if let Some(name) = &self.when {
+            result.push(name);
+        }
+        if let Some(list) = &self.bindings {
+            for name in list.split('|') {
+                let name = name.trim();
+                if !name.is_empty() {
+                    result.push(name);
+                }
+            }
         }
         for child in &self.children {
             child.collect_bindings(result);
@@ -153,6 +169,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         "footer" => LayoutKind::Footer,
         "sides" => LayoutKind::Sides,
         "label" => LayoutKind::Label,
+        "image" => LayoutKind::Image,
         "stack" => LayoutKind::Stack,
         "row" => LayoutKind::Row,
         "button" => LayoutKind::Button,
@@ -160,6 +177,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         "list" => LayoutKind::List,
         "checklist" => LayoutKind::Checklist,
         "table" => LayoutKind::Table,
+        "datatable" => LayoutKind::DataTable,
         _ => bail!("line {line}: unknown layout node `{word}`"),
     };
 
@@ -186,6 +204,9 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
     let mut enabled = None;
     let mut nowrap = None;
     let mut square = None;
+    let mut when = None;
+    let mut headers = None;
+    let mut bindings = None;
     let mut children = Vec::new();
     let has_block = cursor.eat_lbrace();
 
@@ -201,7 +222,8 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                     match property.as_str() {
                         "format" | "bind" | "action" | "submit" | "placeholder" | "select"
                         | "checked" | "toggle" | "delete" | "badge" | "cycle" | "onselect"
-                        | "empty" | "fill" | "enabled" | "nowrap" | "square" => {
+                        | "empty" | "fill" | "enabled" | "nowrap" | "square" | "when"
+                        | "headers" | "bindings" => {
                             let (_, property_line) = cursor.expect_ident("a node property")?;
                             let (value, _) =
                                 cursor.expect_string("a string value for the property")?;
@@ -338,6 +360,28 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                                     }
                                     square = Some(value);
                                 }
+                                "when" => {
+                                    if when.is_some() {
+                                        bail!("line {property_line}: duplicate `when` on `{word}`");
+                                    }
+                                    when = Some(value);
+                                }
+                                "headers" => {
+                                    if headers.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `headers` on `{word}`"
+                                        );
+                                    }
+                                    headers = Some(value);
+                                }
+                                "bindings" => {
+                                    if bindings.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `bindings` on `{word}`"
+                                        );
+                                    }
+                                    bindings = Some(value);
+                                }
                                 _ => unreachable!(),
                             }
                         }
@@ -377,18 +421,30 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         enabled,
         nowrap,
         square,
+        when,
+        headers,
+        bindings,
         children,
     })
 }
 
 fn validate_node(node: &LayoutNode) -> Result<()> {
-    if node.kind != LayoutKind::Table
-        && (node.badge.is_some()
-            || node.cycle.is_some()
-            || node.onselect.is_some()
-            || node.empty.is_some())
+    if node.when.is_some() && node.kind != LayoutKind::Scene {
+        bail!("`when` is only valid on `scene` nodes");
+    }
+    if node.kind != LayoutKind::Table && (node.badge.is_some() || node.cycle.is_some()) {
+        bail!("`badge` and `cycle` are only valid on `table` nodes");
+    }
+    if node.onselect.is_some() && !matches!(node.kind, LayoutKind::Table | LayoutKind::DataTable) {
+        bail!("`onselect` is only valid on `table` and `datatable` nodes");
+    }
+    if node.empty.is_some()
+        && !matches!(
+            node.kind,
+            LayoutKind::Table | LayoutKind::List | LayoutKind::DataTable
+        )
     {
-        bail!("`badge`, `cycle`, `onselect`, and `empty` are only valid on `table` nodes");
+        bail!("`empty` is only valid on `table`, `list`, and `datatable` nodes");
     }
     if node.fill.is_some()
         && !matches!(
@@ -425,14 +481,83 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
 
     match node.kind {
         LayoutKind::Scene => {
-            if node.text.is_some() {
-                bail!("`scene` does not take a text literal");
+            if node
+                .text
+                .as_deref()
+                .is_some_and(|name| name.trim().is_empty())
+            {
+                bail!("`scene` cannot have an empty name");
             }
-            if has_binding_or_action_properties(node) {
-                bail!("`scene` cannot have binding or action properties");
+            if node.bind.is_some()
+                || node.action.is_some()
+                || node.submit.is_some()
+                || node.placeholder.is_some()
+                || node.select.is_some()
+                || node.checked.is_some()
+                || node.toggle.is_some()
+                || node.delete.is_some()
+                || node.badge.is_some()
+                || node.cycle.is_some()
+                || node.onselect.is_some()
+                || node.empty.is_some()
+                || node.fill.is_some()
+                || node.enabled.is_some()
+                || node.nowrap.is_some()
+                || node.square.is_some()
+                || node.headers.is_some()
+                || node.bindings.is_some()
+            {
+                bail!("`scene` accepts only its name, `format`, `when`, and children");
             }
             if node.children.is_empty() {
                 bail!("`scene` has no children");
+            }
+        }
+        LayoutKind::DataTable => {
+            if node.text.is_some() {
+                bail!("`datatable` does not take a text literal");
+            }
+            if node.headers.is_none() || node.bindings.is_none() {
+                bail!("`datatable` needs `headers` and `bindings`");
+            }
+            if node.select.is_none() {
+                bail!("`datatable` needs a `select` binding");
+            }
+            if node.bind.is_some()
+                || node.checked.is_some()
+                || node.toggle.is_some()
+                || node.delete.is_some()
+                || node.badge.is_some()
+                || node.cycle.is_some()
+                || node.submit.is_some()
+                || node.placeholder.is_some()
+            {
+                bail!("`datatable` does not accept ToDo table properties");
+            }
+        }
+        LayoutKind::Image => {
+            if node.text.is_some() {
+                bail!("`image` does not take a text literal");
+            }
+            if node.bind.is_none() {
+                bail!("`image` requires a `bind` text state variable");
+            }
+            if node.action.is_some()
+                || node.submit.is_some()
+                || node.placeholder.is_some()
+                || node.select.is_some()
+                || node.checked.is_some()
+                || node.toggle.is_some()
+                || node.delete.is_some()
+                || node.badge.is_some()
+                || node.cycle.is_some()
+                || node.onselect.is_some()
+                || node.enabled.is_some()
+            {
+                bail!("`image` accepts only `bind` and `format`");
+            }
+            if !node.children.is_empty() {
+                bail!("`image` cannot contain child nodes");
             }
         }
         LayoutKind::Center => {

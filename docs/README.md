@@ -70,6 +70,15 @@ memo about demo and permission-testing apps. It is not a roadmap or a spec.
 - [Tic-Tac-Toe — APEX game app](tic-tac-toe.md) — a zero-permission two-player
   game; responsive square board, bound captions, enabled cells, win/draw
   detection, and the new APL fields it introduced.
+- [Expense Ledger — APEX utility + scene/data probe](expense-ledger.md) —
+  zero-permission, in-memory list-first scenes, responsive data table,
+  add/edit/delete, totals, and storage to-discuss.
+- [Expenses Database — SQLite module probe](expenses-database.md) — the first
+  bundled AppScript module, host-owned SQLite storage, permission gate, real
+  persistence, and the module/function language step.
+- [Gallery — photos-first media probe](gallery.md) — verified single-photo
+  viewer on macOS and Android: user-picked-files permission, native image picker,
+  image node, zoom/pan, recent strip; EXIF and persistent recents remain.
 
 ## Status key
 

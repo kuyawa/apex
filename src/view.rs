@@ -46,8 +46,31 @@ pub fn draw(ui: &mut egui::Ui, layout: &LayoutNode, formats: &Formats, runtime: 
     egui::CentralPanel::no_frame()
         .frame(egui::Frame::NONE.fill(rgb(background)))
         .show(ui, |ui| {
-            draw_children(ui, &layout.children, formats, runtime);
+            if layout
+                .children
+                .iter()
+                .any(|child| child.kind == LayoutKind::Scene)
+            {
+                if let Some(scene) = active_scene(layout, runtime) {
+                    draw_node(ui, scene, formats, runtime);
+                } else {
+                    ui.label("No active scene");
+                }
+            } else {
+                draw_children(ui, &layout.children, formats, runtime);
+            }
         });
+}
+
+/// The first named child scene whose `when` bool is true.
+pub fn active_scene<'a>(layout: &'a LayoutNode, runtime: &Runtime) -> Option<&'a LayoutNode> {
+    layout.children.iter().find(|child| {
+        child.kind == LayoutKind::Scene
+            && child
+                .when
+                .as_deref()
+                .is_none_or(|name| matches!(runtime.value(name), Some(Value::Bool(true))))
+    })
 }
 
 /// AppBrowser's host-owned Navigator surface.
@@ -675,6 +698,7 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
                 ui.ctx().request_repaint();
             }
         }
+        LayoutKind::Image => draw_image(ui, node, formats, runtime),
         LayoutKind::Label => {
             let format = node.format.as_deref().and_then(|name| formats.get(name));
             let color = format
@@ -848,9 +872,11 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
                                     Color32::from_rgba_unmultiplied(color.r, color.g, color.b, 150);
                                 ui.add(
                                     egui::Label::new(
-                                        egui::RichText::new("No tasks yet.")
-                                            .size((size.saturating_sub(4)).max(12) as f32)
-                                            .color(muted),
+                                        egui::RichText::new(
+                                            node.empty.as_deref().unwrap_or("No tasks yet."),
+                                        )
+                                        .size((size.saturating_sub(4)).max(12) as f32)
+                                        .color(muted),
                                     )
                                     .selectable(false),
                                 );
@@ -999,9 +1025,11 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
                                     Color32::from_rgba_unmultiplied(color.r, color.g, color.b, 150);
                                 ui.add(
                                     egui::Label::new(
-                                        egui::RichText::new("No tasks yet.")
-                                            .size((size.saturating_sub(4)).max(12) as f32)
-                                            .color(muted),
+                                        egui::RichText::new(
+                                            node.empty.as_deref().unwrap_or("No tasks yet."),
+                                        )
+                                        .size((size.saturating_sub(4)).max(12) as f32)
+                                        .color(muted),
                                     )
                                     .selectable(false),
                                 );
@@ -1074,6 +1102,360 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
             }
         }
         LayoutKind::Table => draw_table(ui, node, formats, runtime),
+        LayoutKind::DataTable => draw_datatable(ui, node, formats, runtime),
+    }
+}
+
+fn draw_image(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &Runtime) {
+    let path = node
+        .bind
+        .as_deref()
+        .and_then(|name| runtime.value(name))
+        .and_then(Value::display_text)
+        .unwrap_or_default();
+    let color = node
+        .format
+        .as_deref()
+        .and_then(|name| formats.get(name))
+        .and_then(|format| format.color)
+        .unwrap_or(DEFAULT_COLOR);
+    if path.is_empty() {
+        ui.label(egui::RichText::new("No photo selected.").color(rgb(color)));
+        return;
+    }
+    let zoom_id = ui.make_persistent_id(("gallery-image-zoom", node as *const LayoutNode as usize));
+    let mut zoom = ui
+        .ctx()
+        .data(|data| data.get_temp::<f32>(zoom_id).unwrap_or(1.0))
+        .clamp(0.25, 4.0);
+    let base_width = ui.available_width().max(120.0);
+    let base_height = ui.available_height().clamp(220.0, 520.0);
+    let decoded = match image::open(&path) {
+        Ok(image) => image,
+        Err(error) => {
+            ui.colored_label(rgb(color), format!("Could not decode image: {error}"));
+            return;
+        }
+    };
+    let zoom_rect = ui.available_rect_before_wrap();
+    if ui.rect_contains_pointer(zoom_rect) {
+        let gesture = ui.input(|input| input.zoom_delta());
+        if (gesture - 1.0).abs() > 0.01 {
+            zoom = (zoom * gesture).clamp(0.25, 4.0);
+        }
+    }
+    let before = zoom;
+    ui.horizontal(|ui| {
+        if ui.small_button("−").clicked() {
+            zoom = (zoom / 1.25).max(0.25);
+        }
+        ui.label(format!("{:.0}%", zoom * 100.0));
+        if ui.small_button("+").clicked() {
+            zoom = (zoom * 1.25).min(4.0);
+        }
+        if ui.small_button("Fit").clicked() {
+            zoom = 1.0;
+        }
+    });
+    if (zoom - before).abs() > 0.001 {
+        ui.ctx().data_mut(|data| data.insert_temp(zoom_id, zoom));
+    }
+    let max_width = (base_width * zoom).max(120.0);
+    let max_height = (base_height * zoom).max(120.0);
+    let rgba = decoded
+        .resize(
+            max_width as u32,
+            max_height as u32,
+            image::imageops::FilterType::Triangle,
+        )
+        .to_rgba8();
+    let size = [rgba.width() as usize, rgba.height() as usize];
+    let pixels = rgba.into_raw();
+    let image = egui::ColorImage::from_rgba_unmultiplied(size, &pixels);
+    let texture = ui.ctx().load_texture(
+        format!("gallery-image:{path}"),
+        image,
+        egui::TextureOptions::LINEAR,
+    );
+    egui::ScrollArea::both()
+        .max_height(base_height)
+        .auto_shrink([false, false])
+        .show(ui, |ui| {
+            ui.add(
+                egui::Image::new(egui::load::SizedTexture::new(
+                    texture.id(),
+                    egui::vec2(size[0] as f32, size[1] as f32),
+                ))
+                .alt_text("Selected photo"),
+            );
+        });
+}
+
+fn draw_datatable(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &mut Runtime) {
+    let format = node.format.as_deref().and_then(|name| formats.get(name));
+    let color = format
+        .and_then(|format| format.color)
+        .unwrap_or(DEFAULT_COLOR);
+    let size = format
+        .and_then(|format| format.size)
+        .unwrap_or(DEFAULT_SIZE);
+    let headers: Vec<&str> = node
+        .headers
+        .as_deref()
+        .unwrap_or_default()
+        .split('|')
+        .map(str::trim)
+        .filter(|header| !header.is_empty())
+        .collect();
+    let bindings: Vec<&str> = node
+        .bindings
+        .as_deref()
+        .unwrap_or_default()
+        .split('|')
+        .map(str::trim)
+        .filter(|binding| !binding.is_empty())
+        .collect();
+    let columns: Vec<Vec<String>> = bindings
+        .iter()
+        .map(|binding| match runtime.value(binding) {
+            Some(Value::List(values)) => values
+                .iter()
+                .filter_map(|value| match value {
+                    Value::Text(text) => Some(text.clone()),
+                    _ => None,
+                })
+                .collect(),
+            _ => Vec::new(),
+        })
+        .collect();
+    let row_count = columns.iter().map(Vec::len).min().unwrap_or(0);
+    let mut selected = node
+        .select
+        .as_deref()
+        .and_then(|name| runtime.int(name))
+        .unwrap_or(-1);
+    let mut new_selection = None;
+
+    if row_count == 0 {
+        ui.label(
+            egui::RichText::new(node.empty.as_deref().unwrap_or("No rows yet."))
+                .size((size.saturating_sub(4)).max(12) as f32)
+                .color(Color32::from_rgba_unmultiplied(
+                    color.r, color.g, color.b, 150,
+                )),
+        );
+        return;
+    }
+
+    let wide = ui.available_width() >= 640.0;
+    let focus_id = ui.make_persistent_id(("apex-datatable", node as *const LayoutNode as usize));
+    let mut focus_requested = false;
+    let mut moved_with_keyboard = false;
+    let mut activate_requested = false;
+
+    if wide {
+        let _focus_anchor = ui.interact(
+            ui.available_rect_before_wrap(),
+            focus_id,
+            egui::Sense::focusable_noninteractive(),
+        );
+        if ui.memory(|memory| memory.has_focus(focus_id)) {
+            ui.memory_mut(|memory| {
+                memory.set_focus_lock_filter(
+                    focus_id,
+                    egui::EventFilter {
+                        vertical_arrows: true,
+                        ..Default::default()
+                    },
+                );
+            });
+            let (down, up, home, end, page_up, page_down, activate) = ui.input(|input| {
+                (
+                    input.key_pressed(egui::Key::ArrowDown),
+                    input.key_pressed(egui::Key::ArrowUp),
+                    input.key_pressed(egui::Key::Home),
+                    input.key_pressed(egui::Key::End),
+                    input.key_pressed(egui::Key::PageUp),
+                    input.key_pressed(egui::Key::PageDown),
+                    input.key_pressed(egui::Key::Enter),
+                )
+            });
+            let last = row_count as i64 - 1;
+            let page = 10i64;
+            if down || up || home || end || page_up || page_down {
+                let target = if down {
+                    if selected < 0 {
+                        0
+                    } else {
+                        (selected + 1).min(last)
+                    }
+                } else if up {
+                    if selected < 0 {
+                        last
+                    } else {
+                        (selected - 1).max(0)
+                    }
+                } else if home {
+                    0
+                } else if end {
+                    last
+                } else if page_down {
+                    if selected < 0 {
+                        0
+                    } else {
+                        (selected + page).min(last)
+                    }
+                } else if selected < 0 {
+                    last
+                } else {
+                    (selected - page).max(0)
+                };
+                if target != selected || selected < 0 {
+                    selected = target;
+                    new_selection = Some(target);
+                    moved_with_keyboard = true;
+                }
+            }
+            if activate && selected >= 0 && (selected as usize) < row_count {
+                activate_requested = true;
+            }
+        }
+    }
+
+    egui::ScrollArea::vertical()
+        .max_height(340.0)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            if wide {
+                egui::Frame::NONE
+                    .inner_margin(egui::Margin::symmetric(6, 3))
+                    .show(ui, |ui| {
+                        ui.columns(headers.len(), |column_uis| {
+                            for (column_ui, header) in column_uis.iter_mut().zip(&headers) {
+                                column_ui.add(
+                                    egui::Label::new(
+                                        egui::RichText::new(*header)
+                                            .strong()
+                                            .size((size as f32 * 0.78).max(12.0))
+                                            .color(rgb(color)),
+                                    )
+                                    .selectable(false),
+                                );
+                            }
+                        });
+                    });
+                ui.add_space(4.0);
+                for index in 0..row_count {
+                    let is_selected = selected == index as i64;
+                    let fill = if is_selected {
+                        Color32::from_rgb(0x1f, 0x3b, 0x40)
+                    } else if index % 2 == 1 {
+                        Color32::from_rgb(0x11, 0x18, 0x20)
+                    } else {
+                        Color32::TRANSPARENT
+                    };
+                    let row = egui::Frame::NONE
+                        .fill(fill)
+                        .inner_margin(egui::Margin::symmetric(6, 3))
+                        .show(ui, |ui| {
+                            ui.columns(headers.len(), |column_uis| {
+                                for (column_ui, column) in column_uis.iter_mut().zip(columns.iter())
+                                {
+                                    column_ui.add(
+                                        egui::Label::new(
+                                            egui::RichText::new(
+                                                column.get(index).map(String::as_str).unwrap_or(""),
+                                            )
+                                            .size(size as f32)
+                                            .color(rgb(color)),
+                                        )
+                                        .selectable(false),
+                                    );
+                                }
+                            });
+                        });
+                    let response = row.response.interact(egui::Sense::click());
+                    let readable = headers
+                        .iter()
+                        .zip(&columns)
+                        .map(|(header, column)| {
+                            format!(
+                                "{header}: {}",
+                                column.get(index).map(String::as_str).unwrap_or("")
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" · ");
+                    response.widget_info(|| {
+                        egui::WidgetInfo::selected(
+                            egui::accesskit::Role::Row,
+                            true,
+                            is_selected,
+                            readable.clone(),
+                        )
+                    });
+                    if response.clicked() {
+                        new_selection = Some(index as i64);
+                        moved_with_keyboard = false;
+                        focus_requested = true;
+                    }
+                    if moved_with_keyboard && is_selected {
+                        response.scroll_to_me(Some(egui::Align::Center));
+                    }
+                }
+            } else {
+                for index in 0..row_count {
+                    let text = headers
+                        .iter()
+                        .zip(&columns)
+                        .map(|(header, column)| {
+                            format!(
+                                "{header}: {}",
+                                column.get(index).map(String::as_str).unwrap_or("")
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    let response = ui.add(
+                        egui::Button::selectable(
+                            selected == index as i64,
+                            egui::RichText::new(text)
+                                .size(size as f32)
+                                .color(rgb(color)),
+                        )
+                        .min_size(egui::vec2(ui.available_width(), 0.0)),
+                    );
+                    if response.clicked() {
+                        new_selection = Some(index as i64);
+                    }
+                }
+            }
+        });
+
+    if let Some(index) = new_selection
+        && let Some(select) = &node.select
+    {
+        if let Err(error) = runtime.set_int(select, index) {
+            eprintln!("apex-appbrowser: cannot select datatable row: {error:#}");
+        }
+        if let Some(action) = &node.onselect
+            && let Err(error) = runtime.perform(action)
+        {
+            eprintln!("apex-appbrowser: action `{action}` failed: {error:#}");
+        }
+        ui.ctx().request_repaint();
+    }
+    if activate_requested
+        && let Some(action) = &node.action
+        && let Err(error) = runtime.perform(action)
+    {
+        eprintln!("apex-appbrowser: action `{action}` failed: {error:#}");
+    }
+    if focus_requested {
+        ui.memory_mut(|memory| memory.request_focus(focus_id));
+    }
+    if new_selection.is_some() || activate_requested || focus_requested {
+        ui.ctx().request_repaint();
     }
 }
 

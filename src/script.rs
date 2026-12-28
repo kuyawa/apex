@@ -57,11 +57,18 @@ fn eval_int_binary(
     left: &Expr,
     right: &Expr,
     state: &HashMap<String, Value>,
+    functions: &HashMap<String, Function>,
     symbol: &str,
     operation: impl FnOnce(i64, i64) -> Option<i64>,
 ) -> Result<Value> {
-    let left_value = expect_int(&left.eval(state)?, &format!("left operand of `{symbol}`"))?;
-    let right_value = expect_int(&right.eval(state)?, &format!("right operand of `{symbol}`"))?;
+    let left_value = expect_int(
+        &left.eval(state, functions)?,
+        &format!("left operand of `{symbol}`"),
+    )?;
+    let right_value = expect_int(
+        &right.eval(state, functions)?,
+        &format!("right operand of `{symbol}`"),
+    )?;
     Ok(Value::Int(
         operation(left_value, right_value)
             .with_context(|| format!("integer overflow in `{symbol}`"))?,
@@ -72,11 +79,18 @@ fn eval_int_comparison(
     left: &Expr,
     right: &Expr,
     state: &HashMap<String, Value>,
+    functions: &HashMap<String, Function>,
     symbol: &str,
     comparison: impl FnOnce(i64, i64) -> bool,
 ) -> Result<Value> {
-    let left_value = expect_int(&left.eval(state)?, &format!("left operand of `{symbol}`"))?;
-    let right_value = expect_int(&right.eval(state)?, &format!("right operand of `{symbol}`"))?;
+    let left_value = expect_int(
+        &left.eval(state, functions)?,
+        &format!("left operand of `{symbol}`"),
+    )?;
+    let right_value = expect_int(
+        &right.eval(state, functions)?,
+        &format!("right operand of `{symbol}`"),
+    )?;
     Ok(Value::Bool(comparison(left_value, right_value)))
 }
 
@@ -102,7 +116,11 @@ pub enum Expr {
 }
 
 impl Expr {
-    fn eval(&self, state: &HashMap<String, Value>) -> Result<Value> {
+    fn eval(
+        &self,
+        state: &HashMap<String, Value>,
+        functions: &HashMap<String, Function>,
+    ) -> Result<Value> {
         match self {
             Expr::Int(value) => Ok(Value::Int(*value)),
             Expr::Text(value) => Ok(Value::Text(value.clone())),
@@ -110,7 +128,7 @@ impl Expr {
             Expr::List(items) => {
                 let values = items
                     .iter()
-                    .map(|item| item.eval(state))
+                    .map(|item| item.eval(state, functions))
                     .collect::<Result<Vec<_>>>()?;
                 Ok(Value::List(values))
             }
@@ -119,19 +137,26 @@ impl Expr {
                 .cloned()
                 .with_context(|| format!("unknown state variable `{name}`")),
             Expr::Neg(inner) => {
-                let value = expect_int(&inner.eval(state)?, "negation")?;
+                let value = expect_int(&inner.eval(state, functions)?, "negation")?;
                 Ok(Value::Int(
                     value
                         .checked_neg()
                         .context("integer overflow in negation")?,
                 ))
             }
-            Expr::Add(left, right) => eval_int_binary(left, right, state, "+", i64::checked_add),
-            Expr::Sub(left, right) => eval_int_binary(left, right, state, "-", i64::checked_sub),
-            Expr::Mul(left, right) => eval_int_binary(left, right, state, "*", i64::checked_mul),
+            Expr::Add(left, right) => {
+                eval_int_binary(left, right, state, functions, "+", i64::checked_add)
+            }
+            Expr::Sub(left, right) => {
+                eval_int_binary(left, right, state, functions, "-", i64::checked_sub)
+            }
+            Expr::Mul(left, right) => {
+                eval_int_binary(left, right, state, functions, "*", i64::checked_mul)
+            }
             Expr::Div(left, right) => {
-                let left_value = expect_int(&left.eval(state)?, "left operand of `/`")?;
-                let right_value = expect_int(&right.eval(state)?, "right operand of `/`")?;
+                let left_value = expect_int(&left.eval(state, functions)?, "left operand of `/`")?;
+                let right_value =
+                    expect_int(&right.eval(state, functions)?, "right operand of `/`")?;
                 if right_value == 0 {
                     bail!("division by zero");
                 }
@@ -141,18 +166,34 @@ impl Expr {
                         .context("integer overflow in `/`")?,
                 ))
             }
-            Expr::Eq(left, right) => Ok(Value::Bool(left.eval(state)? == right.eval(state)?)),
-            Expr::Ne(left, right) => Ok(Value::Bool(left.eval(state)? != right.eval(state)?)),
-            Expr::Lt(left, right) => eval_int_comparison(left, right, state, "<", |a, b| a < b),
-            Expr::Le(left, right) => eval_int_comparison(left, right, state, "<=", |a, b| a <= b),
-            Expr::Gt(left, right) => eval_int_comparison(left, right, state, ">", |a, b| a > b),
-            Expr::Ge(left, right) => eval_int_comparison(left, right, state, ">=", |a, b| a >= b),
+            Expr::Eq(left, right) => Ok(Value::Bool(
+                left.eval(state, functions)? == right.eval(state, functions)?,
+            )),
+            Expr::Ne(left, right) => Ok(Value::Bool(
+                left.eval(state, functions)? != right.eval(state, functions)?,
+            )),
+            Expr::Lt(left, right) => {
+                eval_int_comparison(left, right, state, functions, "<", |a, b| a < b)
+            }
+            Expr::Le(left, right) => {
+                eval_int_comparison(left, right, state, functions, "<=", |a, b| a <= b)
+            }
+            Expr::Gt(left, right) => {
+                eval_int_comparison(left, right, state, functions, ">", |a, b| a > b)
+            }
+            Expr::Ge(left, right) => {
+                eval_int_comparison(left, right, state, functions, ">=", |a, b| a >= b)
+            }
             Expr::Call { name, args } => {
                 let values = args
                     .iter()
-                    .map(|argument| argument.eval(state))
+                    .map(|argument| argument.eval(state, functions))
                     .collect::<Result<Vec<_>>>()?;
-                eval_call(name, &values)
+                if let Some(function) = functions.get(name) {
+                    call_function(function, &values, state, functions)
+                } else {
+                    eval_call(name, &values)
+                }
             }
         }
     }
@@ -189,6 +230,32 @@ impl Expr {
             }
         }
     }
+}
+
+fn call_function(
+    function: &Function,
+    args: &[Value],
+    state: &HashMap<String, Value>,
+    functions: &HashMap<String, Function>,
+) -> Result<Value> {
+    if args.len() != function.params.len() {
+        bail!(
+            "function expects {} argument(s), got {}",
+            function.params.len(),
+            args.len()
+        );
+    }
+    let mut locals = state.clone();
+    for (name, value) in function.params.iter().zip(args) {
+        locals.insert(name.clone(), value.clone());
+    }
+    for statement in &function.body {
+        execute_statement(statement, &mut locals, functions)?;
+    }
+    locals
+        .get("result")
+        .cloned()
+        .context("function did not assign `result`")
 }
 
 fn eval_call(name: &str, args: &[Value]) -> Result<Value> {
@@ -307,8 +374,366 @@ fn eval_call(name: &str, args: &[Value]) -> Result<Value> {
             }
             Ok(Value::List(result))
         }
+        "sum" => {
+            if args.len() != 1 {
+                bail!("`sum` expects 1 argument, got {}", args.len());
+            }
+            let items = expect_list(&args[0], "`sum` argument")?;
+            let mut total = 0i64;
+            for item in items {
+                total = total
+                    .checked_add(expect_int(item, "`sum` item")?)
+                    .context("integer overflow in `sum`")?;
+            }
+            Ok(Value::Int(total))
+        }
+        "matches" => {
+            if args.len() != 2 {
+                bail!("`matches` expects 2 arguments, got {}", args.len());
+            }
+            let items = expect_list(&args[0], "`matches` first argument")?;
+            let needle = match &args[1] {
+                Value::Text(text) => text.to_lowercase(),
+                other => bail!("`matches` needle must be text, got {}", other.type_name()),
+            };
+            let mut flags = Vec::with_capacity(items.len());
+            for item in items {
+                match item {
+                    Value::Text(text) => {
+                        flags.push(Value::Bool(text.to_lowercase().contains(&needle)))
+                    }
+                    other => {
+                        bail!(
+                            "`matches` expects a text list, got {} item",
+                            other.type_name()
+                        )
+                    }
+                }
+            }
+            Ok(Value::List(flags))
+        }
+        "flags_and" => {
+            if args.len() != 2 {
+                bail!("`flags_and` expects 2 arguments, got {}", args.len());
+            }
+            let first = expect_list(&args[0], "`flags_and` first argument")?;
+            let second = expect_list(&args[1], "`flags_and` second argument")?;
+            if first.len() != second.len() {
+                bail!(
+                    "`flags_and` lists differ in length: {} and {}",
+                    first.len(),
+                    second.len()
+                );
+            }
+            let mut result = Vec::with_capacity(first.len());
+            for (a, b) in first.iter().zip(second) {
+                result.push(Value::Bool(
+                    expect_bool(a, "`flags_and` first item")?
+                        && expect_bool(b, "`flags_and` second item")?,
+                ));
+            }
+            Ok(Value::List(result))
+        }
+        "join" => {
+            if args.len() != 2 {
+                bail!("`join` expects 2 arguments, got {}", args.len());
+            }
+            let items = expect_list(&args[0], "`join` first argument")?;
+            let separator = match &args[1] {
+                Value::Text(text) => text,
+                other => bail!("`join` separator must be text, got {}", other.type_name()),
+            };
+            let mut parts = Vec::with_capacity(items.len());
+            for (index, item) in items.iter().enumerate() {
+                let text = item
+                    .display_text()
+                    .with_context(|| format!("`join` item {index} is not displayable"))?;
+                parts.push(text);
+            }
+            Ok(Value::Text(parts.join(separator)))
+        }
+        "pick" => {
+            if args.len() != 2 {
+                bail!("`pick` expects 2 arguments, got {}", args.len());
+            }
+            let items = expect_list(&args[0], "`pick` first argument")?;
+            let indexes = expect_list(&args[1], "`pick` second argument")?;
+            let mut result = Vec::with_capacity(indexes.len());
+            for index in indexes {
+                let index = expect_int(index, "`pick` index")?;
+                if index < 0 || index as usize >= items.len() {
+                    bail!(
+                        "`pick` index {index} is out of range for a list of length {}",
+                        items.len()
+                    );
+                }
+                result.push(items[index as usize].clone());
+            }
+            Ok(Value::List(result))
+        }
+        "sort_indices" => {
+            if args.len() != 2 {
+                bail!("`sort_indices` expects 2 arguments, got {}", args.len());
+            }
+            let keys = expect_list(&args[0], "`sort_indices` keys")?;
+            let descending = expect_bool(&args[1], "`sort_indices` descending")?;
+            let all_ints = keys.iter().all(|key| matches!(key, Value::Int(_)));
+            let all_texts = keys.iter().all(|key| matches!(key, Value::Text(_)));
+            let mut order: Vec<usize> = (0..keys.len()).collect();
+            if all_ints {
+                order.sort_by(|&a, &b| {
+                    let left = match &keys[a] {
+                        Value::Int(value) => *value,
+                        _ => unreachable!(),
+                    };
+                    let right = match &keys[b] {
+                        Value::Int(value) => *value,
+                        _ => unreachable!(),
+                    };
+                    let ordering = left.cmp(&right);
+                    if descending {
+                        ordering.reverse()
+                    } else {
+                        ordering
+                    }
+                });
+            } else if all_texts {
+                order.sort_by(|&a, &b| {
+                    let left = match &keys[a] {
+                        Value::Text(value) => value.to_lowercase(),
+                        _ => unreachable!(),
+                    };
+                    let right = match &keys[b] {
+                        Value::Text(value) => value.to_lowercase(),
+                        _ => unreachable!(),
+                    };
+                    let ordering = left.cmp(&right);
+                    if descending {
+                        ordering.reverse()
+                    } else {
+                        ordering
+                    }
+                });
+            } else if !keys.is_empty() {
+                bail!("`sort_indices` keys must be all integers or all text");
+            }
+            Ok(Value::List(
+                order
+                    .into_iter()
+                    .map(|index| Value::Int(index as i64))
+                    .collect(),
+            ))
+        }
+        "is_cents" => {
+            if args.len() != 1 {
+                bail!("`is_cents` expects 1 argument, got {}", args.len());
+            }
+            let text = match &args[0] {
+                Value::Text(text) => text,
+                other => bail!("`is_cents` expects text, got {}", other.type_name()),
+            };
+            Ok(Value::Bool(parse_cents_text(text).is_some()))
+        }
+        "parse_cents" => {
+            if args.len() != 1 {
+                bail!("`parse_cents` expects 1 argument, got {}", args.len());
+            }
+            let text = match &args[0] {
+                Value::Text(text) => text,
+                other => bail!("`parse_cents` expects text, got {}", other.type_name()),
+            };
+            let Some(cents) = parse_cents_text(text) else {
+                bail!("`parse_cents` could not read money text `{text}`");
+            };
+            Ok(Value::Int(cents))
+        }
+        "format_cents" => {
+            if args.len() != 1 {
+                bail!("`format_cents` expects 1 argument, got {}", args.len());
+            }
+            let cents = expect_int(&args[0], "`format_cents` argument")?;
+            let negative = cents < 0;
+            let absolute = cents.unsigned_abs();
+            Ok(Value::Text(format!(
+                "{}${}.{:02}",
+                if negative { "-" } else { "" },
+                absolute / 100,
+                absolute % 100
+            )))
+        }
+        "is_date" => {
+            if args.len() != 1 {
+                bail!("`is_date` expects 1 argument, got {}", args.len());
+            }
+            let text = match &args[0] {
+                Value::Text(text) => text,
+                other => bail!("`is_date` expects text, got {}", other.type_name()),
+            };
+            Ok(Value::Bool(is_iso_date(text)))
+        }
+        "column" => {
+            if args.len() != 2 {
+                bail!("`column` expects 2 arguments, got {}", args.len());
+            }
+            let rows = expect_list(&args[0], "`column` rows")?;
+            let index = expect_int(&args[1], "`column` index")?;
+            if index < 0 {
+                bail!("`column` index cannot be negative");
+            }
+            let mut result = Vec::with_capacity(rows.len());
+            for row in rows {
+                let cells = expect_list(row, "`column` row")?;
+                let cell = cells.get(index as usize).with_context(|| {
+                    format!(
+                        "`column` index {index} is out of range for a row of length {}",
+                        cells.len()
+                    )
+                })?;
+                result.push(cell.clone());
+            }
+            Ok(Value::List(result))
+        }
+        "__pick_image" => {
+            if !args.is_empty() {
+                bail!("`__pick_image` expects 0 arguments, got {}", args.len());
+            }
+            let selected =
+                crate::file_picker::pick_image().context("opening the system image picker")?;
+            Ok(Value::Text(selected.unwrap_or_default()))
+        }
+        "__image_info" => {
+            if args.len() != 1 {
+                bail!("`__image_info` expects 1 argument, got {}", args.len());
+            }
+            let path = match &args[0] {
+                Value::Text(path) => path,
+                other => bail!(
+                    "`__image_info` path must be text, got {}",
+                    other.type_name()
+                ),
+            };
+            let (width, height) = image::image_dimensions(path)
+                .with_context(|| format!("reading image dimensions for {path}"))?;
+            let size = std::fs::metadata(path).map(|meta| meta.len()).unwrap_or(0);
+            let name = std::path::Path::new(path)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("image");
+            Ok(Value::List(vec![
+                Value::Text(name.to_owned()),
+                Value::Int(width as i64),
+                Value::Int(height as i64),
+                Value::Int(size as i64),
+            ]))
+        }
+        "__sqlite_query" => {
+            if args.len() != 2 {
+                bail!("`__sqlite_query` expects 2 arguments, got {}", args.len());
+            }
+            let sql = match &args[0] {
+                Value::Text(sql) => sql,
+                other => bail!(
+                    "`__sqlite_query` SQL must be text, got {}",
+                    other.type_name()
+                ),
+            };
+            let params = expect_list(&args[1], "`__sqlite_query` params")?;
+            let rows = crate::sqlite_storage::query(sql, params)
+                .context("querying app-private SQLite storage")?;
+            Ok(Value::List(rows.into_iter().map(Value::List).collect()))
+        }
+        "__sqlite_exec" => {
+            if args.len() != 2 {
+                bail!("`__sqlite_exec` expects 2 arguments, got {}", args.len());
+            }
+            let sql = match &args[0] {
+                Value::Text(sql) => sql,
+                other => bail!(
+                    "`__sqlite_exec` SQL must be text, got {}",
+                    other.type_name()
+                ),
+            };
+            let params = expect_list(&args[1], "`__sqlite_exec` params")?;
+            let changed = crate::sqlite_storage::execute(sql, params)
+                .context("executing app-private SQLite statement")?;
+            Ok(Value::Int(changed))
+        }
         other => bail!("unknown function `{other}`"),
     }
+}
+
+fn parse_cents_text(input: &str) -> Option<i64> {
+    let mut text = input.trim();
+    let negative = if let Some(rest) = text.strip_prefix('-') {
+        text = rest;
+        true
+    } else {
+        text = text.strip_prefix('+').unwrap_or(text);
+        false
+    };
+    text = text.trim_start();
+    if let Some(rest) = text.strip_prefix('$') {
+        text = rest.trim();
+    }
+    let mut parts = text.split('.');
+    let dollars = parts.next()?;
+    if dollars.is_empty()
+        || !dollars
+            .chars()
+            .all(|character| character.is_ascii_digit() || character == ',')
+    {
+        return None;
+    }
+    let dollars: String = dollars
+        .chars()
+        .filter(|character| *character != ',')
+        .collect();
+    let dollars: i64 = dollars.parse().ok()?;
+    let fraction = match parts.next() {
+        None => 0,
+        Some("") => 0,
+        Some(fraction) if fraction.len() == 1 => {
+            let digit = fraction.chars().next()?.to_digit(10)? as i64;
+            digit * 10
+        }
+        Some(fraction) if fraction.len() == 2 => fraction.parse().ok()?,
+        Some(_) => return None,
+    };
+    if parts.next().is_some() {
+        return None;
+    }
+    let total = dollars.checked_mul(100)?.checked_add(fraction)?;
+    Some(if negative { -total } else { total })
+}
+
+fn is_iso_date(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' {
+        return false;
+    }
+    if bytes
+        .iter()
+        .enumerate()
+        .any(|(index, byte)| index != 4 && index != 7 && !byte.is_ascii_digit())
+    {
+        return false;
+    }
+    let (Ok(year), Ok(month), Ok(day)) = (
+        text[0..4].parse::<u32>(),
+        text[5..7].parse::<u32>(),
+        text[8..10].parse::<u32>(),
+    ) else {
+        return false;
+    };
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return false,
+    };
+    (1..=days).contains(&day)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -328,9 +753,17 @@ pub enum Statement {
 }
 
 #[derive(Debug, Clone)]
+pub struct Function {
+    pub params: Vec<String>,
+    pub body: Vec<Statement>,
+}
+
+#[derive(Debug, Clone)]
 pub struct Script {
-    init: Vec<Assignment>,
-    actions: HashMap<String, Vec<Statement>>,
+    pub(crate) init: Vec<Assignment>,
+    pub(crate) actions: HashMap<String, Vec<Statement>>,
+    pub(crate) functions: HashMap<String, Function>,
+    pub(crate) imports: Vec<String>,
 }
 
 impl Script {
@@ -360,9 +793,21 @@ impl Script {
             bail!("script file is empty");
         }
 
+        let mut imports = Vec::new();
+        while matches!(cursor.peek_kind(), Some(TokenKind::Ident(word)) if word == "import") {
+            cursor.bump();
+            let (name, line) = cursor.expect_string("a module name")?;
+            if name.trim().is_empty() {
+                bail!("line {line}: import name cannot be empty");
+            }
+            if imports.contains(&name) {
+                bail!("line {line}: duplicate import `{name}`");
+            }
+            imports.push(name);
+        }
         let (keyword, line) = cursor.expect_ident("a `state` block")?;
         if keyword != "state" {
-            bail!("line {line}: AppScript must begin with a `state` block");
+            bail!("line {line}: AppScript must begin with a `state` block after imports");
         }
         cursor.expect_lbrace("after `state`")?;
 
@@ -381,15 +826,50 @@ impl Script {
             }
             init.push(assignment);
         }
-        if init.is_empty() {
-            bail!("`state` block needs at least one variable");
-        }
-
         let mut actions: HashMap<String, Vec<Statement>> = HashMap::new();
+        let mut functions: HashMap<String, Function> = HashMap::new();
         while !cursor.is_eof() {
-            let (keyword, line) = cursor.expect_ident("an `action` block")?;
+            let (keyword, line) = cursor.expect_ident("an `action` or `function` block")?;
+            if keyword == "function" {
+                let (name, _) = cursor.expect_string("a function name")?;
+                if name.trim().is_empty() {
+                    bail!("function name cannot be empty");
+                }
+                if functions.contains_key(&name) || actions.contains_key(&name) {
+                    bail!("duplicate function `{name}`");
+                }
+                let lparen = cursor.bump();
+                if !matches!(lparen, Some(token) if token.kind == TokenKind::LParen) {
+                    bail!("function `{name}` needs a parenthesized parameter list");
+                }
+                let mut params = Vec::new();
+                while !matches!(cursor.peek_kind(), Some(TokenKind::RParen)) {
+                    let (param, _) = cursor.expect_ident("a parameter name")?;
+                    if !is_state_name(&param) {
+                        bail!("`{param}` is not a valid parameter name");
+                    }
+                    if param == "result" || params.contains(&param) {
+                        bail!("duplicate or reserved parameter `{param}` in `{name}`");
+                    }
+                    params.push(param);
+                    match cursor.peek_kind() {
+                        Some(TokenKind::Comma) => {
+                            cursor.bump();
+                        }
+                        Some(TokenKind::RParen) => {}
+                        _ => bail!("expected `,` or `)` in function `{name}`"),
+                    }
+                }
+                cursor.bump();
+                let body = parse_block(&mut cursor)?;
+                if body.is_empty() {
+                    bail!("function `{name}` has no statements");
+                }
+                functions.insert(name, Function { params, body });
+                continue;
+            }
             if keyword != "action" {
-                bail!("line {line}: expected `action`, found `{keyword}`");
+                bail!("line {line}: expected `action` or `function`, found `{keyword}`");
             }
             let (name, _) = cursor.expect_string("an action name")?;
             if name.trim().is_empty() {
@@ -420,8 +900,27 @@ impl Script {
                 bail!("reference to unknown state variable `{name}`");
             }
         }
+        for (name, function) in &functions {
+            let mut function_refs = HashSet::new();
+            for statement in &function.body {
+                collect_statement_vars(statement, &mut function_refs);
+            }
+            for variable in &function_refs {
+                if !state_names.contains(variable)
+                    && !function.params.contains(variable)
+                    && variable != "result"
+                {
+                    bail!("function `{name}` references unknown variable `{variable}`");
+                }
+            }
+        }
 
-        Ok(Self { init, actions })
+        Ok(Self {
+            init,
+            actions,
+            functions,
+            imports,
+        })
     }
 
     pub fn has_action(&self, name: &str) -> bool {
@@ -639,12 +1138,6 @@ fn parse_list_literal(cursor: &mut Cursor) -> Result<Expr> {
 }
 
 fn parse_call(name: String, cursor: &mut Cursor) -> Result<Expr> {
-    if !matches!(
-        name.as_str(),
-        "len" | "append" | "remove" | "get" | "set" | "count_true" | "where"
-    ) {
-        bail!("unknown function `{name}`");
-    }
     cursor.bump(); // (
     let mut args = Vec::new();
     if !matches!(cursor.peek_kind(), Some(TokenKind::RParen)) {
@@ -707,6 +1200,7 @@ fn is_state_name(name: &str) -> bool {
 pub struct Runtime {
     values: HashMap<String, Value>,
     actions: HashMap<String, Vec<Statement>>,
+    functions: HashMap<String, Function>,
 }
 
 impl Runtime {
@@ -719,7 +1213,7 @@ impl Runtime {
         for assignment in &script.init {
             let value = assignment
                 .expr
-                .eval(&values)
+                .eval(&values, &script.functions)
                 .with_context(|| format!("initializing state `{}`", assignment.target))?;
             values.insert(assignment.target.clone(), value);
         }
@@ -727,6 +1221,7 @@ impl Runtime {
         Ok(Self {
             values,
             actions: script.actions.clone(),
+            functions: script.functions.clone(),
         })
     }
 
@@ -770,17 +1265,22 @@ impl Runtime {
 
         let mut next = self.values.clone();
         for statement in &statements {
-            execute_statement(statement, &mut next).with_context(|| format!("action `{name}`"))?;
+            execute_statement(statement, &mut next, &self.functions)
+                .with_context(|| format!("action `{name}`"))?;
         }
         self.values = next;
         Ok(())
     }
 }
 
-fn execute_statement(statement: &Statement, state: &mut HashMap<String, Value>) -> Result<()> {
+fn execute_statement(
+    statement: &Statement,
+    state: &mut HashMap<String, Value>,
+    functions: &HashMap<String, Function>,
+) -> Result<()> {
     match statement {
         Statement::Assign(assignment) => {
-            let value = assignment.expr.eval(state)?;
+            let value = assignment.expr.eval(state, functions)?;
             state.insert(assignment.target.clone(), value);
             Ok(())
         }
@@ -789,10 +1289,10 @@ fn execute_statement(statement: &Statement, state: &mut HashMap<String, Value>) 
             then_body,
             else_body,
         } => {
-            let condition = expect_bool(&condition.eval(state)?, "`if` condition")?;
+            let condition = expect_bool(&condition.eval(state, functions)?, "`if` condition")?;
             let branch = if condition { then_body } else { else_body };
             for statement in branch {
-                execute_statement(statement, state)?;
+                execute_statement(statement, state, functions)?;
             }
             Ok(())
         }

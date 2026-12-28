@@ -1,0 +1,59 @@
+# Gallery: a user-picked photo, a viewer scene, and an in-memory recent strip.
+state {
+    image_path = ""
+    image_meta = "No photo selected."
+    showing_gallery = true
+    showing_viewer = false
+    message = "Choose a photo to begin."
+    info = []
+    recent_paths = []
+    recent_labels = []
+    recent_selected = -1
+}
+
+action "pick_photo" {
+    image_path = __pick_image()
+    if image_path != "" {
+        info = __image_info(image_path)
+        image_meta = join(["FILE", get(info, 0), "·", get(info, 1), "×", get(info, 2), "·", get(info, 3), "bytes"], "  ")
+        recent_paths = append(recent_paths, image_path)
+        recent_labels = append(recent_labels, get(info, 0))
+        recent_selected = -1
+        message = "Photo loaded. This build keeps recents in memory only."
+        showing_gallery = false
+        showing_viewer = true
+    } else {
+        message = "No photo chosen."
+    }
+}
+
+action "image_picked" {
+    image_path = __picked_image_path()
+    if image_path != "" {
+        info = __image_info(image_path)
+        image_meta = join(["FILE", get(info, 0), "·", get(info, 1), "×", get(info, 2), "·", get(info, 3), "bytes"], "  ")
+        recent_paths = append(recent_paths, image_path)
+        recent_labels = append(recent_labels, get(info, 0))
+        recent_selected = -1
+        message = "Photo loaded. This build keeps recents in memory only."
+        showing_gallery = false
+        showing_viewer = true
+    }
+}
+
+action "back_to_gallery" {
+    showing_gallery = true
+    showing_viewer = false
+}
+
+action "open_recent" {
+    if recent_selected >= 0 {
+        if recent_selected < len(recent_paths) {
+            image_path = get(recent_paths, recent_selected)
+            info = __image_info(image_path)
+            image_meta = join(["FILE", get(info, 0), "·", get(info, 1), "×", get(info, 2), "·", get(info, 3), "bytes"], "  ")
+            showing_gallery = false
+            showing_viewer = true
+        }
+    }
+}

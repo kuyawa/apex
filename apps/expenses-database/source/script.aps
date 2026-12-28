@@ -1,0 +1,187 @@
+# Expenses Database: SQLite-backed records; list is the first scene.
+import "sqlite"
+
+state {
+    ids = []
+    amounts = []
+    amount_texts = []
+    categories = []
+    dates = []
+    notes = []
+    rows = []
+    version_rows = []
+    count_rows = []
+    list_summary = "NO DATABASE"
+    storage_status = "STORAGE NOT GRANTED — DATABASE CLOSED"
+    selected = -1
+    has_selection = false
+    storage_ready = false
+    showing_list = true
+    showing_form = false
+    editing = -1
+    draft_amount = ""
+    draft_category = ""
+    draft_date = "2026-12-28"
+    draft_note = ""
+    form_title = "Add expense"
+    message = "Storage not granted — this app needs App storage to open its SQLite database."
+    draft_cents = 0
+    ignored = 0
+}
+
+action "on_open" {
+    storage_ready = true
+    ignored = sqlite_exec("CREATE TABLE IF NOT EXISTS expenses (id INTEGER PRIMARY KEY, amount_cents INTEGER NOT NULL CHECK (amount_cents > 0), category TEXT NOT NULL, date TEXT NOT NULL, note TEXT NOT NULL DEFAULT '')", [])
+    ignored = sqlite_exec("CREATE INDEX IF NOT EXISTS expenses_date_idx ON expenses(date DESC, id DESC)", [])
+    version_rows = sqlite_query("PRAGMA user_version", [])
+    if get(get(version_rows, 0), 0) == 0 {
+        count_rows = sqlite_query("SELECT COUNT(*) FROM expenses", [])
+        if get(get(count_rows, 0), 0) == 0 {
+            ignored = sqlite_exec("INSERT INTO expenses (amount_cents, category, date, note) VALUES (?, ?, ?, ?)", [400, "Food", "2026-12-15", "Coffee beans"])
+            ignored = sqlite_exec("INSERT INTO expenses (amount_cents, category, date, note) VALUES (?, ?, ?, ?)", [895, "Fun", "2026-12-11", "Cinema"])
+            ignored = sqlite_exec("INSERT INTO expenses (amount_cents, category, date, note) VALUES (?, ?, ?, ?)", [2200, "Bills", "2026-12-08", "Electricity"])
+            ignored = sqlite_exec("INSERT INTO expenses (amount_cents, category, date, note) VALUES (?, ?, ?, ?)", [675, "Transport", "2026-12-04", "Metro card top-up"])
+            ignored = sqlite_exec("INSERT INTO expenses (amount_cents, category, date, note) VALUES (?, ?, ?, ?)", [1250, "Food", "2026-12-02", "Groceries"])
+            ignored = sqlite_exec("INSERT INTO expenses (amount_cents, category, date, note) VALUES (?, ?, ?, ?)", [900, "Food", "2026-11-20", "November groceries"])
+        }
+        ignored = sqlite_exec("PRAGMA user_version = 1", [])
+    }
+    rows = sqlite_query("SELECT id, amount_cents, printf('$%d.%02d', amount_cents / 100, amount_cents % 100), category, date, note FROM expenses ORDER BY date DESC, id DESC", [])
+    ids = column(rows, 0)
+    amounts = column(rows, 1)
+    amount_texts = column(rows, 2)
+    categories = column(rows, 3)
+    dates = column(rows, 4)
+    notes = column(rows, 5)
+    list_summary = join([len(ids), "records", "·", format_cents(sum(amounts)), "total"], "  ")
+    selected = -1
+    has_selection = false
+    storage_status = "APP STORAGE · SQLITE DATABASE OPEN"
+    message = "SQLite database ready. Changes are saved."
+}
+
+action "row_selected" {
+    has_selection = selected >= 0
+}
+
+action "begin_add" {
+    if storage_ready {
+        editing = -1
+        draft_amount = ""
+        draft_category = ""
+        draft_date = "2026-12-28"
+        draft_note = ""
+        form_title = "Add expense"
+        message = "Enter the expense details."
+        showing_list = false
+        showing_form = true
+    } else {
+        message = "Storage not granted — the database is closed."
+    }
+}
+
+action "begin_edit" {
+    if storage_ready {
+        if has_selection {
+            if selected >= 0 {
+                if selected < len(ids) {
+                    editing = get(ids, selected)
+                    draft_amount = get(amount_texts, selected)
+                    draft_category = get(categories, selected)
+                    draft_date = get(dates, selected)
+                    draft_note = get(notes, selected)
+                    form_title = "Edit expense"
+                    message = "Editing selected expense."
+                    showing_list = false
+                    showing_form = true
+                }
+            }
+        }
+    }
+}
+
+action "back" {
+    if showing_form {
+        showing_list = true
+        showing_form = false
+        editing = -1
+        draft_amount = ""
+        draft_category = ""
+        draft_date = ""
+        draft_note = ""
+        message = "Changes discarded."
+    }
+}
+
+action "save_expense" {
+    if storage_ready {
+        if is_cents(draft_amount) {
+            if draft_category != "" {
+                if is_date(draft_date) {
+                    draft_cents = parse_cents(draft_amount)
+                    if draft_cents > 0 {
+                        if editing >= 0 {
+                            ignored = sqlite_exec("UPDATE expenses SET amount_cents = ?, category = ?, date = ?, note = ? WHERE id = ?", [draft_cents, draft_category, draft_date, draft_note, editing])
+                            message = "Expense updated and saved."
+                        } else {
+                            ignored = sqlite_exec("INSERT INTO expenses (amount_cents, category, date, note) VALUES (?, ?, ?, ?)", [draft_cents, draft_category, draft_date, draft_note])
+                            message = "Expense added and saved."
+                        }
+        rows = sqlite_query("SELECT id, amount_cents, printf('$%d.%02d', amount_cents / 100, amount_cents % 100), category, date, note FROM expenses ORDER BY date DESC, id DESC", [])
+        ids = column(rows, 0)
+        amounts = column(rows, 1)
+        amount_texts = column(rows, 2)
+        categories = column(rows, 3)
+        dates = column(rows, 4)
+        notes = column(rows, 5)
+        list_summary = join([len(ids), "records", "·", format_cents(sum(amounts)), "total"], "  ")
+        selected = -1
+        has_selection = false
+                        showing_list = true
+                        showing_form = false
+                        editing = -1
+                        draft_amount = ""
+                        draft_category = ""
+                        draft_date = ""
+                        draft_note = ""
+                    } else {
+                        message = "Enter an amount greater than zero."
+                    }
+                } else {
+                    message = "Date must be a real YYYY-MM-DD date."
+                }
+            } else {
+                message = "Enter a category."
+            }
+        } else {
+            message = "Enter an amount in dollars, like 12.50 or $12.50."
+        }
+    } else {
+        message = "Storage not granted — changes are not saved."
+    }
+}
+
+action "delete_selected" {
+    if storage_ready {
+        if has_selection {
+            if selected >= 0 {
+                if selected < len(ids) {
+                    editing = get(ids, selected)
+                    ignored = sqlite_exec("DELETE FROM expenses WHERE id = ?", [editing])
+                    message = "Expense deleted."
+                    editing = -1
+        rows = sqlite_query("SELECT id, amount_cents, printf('$%d.%02d', amount_cents / 100, amount_cents % 100), category, date, note FROM expenses ORDER BY date DESC, id DESC", [])
+        ids = column(rows, 0)
+        amounts = column(rows, 1)
+        amount_texts = column(rows, 2)
+        categories = column(rows, 3)
+        dates = column(rows, 4)
+        notes = column(rows, 5)
+        list_summary = join([len(ids), "records", "·", format_cents(sum(amounts)), "total"], "  ")
+        selected = -1
+        has_selection = false
+                }
+            }
+        }
+    }
+}

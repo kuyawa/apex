@@ -1,0 +1,10 @@
+# First-party sqlite module: a small AppScript wrapper around the host SQLite primitives.
+state {}
+
+function "sqlite_exec" (sql, params) {
+    result = __sqlite_exec(sql, params)
+}
+
+function "sqlite_query" (sql, params) {
+    result = __sqlite_query(sql, params)
+}

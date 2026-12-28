@@ -1,9 +1,15 @@
 package net.kuyawa.apex
 
 import android.graphics.BitmapFactory
+import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,7 +51,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,6 +103,7 @@ private sealed interface Screen {
         val app: ApxApp,
         val runtime: ScriptRuntime,
         val storageGranted: Boolean,
+        val filesGranted: Boolean,
         val returnAddress: String?,
         val initialError: String?,
     ) : Screen
@@ -115,11 +124,24 @@ fun ApexBrowserApp(initialAddress: String? = null) {
             is Screen.Run -> s.returnAddress?.let { address = it }
             Screen.Home -> {}
         }
+        SqliteHost.close()
+        HostFilePicker.reset()
         screen = Screen.Home
         homeError = null
     }
 
-    BackHandler(enabled = screen !is Screen.Home) { returnHome() }
+    BackHandler(enabled = screen !is Screen.Home) {
+        val run = screen as? Screen.Run
+        if (run != null) {
+            fun activeScene() = run.app.root.children
+                .firstOrNull { it.kind == LayoutKind.SCENE && (it.showWhen == null || run.runtime.bool(it.showWhen)) }
+                ?.text
+            val before = activeScene()
+            val handled = run.runtime.perform("back")
+            if (handled && activeScene() != before) return@BackHandler
+        }
+        returnHome()
+    }
 
     fun submitAddress() {
         if (loading) return
@@ -201,10 +223,21 @@ fun ApexBrowserApp(initialAddress: String? = null) {
                             initialError = "Could not load saved tasks: ${e.message ?: "Unknown error"}"
                         }
                     }
+                    if (storageGranted && current.app.manifest.modules.any { it.name == "sqlite" }) {
+                        try {
+                            SqliteHost.open(context, current.app.manifest.id)
+                            if (!runtime.perform("on_open")) throw ApexError("The app has no on_open action")
+                        } catch (e: Exception) {
+                            SqliteHost.close()
+                            initialError = "Could not open SQLite storage: ${e.message ?: "Unknown error"}"
+                        }
+                    }
+                    HostFilePicker.reset()
                     screen = Screen.Run(
                         current.app,
                         runtime,
                         storageGranted,
+                        choices["files"] == true,
                         current.returnAddress,
                         initialError,
                     )
@@ -336,7 +369,7 @@ private fun AppReviewScreen(
 ) {
     val choices = remember(app) {
         mutableStateMapOf<String, Boolean>().apply {
-            for (permission in app.manifest.permissions) put(permission, permission == "storage")
+            for (permission in app.manifest.permissions) put(permission, permission == "storage" || permission == "files")
         }
     }
     val icon = remember(app.iconPng) { app.iconPng?.let(::decodeIcon) }
@@ -415,7 +448,7 @@ private fun AppReviewScreen(
                                 ) { Text("BASIC", color = Basic, fontSize = 11.sp) }
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    "App storage",
+                                    if (id == "files") "Files you choose" else "App storage",
                                     color = TextLight,
                                     fontSize = 20.sp,
                                     modifier = Modifier.weight(1f),
@@ -426,7 +459,9 @@ private fun AppReviewScreen(
                                 )
                             }
                             Text(
-                                "Read and write its own app data, including its task list.",
+                                if (id == "files")
+                                    "Read only files you pick with the system file picker. No folder or photo library access."
+                                else "Read and write its own app data.",
                                 color = Muted,
                                 fontSize = 14.sp,
                             )
@@ -473,6 +508,7 @@ private fun RunScreen(run: Screen.Run) {
     AppSurface(
         app = run.app,
         runtime = run.runtime,
+        filesGranted = run.filesGranted,
         onChanged = ::afterChange,
         onError = { error = it },
     )
@@ -495,11 +531,45 @@ private fun decodeIcon(bytes: ByteArray): ImageBitmap? =
 private fun AppSurface(
     app: ApxApp,
     runtime: ScriptRuntime,
+    filesGranted: Boolean,
     onChanged: () -> Unit,
     onError: (String) -> Unit,
 ) {
+    val context = LocalContext.current
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val file = File(context.cacheDir, "gallery-pick-${System.currentTimeMillis()}.img")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    file.outputStream().use { output -> input.copyTo(output) }
+                } ?: throw ApexError("Could not read the selected image")
+                HostFilePicker.pickedPath = file.absolutePath
+                HostFilePicker.originalName = context.contentResolver.query(
+                    uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+                )?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: file.name
+                if (!runtime.perform("image_picked")) throw ApexError("The app has no image_picked action")
+                onChanged()
+            } catch (e: Exception) {
+                onError("Could not pick image: ${e.message ?: "Unknown error"}")
+            }
+        }
+    }
+    LaunchedEffect(HostFilePicker.request) {
+        if (HostFilePicker.request > 0L) {
+            if (filesGranted) imagePicker.launch(arrayOf("image/*"))
+            else onError("Files permission not granted")
+        }
+    }
     val rootBg = app.formats[app.root.format]?.background?.let(::Color) ?: AppBg
-    val hasScreen = app.root.children.any { it.kind == LayoutKind.SCREEN }
+    val childScenes = app.root.children.filter { it.kind == LayoutKind.SCENE }
+    val activeScene = childScenes.firstOrNull { it.showWhen == null || runtime.bool(it.showWhen) }
+    val activeChildren = if (childScenes.isNotEmpty()) {
+        activeScene?.children ?: emptyList()
+    } else {
+        app.root.children
+    }
+    val sceneKey = activeScene?.text ?: "root"
+    val hasScreen = activeChildren.any { it.kind == LayoutKind.SCREEN }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -507,27 +577,29 @@ private fun AppSurface(
             .safeDrawingPadding()
             .imePadding()
     ) {
-        if (hasScreen) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                app.root.children.forEach { child ->
-                    RenderNode(child, app, runtime, onChanged, onError)
-                }
-            }
-        } else {
-            Box(
-                modifier = Modifier.fillMaxSize().padding(24.dp),
-                contentAlignment = Alignment.Center,
-            ) {
+        key(sceneKey) {
+            if (hasScreen) {
                 Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
                 ) {
-                    app.root.children.forEach { child ->
+                    activeChildren.forEach { child ->
                         RenderNode(child, app, runtime, onChanged, onError)
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                    ) {
+                        activeChildren.forEach { child ->
+                            RenderNode(child, app, runtime, onChanged, onError)
+                        }
                     }
                 }
             }
@@ -671,6 +743,7 @@ private fun RenderNode(
                 )
             }
         }
+        LayoutKind.IMAGE -> ImageNode(node, runtime, fmt, modifier)
         LayoutKind.BUTTON -> {
             val label = node.bind?.let(runtime::text) ?: node.text.orEmpty()
             val isEnabled = node.enabled?.let {
@@ -717,6 +790,7 @@ private fun RenderNode(
         LayoutKind.LIST -> ListNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.CHECKLIST -> ChecklistNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.TABLE -> TableNode(node, app, runtime, onChanged, onError, fmt, modifier)
+        LayoutKind.DATATABLE -> DataTableNode(node, runtime, onChanged, onError, fmt, modifier)
     }
 }
 
@@ -738,7 +812,7 @@ private fun ListNode(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (items.isEmpty()) {
             Text(
-                "No tasks yet.",
+                node.empty ?: "No tasks yet.",
                 color = textColor.copy(alpha = 0.6f),
                 fontSize = maxOf((fmt?.size ?: 18f) - 4f, 12f).sp,
             )
@@ -804,7 +878,7 @@ private fun ChecklistNode(
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (items.isEmpty()) {
             Text(
-                "No tasks yet.",
+                node.empty ?: "No tasks yet.",
                 color = textColor.copy(alpha = 0.6f),
                 fontSize = maxOf((fmt?.size ?: 18f) - 4f, 12f).sp,
             )
@@ -843,6 +917,170 @@ private fun ChecklistNode(
                             textDecoration = if (checked) TextDecoration.LineThrough else null,
                             modifier = Modifier.weight(1f),
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImageNode(
+    node: LayoutNode,
+    runtime: ScriptRuntime,
+    fmt: FormatDef?,
+    modifier: Modifier,
+) {
+    val path = node.bind?.let { runtime.text(it) }.orEmpty()
+    val bitmap = remember(path) {
+        path.takeIf { it.isNotEmpty() }
+            ?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() }
+    }
+    val textColor = fmt?.color?.let(::Color) ?: TextLight
+    if (path.isEmpty()) {
+        Text("No photo selected.", color = textColor)
+    } else if (bitmap == null) {
+        Text("Could not decode image.", color = textColor)
+    } else {
+        var scale by remember(path) { mutableStateOf(1f) }
+        var offset by remember(path) { mutableStateOf(Offset.Zero) }
+        val transform = rememberTransformableState { zoomChange, panChange, _ ->
+            scale = (scale * zoomChange).coerceIn(0.5f, 4f)
+            offset = Offset(offset.x + panChange.x, offset.y + panChange.y)
+        }
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(onClick = { scale = (scale / 1.25f).coerceAtLeast(0.5f) }) { Text("−") }
+                Text("${(scale * 100).toInt()}%", color = textColor)
+                Button(onClick = { scale = (scale * 1.25f).coerceAtMost(4f) }) { Text("+") }
+                Button(onClick = { scale = 1f; offset = Offset.Zero }) { Text("Fit") }
+            }
+            Box(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).clipToBounds().transformable(transform),
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+            ) {
+                Image(
+                    bitmap = bitmap,
+                    contentDescription = "Selected photo",
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).graphicsLayer(
+                        scaleX = scale, scaleY = scale,
+                        translationX = offset.x, translationY = offset.y,
+                    ),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DataTableNode(
+    node: LayoutNode,
+    runtime: ScriptRuntime,
+    onChanged: () -> Unit,
+    onError: (String) -> Unit,
+    fmt: FormatDef?,
+    modifier: Modifier,
+) {
+    val headers = node.headers.orEmpty().split("|").map { it.trim() }.filter { it.isNotEmpty() }
+    val bindings = node.bindings.orEmpty().split("|").map { it.trim() }.filter { it.isNotEmpty() }
+    val columns = bindings.map { binding ->
+        ((runtime.state[binding] as? Value.ListValue)?.items ?: emptyList())
+            .mapNotNull { (it as? Value.TextValue)?.value }
+    }
+    val rowCount = columns.minOfOrNull { it.size } ?: 0
+    val selected = node.select?.let { runtime.int(it) } ?: -1L
+    val textColor = fmt?.color?.let(::Color) ?: TextLight
+    val textSize = (fmt?.size ?: 18f).sp
+
+    fun select(index: Int) {
+        try {
+            node.select?.let { runtime.setInt(it, index.toLong()) }
+            node.onselect?.let {
+                if (!runtime.perform(it)) throw ApexError("Unknown action '$it'")
+            }
+            onChanged()
+        } catch (e: Exception) {
+            onError(e.message ?: "Action failed")
+        }
+    }
+
+    if (rowCount == 0) {
+        Text(
+            node.empty ?: "No rows yet.",
+            color = textColor.copy(alpha = 0.6f),
+            fontSize = maxOf((fmt?.size ?: 18f) - 4f, 12f).sp,
+        )
+        return
+    }
+
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val wide = maxWidth >= 640.dp
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (wide) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
+                    headers.forEachIndexed { col, header ->
+                        Text(
+                            header,
+                            color = textColor.copy(alpha = 0.65f),
+                            fontSize = maxOf((fmt?.size ?: 18f) * 0.78f, 12f).sp,
+                            modifier = Modifier.weight(if (col == 2) 2.2f else 1f),
+                        )
+                    }
+                }
+                for (row in 0 until rowCount) {
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(if (selected == row.toLong()) Color(0xFF1F3B40) else Color.Transparent)
+                            .clickable { select(row) }
+                            .padding(horizontal = 6.dp, vertical = 5.dp),
+                    ) {
+                        headers.indices.forEach { col ->
+                            Text(
+                                columns.getOrNull(col)?.getOrNull(row).orEmpty(),
+                                color = textColor,
+                                fontSize = textSize,
+                                modifier = Modifier.weight(if (col == 2) 2.2f else 1f),
+                            )
+                        }
+                    }
+                }
+            } else {
+                for (row in 0 until rowCount) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(if (selected == row.toLong()) Color(0xFF1F3B40) else Color.Transparent)
+                            .border(
+                                1.dp,
+                                textColor.copy(alpha = 0.18f),
+                                RoundedCornerShape(8.dp),
+                            )
+                            .clickable { select(row) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        headers.indices.forEach { col ->
+                            Row(Modifier.fillMaxWidth()) {
+                                Text(
+                                    headers[col],
+                                    color = textColor.copy(alpha = 0.65f),
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.width(88.dp),
+                                )
+                                Text(
+                                    columns.getOrNull(col)?.getOrNull(row).orEmpty(),
+                                    color = textColor,
+                                    fontSize = textSize,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
                     }
                 }
             }

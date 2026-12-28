@@ -21,7 +21,7 @@ fun Value.displayText(): String? = when (this) {
 
 enum class LayoutKind {
     SCENE, CENTER, SCREEN, HEADER, FOOTER, SIDES, LABEL, STACK, ROW,
-    BUTTON, TEXTFIELD, LIST, CHECKLIST, TABLE
+    BUTTON, TEXTFIELD, LIST, CHECKLIST, TABLE, DATATABLE, IMAGE
 }
 
 data class LayoutNode(
@@ -45,6 +45,9 @@ data class LayoutNode(
     val nowrap: Boolean = false,
     val square: Boolean = false,
     val children: List<LayoutNode> = emptyList(),
+    val showWhen: String? = null,
+    val headers: String? = null,
+    val bindings: String? = null,
 )
 
 data class FormatDef(
@@ -179,7 +182,7 @@ private class Parser(private val tokens: List<Tok>) {
 private val layoutProperties = setOf(
     "format", "bind", "action", "submit", "placeholder", "select", "checked",
     "toggle", "delete", "badge", "cycle", "onselect", "empty", "fill",
-    "enabled", "nowrap", "square"
+    "enabled", "nowrap", "square", "when", "headers", "bindings"
 )
 
 fun parseLayout(source: String): LayoutNode {
@@ -216,6 +219,9 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
     var enabled: String? = null
     var nowrap = false
     var square = false
+    var showWhen: String? = null
+    var headers: String? = null
+    var bindings: String? = null
     val children = mutableListOf<LayoutNode>()
     while (!p.at(TokKind.RBRACE)) {
         if (!p.at(TokKind.IDENT)) throw ApexError("line ${p.peek().line}: expected a property or node")
@@ -241,6 +247,9 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
                 "enabled" -> enabled = v
                 "nowrap" -> nowrap = v == "true"
                 "square" -> square = v == "true"
+                "when" -> showWhen = v
+                "headers" -> headers = v
+                "bindings" -> bindings = v
             }
         } else {
             children += parseLayoutNode(p)
@@ -250,7 +259,7 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
     return LayoutNode(
         kind, text, format, bind, action, submit, placeholder, select, checked,
         toggle, delete, badge, cycle, onselect, empty, fill, enabled, nowrap,
-        square, children
+        square, children, showWhen, headers, bindings
     )
 }
 
@@ -308,11 +317,26 @@ sealed interface Stmt {
     data class IfStmt(val condition: Expr, val thenBody: List<Stmt>, val elseBody: List<Stmt>) : Stmt
 }
 
-data class Script(val init: List<Pair<String, Expr>>, val actions: Map<String, List<Stmt>>)
+data class FunctionDef(val params: List<String>, val body: List<Stmt>)
+
+data class Script(
+    val init: List<Pair<String, Expr>>,
+    val actions: Map<String, List<Stmt>>,
+    val functions: Map<String, FunctionDef> = emptyMap(),
+    val imports: List<String> = emptyList(),
+)
 
 fun parseScript(source: String): Script {
     val p = Parser(lex(source))
-    if (!p.atIdent("state")) throw ApexError("script must begin with state")
+    val imports = mutableListOf<String>()
+    while (p.atIdent("import")) {
+        p.next()
+        val name = p.string()
+        if (name.isBlank()) throw ApexError("import name cannot be empty")
+        if (name in imports) throw ApexError("duplicate import '$name'")
+        imports += name
+    }
+    if (!p.atIdent("state")) throw ApexError("script must begin with state after imports")
     p.next()
     p.expect(TokKind.LBRACE, "'{'")
     val init = mutableListOf<Pair<String, Expr>>()
@@ -323,13 +347,36 @@ fun parseScript(source: String): Script {
     }
     p.expect(TokKind.RBRACE, "'}'")
     val actions = linkedMapOf<String, List<Stmt>>()
+    val functions = linkedMapOf<String, FunctionDef>()
     while (!p.at(TokKind.EOF)) {
-        if (!p.atIdent("action")) throw ApexError("line ${p.peek().line}: expected action")
+        if (p.atIdent("function")) {
+            p.next()
+            val name = p.string()
+            if (name.isBlank()) throw ApexError("function name cannot be empty")
+            if (functions.containsKey(name) || actions.containsKey(name)) {
+                throw ApexError("duplicate function '$name'")
+            }
+            p.expect(TokKind.LPAREN, "'('")
+            val params = mutableListOf<String>()
+            while (!p.at(TokKind.RPAREN)) {
+                val param = p.ident()
+                if (param == "result" || param in params) throw ApexError("duplicate or reserved parameter '$param'")
+                params += param
+                if (p.at(TokKind.COMMA)) p.next()
+                else if (!p.at(TokKind.RPAREN)) throw ApexError("expected ',' or ')'")
+            }
+            p.expect(TokKind.RPAREN, "')'")
+            val body = parseScriptBlock(p)
+            if (body.isEmpty()) throw ApexError("function '$name' has no statements")
+            functions[name] = FunctionDef(params, body)
+            continue
+        }
+        if (!p.atIdent("action")) throw ApexError("line ${p.peek().line}: expected action or function")
         p.next()
         val name = p.string()
         actions[name] = parseScriptBlock(p)
     }
-    return Script(init, actions)
+    return Script(init, actions, functions, imports)
 }
 
 private fun parseScriptBlock(p: Parser): List<Stmt> {
@@ -424,9 +471,6 @@ private fun parsePrimary(p: Parser): Expr {
                         while (p.at(TokKind.COMMA)) { p.next(); args += parseExpr(p) }
                     }
                     p.expect(TokKind.RPAREN, "')'")
-                    if (t.text !in setOf("len", "append", "remove", "get", "set", "count_true", "where")) {
-                        throw ApexError("unknown function '${t.text}'")
-                    }
                     Expr.Call(t.text, args)
                 }
                 else -> t.text.toLongOrNull()?.let { Expr.IntLit(it) } ?: Expr.Var(t.text)
@@ -445,16 +489,16 @@ private fun expectBool(v: Value): Boolean = (v as? Value.BoolValue)?.value
 private fun expectList(v: Value): List<Value> = (v as? Value.ListValue)?.items
     ?: throw ApexError("expected list")
 
-private fun eval(expr: Expr, state: Map<String, Value>): Value = when (expr) {
+private fun eval(expr: Expr, state: Map<String, Value>, functions: Map<String, FunctionDef>): Value = when (expr) {
     is Expr.IntLit -> Value.IntValue(expr.value)
     is Expr.TextLit -> Value.TextValue(expr.value)
     is Expr.BoolLit -> Value.BoolValue(expr.value)
-    is Expr.ListLit -> Value.ListValue(expr.items.map { eval(it, state) })
+    is Expr.ListLit -> Value.ListValue(expr.items.map { eval(it, state, functions) })
     is Expr.Var -> state[expr.name] ?: throw ApexError("unknown state variable '${expr.name}'")
-    is Expr.Neg -> Value.IntValue(Math.negateExact(expectInt(eval(expr.value, state))))
+    is Expr.Neg -> Value.IntValue(Math.negateExact(expectInt(eval(expr.value, state, functions))))
     is Expr.Binary -> {
-        val l = eval(expr.left, state)
-        val r = eval(expr.right, state)
+        val l = eval(expr.left, state, functions)
+        val r = eval(expr.right, state, functions)
         when (expr.op) {
             "+" -> Value.IntValue(Math.addExact(expectInt(l), expectInt(r)))
             "-" -> Value.IntValue(Math.subtractExact(expectInt(l), expectInt(r)))
@@ -473,7 +517,26 @@ private fun eval(expr: Expr, state: Map<String, Value>): Value = when (expr) {
             else -> throw ApexError("unknown operator '${expr.op}'")
         }
     }
-    is Expr.Call -> evalCall(expr.name, expr.args.map { eval(it, state) })
+    is Expr.Call -> {
+        val args = expr.args.map { eval(it, state, functions) }
+        val fn = functions[expr.name]
+        if (fn != null) callFunction(fn, args, state, functions) else evalCall(expr.name, args)
+    }
+}
+
+private fun callFunction(
+    fn: FunctionDef,
+    args: List<Value>,
+    state: Map<String, Value>,
+    functions: Map<String, FunctionDef>,
+): Value {
+    if (args.size != fn.params.size) {
+        throw ApexError("function expects ${fn.params.size} argument(s), got ${args.size}")
+    }
+    val locals = HashMap(state)
+    for ((i, name) in fn.params.withIndex()) locals[name] = args[i]
+    for (stmt in fn.body) execute(stmt, locals, functions)
+    return locals["result"] ?: throw ApexError("function did not assign 'result'")
 }
 
 private fun evalCall(name: String, args: List<Value>): Value {
@@ -528,16 +591,196 @@ private fun evalCall(name: String, args: List<Value>): Value {
             if (items.size != flags.size) throw ApexError("where lists differ in length")
             Value.ListValue(items.filterIndexed { i, _ -> expectBool(flags[i]) == wanted })
         }
+        "sum" -> {
+            arity(1)
+            Value.IntValue(expectList(args[0]).fold(0L) { total, item ->
+                try {
+                    Math.addExact(total, expectInt(item))
+                } catch (_: ArithmeticException) {
+                    throw ApexError("integer overflow in sum")
+                }
+            })
+        }
+        "matches" -> {
+            arity(2)
+            val needle = expectText(args[1]).lowercase()
+            Value.ListValue(expectList(args[0]).map { item ->
+                Value.BoolValue(expectText(item).lowercase().contains(needle))
+            })
+        }
+        "flags_and" -> {
+            arity(2)
+            val first = expectList(args[0])
+            val second = expectList(args[1])
+            if (first.size != second.size) throw ApexError("flags_and lists differ in length")
+            Value.ListValue(first.indices.map { i ->
+                Value.BoolValue(expectBool(first[i]) && expectBool(second[i]))
+            })
+        }
+        "join" -> {
+            arity(2)
+            val separator = expectText(args[1])
+            Value.TextValue(expectList(args[0]).mapIndexed { index, item ->
+                item.displayText() ?: throw ApexError("join item $index is not displayable")
+            }.joinToString(separator))
+        }
+        "pick" -> {
+            arity(2)
+            val items = expectList(args[0])
+            Value.ListValue(expectList(args[1]).map { item ->
+                val index = expectInt(item).toInt()
+                if (index !in items.indices) throw ApexError("pick index out of range")
+                items[index]
+            })
+        }
+        "sort_indices" -> {
+            arity(2)
+            val keys = expectList(args[0])
+            val descending = expectBool(args[1])
+            val allInts = keys.all { it is Value.IntValue }
+            val allTexts = keys.all { it is Value.TextValue }
+            if (keys.isNotEmpty() && !allInts && !allTexts) {
+                throw ApexError("sort_indices keys must be all integers or all text")
+            }
+            val order = keys.indices.toMutableList()
+            order.sortWith(Comparator { a, b ->
+                val comparison = if (allTexts) {
+                    (keys[a] as Value.TextValue).value.lowercase()
+                        .compareTo((keys[b] as Value.TextValue).value.lowercase())
+                } else {
+                    (keys[a] as Value.IntValue).value.compareTo((keys[b] as Value.IntValue).value)
+                }
+                if (descending) -comparison else comparison
+            })
+            Value.ListValue(order.map { Value.IntValue(it.toLong()) })
+        }
+        "is_cents" -> {
+            arity(1)
+            Value.BoolValue(parseCentsText(expectText(args[0])) != null)
+        }
+        "parse_cents" -> {
+            arity(1)
+            Value.IntValue(parseCentsText(expectText(args[0])) ?: throw ApexError("parse_cents could not read money text"))
+        }
+        "format_cents" -> {
+            arity(1)
+            Value.TextValue(formatCents(expectInt(args[0])))
+        }
+        "is_date" -> {
+            arity(1)
+            Value.BoolValue(isIsoDate(expectText(args[0])))
+        }
+        "column" -> {
+            arity(2)
+            val rows = expectList(args[0])
+            val index = expectInt(args[1]).toInt()
+            if (index < 0) throw ApexError("column index cannot be negative")
+            Value.ListValue(rows.map { row ->
+                val cells = expectList(row)
+                if (index !in cells.indices) throw ApexError("column index out of range")
+                cells[index]
+            })
+        }
+        "__pick_image" -> {
+            arity(0)
+            HostFilePicker.request += 1
+            Value.TextValue("")
+        }
+        "__picked_image_path" -> {
+            arity(0)
+            Value.TextValue(HostFilePicker.pickedPath)
+        }
+        "__image_info" -> {
+            arity(1)
+            val path = expectText(args[0])
+            val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeFile(path, options)
+            if (options.outWidth <= 0 || options.outHeight <= 0) throw ApexError("Could not read image dimensions")
+            val name = if (path == HostFilePicker.pickedPath && HostFilePicker.originalName.isNotEmpty())
+                HostFilePicker.originalName else java.io.File(path).name
+            val bytes = java.io.File(path).length()
+            Value.ListValue(listOf(
+                Value.TextValue(name),
+                Value.IntValue(options.outWidth.toLong()),
+                Value.IntValue(options.outHeight.toLong()),
+                Value.IntValue(bytes),
+            ))
+        }
+        "__sqlite_query" -> {
+            arity(2)
+            Value.ListValue(SqliteHost.query(expectText(args[0]), expectList(args[1])).map { Value.ListValue(it) })
+        }
+        "__sqlite_exec" -> {
+            arity(2)
+            Value.IntValue(SqliteHost.execute(expectText(args[0]), expectList(args[1])))
+        }
         else -> throw ApexError("unknown function '$name'")
     }
 }
 
-private fun execute(stmt: Stmt, state: MutableMap<String, Value>) {
+private fun expectText(v: Value): String = (v as? Value.TextValue)?.value
+    ?: throw ApexError("expected text")
+
+private fun parseCentsText(input: String): Long? {
+    var text = input.trim()
+    var negative = false
+    if (text.startsWith("-")) {
+        negative = true
+        text = text.substring(1)
+    } else if (text.startsWith("+")) {
+        text = text.substring(1)
+    }
+    text = text.trimStart()
+    if (text.startsWith("$")) text = text.substring(1).trim()
+    val parts = text.split(".")
+    if (parts.size > 2) return null
+    val dollarText = parts[0].replace(",", "")
+    if (dollarText.isEmpty() || dollarText.any { it !in '0'..'9' }) return null
+    val dollars = dollarText.toLongOrNull() ?: return null
+    val fractionText = if (parts.size == 2) parts[1] else ""
+    if (fractionText.length > 2 || fractionText.any { it !in '0'..'9' }) return null
+    val fraction = when (fractionText.length) {
+        0 -> 0L
+        1 -> (fractionText[0] - '0') * 10L
+        else -> fractionText.toLong()
+    }
+    val total = try {
+        Math.addExact(Math.multiplyExact(dollars, 100L), fraction)
+    } catch (_: ArithmeticException) {
+        return null
+    }
+    return if (negative) -total else total
+}
+
+private fun formatCents(cents: Long): String {
+    val negative = cents < 0
+    val absolute = if (negative) -cents else cents
+    return (if (negative) "-$" else "$") + (absolute / 100) +
+        "." + (absolute % 100).toString().padStart(2, '0')
+}
+
+private fun isIsoDate(text: String): Boolean {
+    if (text.length != 10 || text[4] != '-' || text[7] != '-') return false
+    if (text.indices.any { it != 4 && it != 7 && text[it] !in '0'..'9' }) return false
+    val year = text.substring(0, 4).toIntOrNull() ?: return false
+    val month = text.substring(5, 7).toIntOrNull() ?: return false
+    val day = text.substring(8, 10).toIntOrNull() ?: return false
+    val leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+    val days = when (month) {
+        1, 3, 5, 7, 8, 10, 12 -> 31
+        4, 6, 9, 11 -> 30
+        2 -> if (leap) 29 else 28
+        else -> return false
+    }
+    return day in 1..days
+}
+
+private fun execute(stmt: Stmt, state: MutableMap<String, Value>, functions: Map<String, FunctionDef>) {
     when (stmt) {
-        is Stmt.Assign -> state[stmt.name] = eval(stmt.expr, state)
+        is Stmt.Assign -> state[stmt.name] = eval(stmt.expr, state, functions)
         is Stmt.IfStmt -> {
-            val branch = if (expectBool(eval(stmt.condition, state))) stmt.thenBody else stmt.elseBody
-            branch.forEach { execute(it, state) }
+            val branch = if (expectBool(eval(stmt.condition, state, functions))) stmt.thenBody else stmt.elseBody
+            branch.forEach { execute(it, state, functions) }
         }
     }
 }
@@ -545,6 +788,7 @@ private fun execute(stmt: Stmt, state: MutableMap<String, Value>) {
 class ScriptRuntime private constructor(
     val state: SnapshotStateMap<String, Value>,
     private val actions: Map<String, List<Stmt>>,
+    private val functions: Map<String, FunctionDef>,
 ) {
     fun text(name: String): String = (state[name] as? Value.TextValue)?.value ?: ""
     fun int(name: String): Long = (state[name] as? Value.IntValue)?.value ?: -1L
@@ -556,7 +800,7 @@ class ScriptRuntime private constructor(
     fun perform(name: String): Boolean {
         val body = actions[name] ?: return false
         val next = HashMap(state)
-        body.forEach { execute(it, next) }
+        body.forEach { execute(it, next, functions) }
         state.clear()
         state.putAll(next)
         return true
@@ -565,10 +809,11 @@ class ScriptRuntime private constructor(
     companion object {
         fun fromScript(script: Script?): ScriptRuntime {
             val state = mutableStateMapOf<String, Value>()
+            val functions = script?.functions ?: emptyMap()
             if (script != null) {
-                for ((name, expr) in script.init) state[name] = eval(expr, state)
+                for ((name, expr) in script.init) state[name] = eval(expr, state, functions)
             }
-            return ScriptRuntime(state, script?.actions ?: emptyMap())
+            return ScriptRuntime(state, script?.actions ?: emptyMap(), functions)
         }
     }
 }

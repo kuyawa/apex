@@ -107,7 +107,10 @@ class ApexCoreTest {
         fun kinds(node: LayoutNode): Set<LayoutKind> =
             node.children.fold(setOf(node.kind)) { found, child -> found + kinds(child) }
 
-        assertEquals(LayoutKind.entries.toSet() - LayoutKind.CENTER, kinds(app.root))
+        assertEquals(
+            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.DATATABLE, LayoutKind.IMAGE),
+            kinds(app.root),
+        )
     }
 
     @Test
@@ -216,6 +219,92 @@ class ApexCoreTest {
         }
         assertEquals("Draw game!", text("status"))
         assertEquals(1L, runtime.int("draws"))
+    }
+
+    @Test
+    fun expenseLedgerLoadsAllRowsNewestFirstWithoutPermissions() {
+        val app = load("expense-ledger")
+        assertEquals("net.kuyawa.expenseledger", app.manifest.id)
+        assertTrue(app.manifest.permissions.isEmpty())
+        assertNotNull(app.iconPng)
+        val runtime = ScriptRuntime.fromScript(app.script)
+        fun ids() = (runtime.state["view_ids"] as Value.ListValue).items.map {
+            (it as Value.IntValue).value
+        }
+        assertEquals(listOf(0L, 1L, 2L, 3L, 4L, 5L), ids())
+        assertTrue(runtime.bool("showing_list"))
+        assertFalse(runtime.bool("showing_form"))
+        assertFalse(runtime.bool("has_selection"))
+        assertEquals("6  records  ·  $63.20  total", runtime.text("list_summary"))
+        assertEquals(
+            "2026-12-15",
+            ((runtime.state["view_dates"] as Value.ListValue).items[0] as Value.TextValue).value,
+        )
+        assertTrue(runtime.perform("refresh_view"))
+        assertEquals(listOf(0L, 1L, 2L, 3L, 4L, 5L), ids())
+    }
+
+    @Test
+    fun expenseLedgerScenesAddEditDeleteAndSelection() {
+        val runtime = ScriptRuntime.fromScript(load("expense-ledger").script)
+        assertTrue(runtime.perform("begin_add"))
+        assertTrue(runtime.bool("showing_form"))
+        assertFalse(runtime.bool("showing_list"))
+        assertEquals("Add expense", runtime.text("form_title"))
+        runtime.setText("draft_amount", "$12.50")
+        runtime.setText("draft_category", "Books")
+        runtime.setText("draft_date", "2026-12-20")
+        runtime.setText("draft_note", "Notebook")
+        assertTrue(runtime.perform("save_expense"))
+        assertEquals(7, (runtime.state["amounts"] as Value.ListValue).items.size)
+        assertEquals(6L, ((runtime.state["view_ids"] as Value.ListValue).items[0] as Value.IntValue).value)
+        assertEquals("7  records  ·  $75.70  total", runtime.text("list_summary"))
+        assertTrue(runtime.bool("showing_list"))
+        assertFalse(runtime.bool("has_selection"))
+
+        runtime.setInt("selected", 0)
+        assertFalse(runtime.bool("has_selection"))
+        assertTrue(runtime.perform("row_selected"))
+        assertTrue(runtime.bool("has_selection"))
+        assertTrue(runtime.perform("begin_edit"))
+        assertTrue(runtime.bool("showing_form"))
+        assertEquals(6L, runtime.int("editing"))
+        assertEquals("$12.50", runtime.text("draft_amount"))
+        runtime.setText("draft_amount", "$20.00")
+        runtime.setText("draft_category", "Office")
+        assertTrue(runtime.perform("save_expense"))
+        assertEquals("7  records  ·  $83.20  total", runtime.text("list_summary"))
+        assertTrue(runtime.bool("showing_list"))
+        assertFalse(runtime.bool("has_selection"))
+
+        runtime.setInt("selected", 0)
+        assertTrue(runtime.perform("row_selected"))
+        assertTrue(runtime.perform("delete_selected"))
+        assertEquals(6, (runtime.state["amounts"] as Value.ListValue).items.size)
+        assertEquals("6  records  ·  $63.20  total", runtime.text("list_summary"))
+        assertFalse(runtime.bool("has_selection"))
+    }
+
+    @Test
+    fun expensesDatabaseSqliteModuleAndFunctionsLoad() {
+        val app = load("expenses-database")
+        assertEquals("net.kuyawa.expensesdb", app.manifest.id)
+        assertEquals(listOf("storage"), app.manifest.permissions)
+        assertEquals(listOf("sqlite"), app.manifest.modules.map { it.name })
+        assertEquals("storage", app.manifest.modules.single().capabilities.single())
+        val runtime = ScriptRuntime.fromScript(app.script)
+        assertFalse(runtime.bool("storage_ready"))
+        assertTrue(app.script!!.functions.containsKey("sqlite_query"))
+        val script = parseScript(
+            """
+            state { value = 0 }
+            function "double" (x) { result = x * 2 }
+            action "go" { value = double(21) }
+            """.trimIndent(),
+        )
+        val testRuntime = ScriptRuntime.fromScript(script)
+        assertTrue(testRuntime.perform("go"))
+        assertEquals(42L, testRuntime.int("value"))
     }
 
     @Test

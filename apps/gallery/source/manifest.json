@@ -1,0 +1,10 @@
+{
+  "schema": "apx-proto-1",
+  "id": "net.kuyawa.gallery",
+  "name": "Gallery",
+  "version": "0.1.0",
+  "window": { "title": "Gallery — APEX", "width": 960, "height": 820 },
+  "entry": { "layout": "layout.apl", "format": "format.apf", "script": "script.aps" },
+  "permissions": ["files"],
+  "icon": "icon.png"
+}

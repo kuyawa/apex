@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -9,7 +10,7 @@ use crate::apf::{self, Formats};
 use crate::apl::{self, LayoutKind, LayoutNode};
 use crate::app_icon::{AppIcon, MAX_ICON_BYTES};
 use crate::manifest::{self, Manifest};
-use crate::script::{Runtime, Script, Value};
+use crate::script::{Function, Runtime, Script, Value};
 
 pub const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
 pub const MAX_TEXT_BYTES: u64 = 1024 * 1024;
@@ -60,7 +61,7 @@ pub fn load_path(path: &Path) -> Result<LoadedApp> {
     let formats =
         apf::parse(format_text).with_context(|| format!("parsing {}", manifest.entry.format))?;
 
-    let script = match &manifest.entry.script {
+    let mut script = match &manifest.entry.script {
         Some(path) => {
             let script_bytes = read_package_file(&source, path, MAX_TEXT_BYTES)
                 .with_context(|| format!("reading {path}"))?;
@@ -70,6 +71,9 @@ pub fn load_path(path: &Path) -> Result<LoadedApp> {
         }
         None => None,
     };
+    if let Some(script) = &mut script {
+        resolve_module_imports(&manifest, &source, script)?;
+    }
     let runtime = Runtime::from_script(script.as_ref()).context("initializing app state")?;
 
     for name in layout.referenced_formats() {
@@ -99,8 +103,119 @@ pub fn load_path(path: &Path) -> Result<LoadedApp> {
     })
 }
 
+fn resolve_module_imports(
+    manifest: &manifest::Manifest,
+    source: &Path,
+    script: &mut Script,
+) -> Result<()> {
+    let mut imported: HashMap<String, Function> = HashMap::new();
+    for import in &script.imports {
+        let spec = manifest
+            .modules
+            .iter()
+            .find(|module| &module.name == import)
+            .with_context(|| {
+                format!("imported module `{import}` is not declared in the manifest")
+            })?;
+        let bytes = read_package_file(source, &spec.entry, MAX_TEXT_BYTES)
+            .with_context(|| format!("reading module `{}`", spec.name))?;
+        let text = std::str::from_utf8(&bytes)
+            .with_context(|| format!("module `{}` is not valid UTF-8", spec.name))?;
+        let module = Script::parse(text)
+            .with_context(|| format!("parsing module `{}` from {}", spec.name, spec.entry))?;
+        if !module.imports.is_empty() {
+            bail!(
+                "module `{}` imports another module; nested imports are not supported",
+                spec.name
+            );
+        }
+        if !module.init.is_empty() || !module.actions.is_empty() {
+            bail!(
+                "module `{}` must contain functions only (no state or actions)",
+                spec.name
+            );
+        }
+        if module.functions.len() != spec.exports.len() {
+            bail!("module `{}` exports must list every function", spec.name);
+        }
+        for export in &spec.exports {
+            let function = module.functions.get(export).with_context(|| {
+                format!("module `{}` exports missing function `{export}`", spec.name)
+            })?;
+            if imported.insert(export.clone(), function.clone()).is_some() {
+                bail!("module export `{export}` is defined more than once");
+            }
+        }
+    }
+    for (name, function) in imported {
+        if script.functions.contains_key(&name) {
+            bail!("imported function `{name}` conflicts with an app function");
+        }
+        script.functions.insert(name, function);
+    }
+    Ok(())
+}
+
 fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
     match node.kind {
+        LayoutKind::Scene => {
+            if let Some(when) = &node.when
+                && !matches!(runtime.value(when), Some(Value::Bool(_)))
+            {
+                bail!("scene `when` binding `{when}` must be a boolean state variable");
+            }
+        }
+        LayoutKind::DataTable => {
+            let headers = node.headers.as_deref().unwrap_or_default();
+            let bindings = node.bindings.as_deref().unwrap_or_default();
+            let headers: Vec<&str> = headers
+                .split('|')
+                .map(str::trim)
+                .filter(|header| !header.is_empty())
+                .collect();
+            let bindings: Vec<&str> = bindings
+                .split('|')
+                .map(str::trim)
+                .filter(|binding| !binding.is_empty())
+                .collect();
+            if headers.len() != bindings.len() || headers.is_empty() {
+                bail!("`datatable` headers and bindings must have the same non-zero column count");
+            }
+            let mut row_count = None;
+            for binding in bindings {
+                match runtime.value(binding) {
+                    Some(Value::List(items))
+                        if items.iter().all(|item| matches!(item, Value::Text(_))) =>
+                    {
+                        if let Some(expected) = row_count
+                            && items.len() != expected
+                        {
+                            bail!("`datatable` column `{binding}` has a different row count");
+                        }
+                        row_count = Some(items.len());
+                    }
+                    Some(other) => {
+                        bail!(
+                            "`datatable` column `{binding}` must be a text list, got {}",
+                            other.type_name()
+                        );
+                    }
+                    None => {}
+                }
+            }
+            if let Some(select) = &node.select
+                && !matches!(runtime.value(select), Some(Value::Int(_)))
+            {
+                bail!("datatable selection `{select}` must be an integer state variable");
+            }
+        }
+        LayoutKind::Image => {
+            if let Some(binding) = &node.bind
+                && !matches!(runtime.value(binding), Some(Value::Text(_)))
+            {
+                bail!("image binding `{binding}` must be a text state variable");
+            }
+        }
         LayoutKind::Button => {
             if let Some(binding) = &node.bind
                 && !matches!(runtime.value(binding), Some(Value::Text(_)))

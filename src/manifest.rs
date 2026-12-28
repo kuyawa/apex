@@ -19,6 +19,19 @@ pub struct Manifest {
     pub permissions: Vec<String>,
     #[serde(default)]
     pub icon: Option<String>,
+    #[serde(default)]
+    pub modules: Vec<ModuleSpec>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModuleSpec {
+    pub name: String,
+    pub version: String,
+    pub entry: String,
+    #[serde(default)]
+    pub capabilities: Vec<String>,
+    pub exports: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -87,6 +100,57 @@ impl Manifest {
             validate_relative_path(icon)?;
         }
         crate::capabilities::validate_manifest(&self.permissions)?;
+        if !self.modules.is_empty() && self.schema == SCHEMA_0 {
+            bail!("`modules` requires manifest schema `{SCHEMA_1}`");
+        }
+        let mut module_names = std::collections::HashSet::new();
+        for module in &self.modules {
+            if module.name.is_empty()
+                || module.name.len() > 64
+                || !module
+                    .name
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+            {
+                bail!("module name must be 1-64 letters, digits, `.`, `_` or `-`");
+            }
+            if !module_names.insert(module.name.as_str()) {
+                bail!("duplicate module `{}`", module.name);
+            }
+            if module.version.trim().is_empty() || module.version.chars().count() > 64 {
+                bail!("module `{}` has an invalid version", module.name);
+            }
+            validate_relative_path(&module.entry)?;
+            crate::capabilities::validate_manifest(&module.capabilities)?;
+            for capability in &module.capabilities {
+                if !self.permissions.contains(capability) {
+                    bail!(
+                        "module `{}` requests capability `{capability}` that the app does not declare",
+                        module.name
+                    );
+                }
+            }
+            if module.exports.is_empty() {
+                bail!("module `{}` exports no functions", module.name);
+            }
+            let mut exports = std::collections::HashSet::new();
+            for export in &module.exports {
+                if export.is_empty()
+                    || export.len() > 128
+                    || !export
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '_')
+                {
+                    bail!(
+                        "module `{}` has an invalid export name `{export}`",
+                        module.name
+                    );
+                }
+                if !exports.insert(export.as_str()) {
+                    bail!("module `{}` exports `{export}` more than once", module.name);
+                }
+            }
+        }
         Ok(())
     }
 }

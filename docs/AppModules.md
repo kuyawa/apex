@@ -37,3 +37,15 @@ An APM is a **loading and composition unit** in an app's module graph. Modules l
 - How modules are stored and loaded from an APX locally or via `app://`.
 - Circular dependencies, optional modules, and module versioning.
 - Tooling: module graph inspection, dependency analysis, and build output.
+
+
+## First executable module — Expenses Database (2026-12-28)
+
+The APX now supports a minimal bundled module graph: `modules` in manifest.json
+declares name/version/entry/capabilities/exports, `import "name"` loads an
+AppScript function library, and `function "name" (params) { ... }` returns its
+`result`. Modules are function-only, cannot import other modules, and their
+capabilities must be a subset of the app grant. The first module is `sqlite`
+for [Expenses Database](expenses-database.md); the SQLite engine remains a
+host primitive. Registry, version ranges, trust/signing, compilation and lazy
+loading remain open.
