@@ -117,8 +117,9 @@ it is.
    `HKLM`. Confirm the URL arrives intact in argv and that an app window opened
    while another window is open still gets its own window/process.
 5. **Icons and install.** The executable and any Start-menu/desktop shortcut
-   should use an `.ico` generated from the existing hexagon
-   `packaging/macos/AppIcon.png`. App-specific icons from the manifest must
+   should use an `.ico` generated from the AppBrowser source
+   `docs/images/appicon2.jpg` (or its derived `packaging/macos/AppIcon.png`).
+   App-specific icons from the manifest must
    appear in App Review. Windows has no clean Finder-style per-file custom-icon
    equivalent for arbitrary `.apx` files; do not build a shell extension.
    A per-app shortcut with the manifest icon is acceptable if documented.

@@ -95,9 +95,9 @@ and tests), with all build outputs ignored by git.
 - Do not add code signing/identity validation, telemetry, automatic updates,
   new capabilities, new distribution protocols, or a WebView page that
   replaces the APX interpreter.
-- The app browser icon uses the current hexagon placeholder from
-  `packaging/macos/AppIcon.png`/`AppIcon.icns` (eframe's built-in icon), not
-  the discarded A-mark. App icons come from each APX manifest.
+- The AppBrowser icon source is [appicon2.jpg](images/appicon2.jpg); the Android
+  launcher drawable is derived from it. App icons still come from each APX
+  manifest.
 
 ## Responsive behavior
 

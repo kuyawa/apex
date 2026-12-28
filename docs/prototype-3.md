@@ -72,7 +72,10 @@ The build is **ad hoc signed for local use**. It is not a Developer ID build, no
 | URL scheme | `app` |
 | Minimum macOS | 13.0 |
 
-The bundle also contains `Contents/Resources/AppIcon.icns`, built from the checked-in `packaging/macos/AppIcon.png`. The current placeholder is eframe 0.38.1's built-in hexagon icon; the earlier A-mark placeholder was discarded.
+The bundle also contains `Contents/Resources/AppIcon.icns`, derived from the source artwork
+[appicon2.jpg](images/appicon2.jpg) via the checked-in `packaging/macos/AppIcon.png`. The
+blue rounded-square A is the current AppBrowser identity; the earlier placeholder icons
+were discarded.
 
 ## How the launch events reach Rust
 

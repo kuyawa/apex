@@ -122,14 +122,16 @@ it is.
    - a MIME package under `$XDG_DATA_HOME/mime/packages/` for the `.apx`
      extension (for example `application/x-apex`) and a matching desktop
      `MimeType`, with `%u`/URI handling tested per the desktop specification;
-   - an icon from the existing hexagon `packaging/macos/AppIcon.png` (generate
-     the sizes and paths the desktop environment expects);
+   - an icon from the AppBrowser source `docs/images/appicon2.jpg` (or its
+     derived `packaging/macos/AppIcon.png`), generating the sizes and paths
+     the desktop environment expects;
    - document the `update-mime-database`, `update-desktop-database`, and
      `xdg-mime`/`gio mime` steps you tested. Never require root.
    Check that a file or URL launched while AppBrowser is already open gets its
    own window/process rather than replacing the current app.
 5. **Icons and install.** The application and its desktop entry should use the
-   hexagon AppBrowser icon. App-specific icons from the manifest must appear
+   AppBrowser icon derived from `docs/images/appicon2.jpg`. App-specific icons
+   from the manifest must appear
    in App Review. For installed APEX apps, use the manifest PNG for a
    per-app desktop entry where possible; do not rely on GNOME-only
    folder-metadata tricks as the general solution. Do not add a shell
