@@ -1,0 +1,18 @@
+{
+  "schema": "apx-proto-1",
+  "id": "net.kuyawa.tictactoe",
+  "name": "Tic-Tac-Toe",
+  "version": "0.1.0",
+  "window": {
+    "title": "Tic-Tac-Toe — APEX",
+    "width": 560,
+    "height": 800
+  },
+  "entry": {
+    "layout": "layout.apl",
+    "format": "format.apf",
+    "script": "script.aps"
+  },
+  "permissions": [],
+  "icon": "icon.png"
+}

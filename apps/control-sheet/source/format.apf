@@ -1,0 +1,116 @@
+format "page" {
+    background "#07111f"
+}
+
+format "eyebrow" {
+    color "#fbbf24"
+    size 12
+}
+
+format "title" {
+    color "#f8fafc"
+    size 38
+}
+
+format "subtitle" {
+    color "#94a3b8"
+    size 16
+}
+
+format "section" {
+    color "#5eead4"
+    size 12
+}
+
+format "body" {
+    color "#e2e8f0"
+    size 16
+}
+
+format "caption" {
+    color "#94a3b8"
+    size 12
+}
+
+format "value" {
+    color "#f8fafc"
+    size 18
+}
+
+format "number" {
+    color "#fbbf24"
+    size 36
+}
+
+format "color_only" {
+    color "#5eead4"
+}
+
+format "size_only" {
+    size 16
+}
+
+format "echo" {
+    color "#fde68a"
+    size 16
+}
+
+format "input" {
+    background "#12243a"
+    color "#f8fafc"
+    size 16
+}
+
+format "primary_button" {
+    background "#5eead4"
+    color "#052e2b"
+    size 16
+}
+
+format "button" {
+    background "#182a40"
+    color "#e2e8f0"
+    size 15
+}
+
+format "quiet_button" {
+    background "#101f31"
+    color "#94a3b8"
+    size 14
+}
+
+format "danger_button" {
+    background "#3b1d2b"
+    color "#fecdd3"
+    size 14
+}
+
+format "list" {
+    color "#dbe7f6"
+    size 15
+}
+
+format "checklist" {
+    color "#dbe7f6"
+    size 15
+}
+
+format "table" {
+    background "#0b1a2b"
+    color "#e8f0fb"
+    size 17
+}
+
+format "footer" {
+    background "#0a1626"
+}
+
+format "safe" {
+    color "#86efac"
+    size 12
+}
+
+format "footer_hint" {
+    color "#94a3b8"
+    size 12
+}

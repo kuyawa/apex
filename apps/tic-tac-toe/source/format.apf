@@ -1,0 +1,85 @@
+format "page" {
+    background "#14110d"
+}
+
+format "eyebrow" {
+    color "#f6c453"
+    size 12
+}
+
+format "title" {
+    color "#fff8ea"
+    size 40
+}
+
+format "subtitle" {
+    color "#c5b9a5"
+    size 15
+}
+
+format "caption" {
+    color "#a99d8c"
+    size 12
+}
+
+format "status" {
+    color "#f6c453"
+    size 24
+}
+
+format "hint" {
+    color "#a99d8c"
+    size 13
+}
+
+format "cell" {
+    background "#2a241b"
+    color "#fff8ea"
+    size 44
+}
+
+format "control" {
+    background "#f6c453"
+    color "#241a07"
+    size 16
+}
+
+format "control_alt" {
+    background "#322b21"
+    color "#e7d9c0"
+    size 14
+}
+
+format "x_mark" {
+    color "#f6c453"
+    size 24
+}
+
+format "o_mark" {
+    color "#7dd3fc"
+    size 24
+}
+
+format "score" {
+    color "#fff8ea"
+    size 20
+}
+
+format "score_label" {
+    color "#b6a996"
+    size 12
+}
+
+format "footer" {
+    background "#0f0c09"
+}
+
+format "safe" {
+    color "#86efac"
+    size 12
+}
+
+format "footer_hint" {
+    color "#8b8174"
+    size 12
+}

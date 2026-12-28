@@ -38,6 +38,9 @@ pub struct LayoutNode {
     pub onselect: Option<String>,
     pub empty: Option<String>,
     pub fill: Option<String>,
+    pub enabled: Option<String>,
+    pub nowrap: Option<String>,
+    pub square: Option<String>,
     pub children: Vec<LayoutNode>,
 }
 
@@ -80,6 +83,9 @@ impl LayoutNode {
             result.push(name);
         }
         if let Some(name) = &self.badge {
+            result.push(name);
+        }
+        if let Some(name) = &self.enabled {
             result.push(name);
         }
         for child in &self.children {
@@ -177,6 +183,9 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
     let mut onselect = None;
     let mut empty = None;
     let mut fill = None;
+    let mut enabled = None;
+    let mut nowrap = None;
+    let mut square = None;
     let mut children = Vec::new();
     let has_block = cursor.eat_lbrace();
 
@@ -192,7 +201,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                     match property.as_str() {
                         "format" | "bind" | "action" | "submit" | "placeholder" | "select"
                         | "checked" | "toggle" | "delete" | "badge" | "cycle" | "onselect"
-                        | "empty" | "fill" => {
+                        | "empty" | "fill" | "enabled" | "nowrap" | "square" => {
                             let (_, property_line) = cursor.expect_ident("a node property")?;
                             let (value, _) =
                                 cursor.expect_string("a string value for the property")?;
@@ -305,6 +314,30 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                                     }
                                     fill = Some(value);
                                 }
+                                "enabled" => {
+                                    if enabled.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `enabled` on `{word}`"
+                                        );
+                                    }
+                                    enabled = Some(value);
+                                }
+                                "nowrap" => {
+                                    if nowrap.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `nowrap` on `{word}`"
+                                        );
+                                    }
+                                    nowrap = Some(value);
+                                }
+                                "square" => {
+                                    if square.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `square` on `{word}`"
+                                        );
+                                    }
+                                    square = Some(value);
+                                }
                                 _ => unreachable!(),
                             }
                         }
@@ -341,6 +374,9 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         onselect,
         empty,
         fill,
+        enabled,
+        nowrap,
+        square,
         children,
     })
 }
@@ -354,8 +390,13 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
     {
         bail!("`badge`, `cycle`, `onselect`, and `empty` are only valid on `table` nodes");
     }
-    if node.fill.is_some() && !matches!(node.kind, LayoutKind::Row | LayoutKind::TextField) {
-        bail!("`fill` is only valid on `row` and `textfield` nodes");
+    if node.fill.is_some()
+        && !matches!(
+            node.kind,
+            LayoutKind::Row | LayoutKind::TextField | LayoutKind::Button
+        )
+    {
+        bail!("`fill` is only valid on `row`, `textfield` and `button` nodes");
     }
     if node
         .fill
@@ -363,6 +404,23 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
         .is_some_and(|value| !matches!(value, "true" | "false"))
     {
         bail!("`fill` must be `\"true\"` or `\"false\"`");
+    }
+    if node.enabled.is_some() && node.kind != LayoutKind::Button {
+        bail!("`enabled` is only valid on `button` nodes");
+    }
+    if node.nowrap.is_some() && node.kind != LayoutKind::Row {
+        bail!("`nowrap` is only valid on `row` nodes");
+    }
+    if node.square.is_some() && node.kind != LayoutKind::Button {
+        bail!("`square` is only valid on `button` nodes");
+    }
+    for (name, value) in [("nowrap", &node.nowrap), ("square", &node.square)] {
+        if value
+            .as_deref()
+            .is_some_and(|value| !matches!(value, "true" | "false"))
+        {
+            bail!("`{name}` must be `\"true\"` or `\"false\"`");
+        }
     }
 
     match node.kind {
@@ -496,11 +554,15 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             }
         }
         LayoutKind::Button => {
-            if node.text.is_none() {
-                bail!("`button` requires a text literal");
+            if node.text.is_none() == node.bind.is_none() {
+                bail!("`button` needs exactly one of a text literal or a `bind` property");
             }
-            if node.bind.is_some() {
-                bail!("`button` cannot bind its caption in this prototype");
+            if node
+                .bind
+                .as_deref()
+                .is_some_and(|binding| binding.trim().is_empty())
+            {
+                bail!("`button` cannot bind to an empty state name");
             }
             if node.submit.is_some()
                 || node.placeholder.is_some()
@@ -509,7 +571,9 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
                 || node.toggle.is_some()
                 || node.delete.is_some()
             {
-                bail!("`button` only accepts `format` and `action` properties");
+                bail!(
+                    "`button` only accepts `format`, `action`, `bind`, `enabled`, `fill` and `square` properties"
+                );
             }
             if !node.children.is_empty() {
                 bail!("`button` cannot contain child nodes");
@@ -520,6 +584,13 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
                 }
             } else {
                 bail!("`button` requires an `action` property");
+            }
+            if node
+                .enabled
+                .as_deref()
+                .is_some_and(|binding| binding.trim().is_empty())
+            {
+                bail!("`button` cannot use an empty `enabled` state name");
             }
         }
         LayoutKind::TextField => {
@@ -658,6 +729,7 @@ fn has_binding_or_action_properties(node: &LayoutNode) -> bool {
         || node.checked.is_some()
         || node.toggle.is_some()
         || node.delete.is_some()
+        || node.enabled.is_some()
 }
 
 #[cfg(test)]

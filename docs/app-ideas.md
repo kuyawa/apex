@@ -53,6 +53,10 @@ design the harder capabilities.
 
 ### 1. Control Sheet — the regression app
 
+**Status:** Implemented and verified on macOS and Android — see the
+[Control Sheet implementation record](control-sheet.md). Open design questions
+remain in that record.
+
 A test harness, not a product. It shows every node the runtime supports
 (labels, text fields, rows, stacks, table/list variants, buttons) and every
 format value. A long text label, a list longer than the viewport, many rows,
@@ -67,6 +71,10 @@ Keep it mostly static; it should not request any permission. This is the
 “does the runtime still render everything?” app.
 
 ### 2. Tic-Tac-Toe — the simple game
+
+**Status:** Implemented and verified on macOS and Android — see the
+[Tic-Tac-Toe implementation record](tic-tac-toe.md). Open design questions
+remain in that record.
 
 A 3×3 grid of button cells with two local players, turn indicator, win/draw
 detection, reset, and disabled occupied cells. Optionally a tiny deterministic

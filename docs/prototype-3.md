@@ -77,6 +77,13 @@ The bundle also contains `Contents/Resources/AppIcon.icns`, derived from the sou
 blue rounded-square A is the current AppBrowser identity; the earlier placeholder icons
 were discarded.
 
+The Rust host also sets `ViewportBuilder::with_icon(IconData::default())` at startup.
+This disables eframe 0.38.1's runtime application-icon override, which otherwise
+installs its default egui icon: Finder and the Dock show the bundle icon, but Cmd+Tab
+keeps showing the old one. Passing the raw PNG directly also looks wrong in Cmd+Tab —
+macOS draws it without the padding and mask it applies to the bundle icon. Letting
+AppKit render `AppIcon.icns` keeps Dock and the task switcher consistent.
+
 ## How the launch events reach Rust
 
 macOS does not hand a double-clicked document to an app as a normal command-line argument. It sends AppKit `application:openURLs:` events. Custom URL schemes arrive as the `GURL` Apple Event.

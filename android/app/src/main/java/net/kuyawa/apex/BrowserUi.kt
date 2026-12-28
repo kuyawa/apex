@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -624,7 +626,7 @@ private fun RenderNode(
             node.children.forEach { RenderNode(it, app, runtime, onChanged, onError) }
         }
         LayoutKind.ROW -> BoxWithConstraints(modifier.fillMaxWidth()) {
-            val wide = maxWidth >= 600.dp
+            val wide = maxWidth >= 600.dp || node.nowrap
             val hasFill = node.children.any { it.fill }
             if (wide) {
                 Row(
@@ -669,16 +671,28 @@ private fun RenderNode(
                 )
             }
         }
-        LayoutKind.BUTTON -> Button(
-            onClick = { node.action?.let { runAction(runtime, it, onChanged, onError) } },
-            modifier = modifier.heightIn(min = 48.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = fmt?.background?.let(::Color) ?: Color(0xFF1E293B),
-                contentColor = fmt?.color?.let(::Color) ?: TextLight,
-            ),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-        ) {
-            Text(node.text.orEmpty(), fontSize = (fmt?.size ?: 18f).sp)
+        LayoutKind.BUTTON -> {
+            val label = node.bind?.let(runtime::text) ?: node.text.orEmpty()
+            val isEnabled = node.enabled?.let {
+                (runtime.state[it] as? Value.BoolValue)?.value ?: true
+            } ?: true
+            Button(
+                onClick = { node.action?.let { runAction(runtime, it, onChanged, onError) } },
+                enabled = isEnabled,
+                modifier = modifier.heightIn(min = 48.dp).then(
+                    if (node.square) Modifier.aspectRatio(1f) else Modifier
+                ),
+                shape = if (node.square) RoundedCornerShape(18.dp) else ButtonDefaults.shape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = fmt?.background?.let(::Color) ?: Color(0xFF1E293B),
+                    contentColor = fmt?.color?.let(::Color) ?: TextLight,
+                    disabledContainerColor = (fmt?.background?.let(::Color) ?: Color(0xFF1E293B)).copy(alpha = 0.25f),
+                    disabledContentColor = (fmt?.color?.let(::Color) ?: TextLight).copy(alpha = 0.45f),
+                ),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                Text(label, fontSize = (fmt?.size ?: 18f).sp)
+            }
         }
         LayoutKind.TEXTFIELD -> {
             val binding = node.bind
@@ -700,9 +714,138 @@ private fun RenderNode(
                 colors = fieldColors(),
             )
         }
+        LayoutKind.LIST -> ListNode(node, runtime, onChanged, onError, fmt, modifier)
+        LayoutKind.CHECKLIST -> ChecklistNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.TABLE -> TableNode(node, app, runtime, onChanged, onError, fmt, modifier)
-        LayoutKind.LIST, LayoutKind.CHECKLIST -> Column(modifier) {
-            node.children.forEach { RenderNode(it, app, runtime, onChanged, onError) }
+    }
+}
+
+@Composable
+private fun ListNode(
+    node: LayoutNode,
+    runtime: ScriptRuntime,
+    onChanged: () -> Unit,
+    onError: (String) -> Unit,
+    fmt: FormatDef?,
+    modifier: Modifier,
+) {
+    val items = ((node.bind?.let { runtime.state[it] } as? Value.ListValue)?.items ?: emptyList())
+        .mapNotNull { (it as? Value.TextValue)?.value }
+    val selected = node.select?.let { runtime.int(it) } ?: -1L
+    val textColor = fmt?.color?.let(::Color) ?: TextLight
+    val textSize = (fmt?.size ?: 18f).sp
+
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (items.isEmpty()) {
+            Text(
+                "No tasks yet.",
+                color = textColor.copy(alpha = 0.6f),
+                fontSize = maxOf((fmt?.size ?: 18f) - 4f, 12f).sp,
+            )
+        } else {
+            items.forEachIndexed { index, item ->
+                val isSelected = selected == index.toLong()
+                Surface(
+                    color = if (isSelected) Color(0xFF163549) else Color(0xFF102135),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, rowBorderColor(isSelected), RoundedCornerShape(8.dp))
+                        .clickable {
+                            try {
+                                node.select?.let { runtime.setInt(it, index.toLong()) }
+                                onChanged()
+                            } catch (e: Exception) {
+                                onError(e.message ?: "Action failed")
+                            }
+                        },
+                ) {
+                    Text(
+                        item,
+                        color = textColor,
+                        fontSize = textSize,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChecklistNode(
+    node: LayoutNode,
+    runtime: ScriptRuntime,
+    onChanged: () -> Unit,
+    onError: (String) -> Unit,
+    fmt: FormatDef?,
+    modifier: Modifier,
+) {
+    val items = ((node.bind?.let { runtime.state[it] } as? Value.ListValue)?.items ?: emptyList())
+        .mapNotNull { (it as? Value.TextValue)?.value }
+    val checks = ((node.checked?.let { runtime.state[it] } as? Value.ListValue)?.items ?: emptyList())
+        .map { (it as? Value.BoolValue)?.value == true }
+    val selected = node.select?.let { runtime.int(it) } ?: -1L
+    val textColor = fmt?.color?.let(::Color) ?: TextLight
+    val textSize = (fmt?.size ?: 18f).sp
+
+    fun selectAndToggle(index: Int) {
+        try {
+            node.select?.let { runtime.setInt(it, index.toLong()) }
+            node.toggle?.let {
+                if (!runtime.perform(it)) throw ApexError("Unknown action '$it'")
+            }
+            onChanged()
+        } catch (e: Exception) {
+            onError(e.message ?: "Action failed")
+        }
+    }
+
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (items.isEmpty()) {
+            Text(
+                "No tasks yet.",
+                color = textColor.copy(alpha = 0.6f),
+                fontSize = maxOf((fmt?.size ?: 18f) - 4f, 12f).sp,
+            )
+        } else {
+            items.forEachIndexed { index, item ->
+                val checked = checks.getOrElse(index) { false }
+                val isSelected = selected == index.toLong()
+                Surface(
+                    color = if (isSelected) Color(0xFF163549) else Color(0xFF102135),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, rowBorderColor(isSelected), RoundedCornerShape(8.dp))
+                        .clickable {
+                            try {
+                                node.select?.let { runtime.setInt(it, index.toLong()) }
+                                onChanged()
+                            } catch (e: Exception) {
+                                onError(e.message ?: "Action failed")
+                            }
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Checkbox(
+                            checked = checked,
+                            onCheckedChange = { selectAndToggle(index) },
+                        )
+                        Text(
+                            item,
+                            color = if (checked) Color(0xFF7C90A8) else textColor,
+                            fontSize = textSize,
+                            textDecoration = if (checked) TextDecoration.LineThrough else null,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
         }
     }
 }

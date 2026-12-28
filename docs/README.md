@@ -62,6 +62,15 @@ behavior and compatibility checks still pass.
 [App ideas to test and show off APEX](app-ideas.md) — a future brainstorming
 memo about demo and permission-testing apps. It is not a roadmap or a spec.
 
+## App builds
+
+- [Control Sheet — APEX runtime coverage app](control-sheet.md) — verified on
+  macOS and Android; coverage, permission ledger, verification log, and
+  findings.
+- [Tic-Tac-Toe — APEX game app](tic-tac-toe.md) — a zero-permission two-player
+  game; responsive square board, bound captions, enabled cells, win/draw
+  detection, and the new APL fields it introduced.
+
 ## Status key
 
 - **Seed** — the piece's responsibility and accepted boundaries are recorded; its detailed design has not been developed yet.

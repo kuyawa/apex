@@ -588,11 +588,17 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
                 }))
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 16.0;
-                    for child in &node.children {
-                        if !matches!(child.kind, LayoutKind::Header | LayoutKind::Footer) {
-                            draw_node(ui, child, formats, runtime);
-                        }
-                    }
+                    egui::ScrollArea::vertical()
+                        .id_salt(("apex-screen-body", screen_id))
+                        .auto_shrink([false, false])
+                        .show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.y = 16.0;
+                            for child in &node.children {
+                                if !matches!(child.kind, LayoutKind::Header | LayoutKind::Footer) {
+                                    draw_node(ui, child, formats, runtime);
+                                }
+                            }
+                        });
                 });
         }
         LayoutKind::Header | LayoutKind::Footer => {
@@ -623,6 +629,23 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
             });
         }
         LayoutKind::Row => {
+            if !node.children.is_empty()
+                && node
+                    .children
+                    .iter()
+                    .all(|child| child.fill.as_deref() == Some("true"))
+            {
+                ui.scope(|ui| {
+                    ui.spacing_mut().item_spacing.x = ROW_GAP;
+                    ui.columns(node.children.len(), |columns| {
+                        for (column, child) in columns.iter_mut().zip(&node.children) {
+                            draw_node(column, child, formats, runtime);
+                        }
+                    });
+                });
+                return;
+            }
+
             // A horizontal layout takes the whole available width. Remember
             // the measured content width and allocate exactly that on the
             // next frame, so the centered stack can center the whole group.
@@ -689,17 +712,45 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
             let size = format
                 .and_then(|format| format.size)
                 .unwrap_or(DEFAULT_SIZE);
-            let text = node.text.as_deref().unwrap_or_default();
+            let text = if let Some(binding) = &node.bind {
+                runtime
+                    .value(binding)
+                    .and_then(Value::display_text)
+                    .unwrap_or_default()
+            } else {
+                node.text.clone().unwrap_or_default()
+            };
+            let enabled = node
+                .enabled
+                .as_deref()
+                .is_none_or(|binding| matches!(runtime.value(binding), Some(Value::Bool(true))));
+            let width = if node.fill.as_deref() == Some("true") {
+                ui.available_width().max(92.0)
+            } else {
+                92.0
+            };
+            let height = if node.square.as_deref() == Some("true") {
+                width
+            } else {
+                42.0
+            };
 
             let button = egui::Button::new(
-                egui::RichText::new(text)
+                egui::RichText::new(text.as_str())
                     .size(size as f32)
                     .color(rgb(color)),
             )
             .fill(rgb(background))
-            .min_size(egui::vec2(92.0, 42.0));
+            .min_size(egui::vec2(width, height));
+            let button = if node.square.as_deref() == Some("true") {
+                button
+                    .left_text(egui::Atom::grow())
+                    .right_text(egui::Atom::grow())
+            } else {
+                button
+            };
 
-            let response = ui.add(button);
+            let response = ui.add_enabled(enabled, button);
             if response.clicked()
                 && let Some(action) = &node.action
                 && let Err(error) = runtime.perform(action)

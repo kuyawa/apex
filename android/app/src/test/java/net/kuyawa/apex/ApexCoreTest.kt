@@ -98,6 +98,127 @@ class ApexCoreTest {
     }
 
     @Test
+    fun controlSheetLoadsWithoutPermissionsAndCoversEveryPortableNode() {
+        val app = load("control-sheet")
+        assertEquals("net.kuyawa.controlsheet", app.manifest.id)
+        assertTrue(app.manifest.permissions.isEmpty())
+        assertNotNull(app.iconPng)
+
+        fun kinds(node: LayoutNode): Set<LayoutKind> =
+            node.children.fold(setOf(node.kind)) { found, child -> found + kinds(child) }
+
+        assertEquals(LayoutKind.entries.toSet() - LayoutKind.CENTER, kinds(app.root))
+    }
+
+    @Test
+    fun controlSheetActionsMatchDesktopSemantics() {
+        val runtime = ScriptRuntime.fromScript(load("control-sheet").script)
+        assertEquals(0L, runtime.int("presses"))
+        assertTrue(runtime.perform("increment"))
+        assertTrue(runtime.perform("increment"))
+        assertEquals(2L, runtime.int("presses"))
+        assertTrue(runtime.perform("reset_count"))
+        assertEquals(0L, runtime.int("presses"))
+
+        runtime.setText("input", "Hello, Android")
+        assertTrue(runtime.perform("submit_input"))
+        assertEquals("Hello, Android", (runtime.state["echo"] as Value.TextValue).value)
+        assertEquals(1L, runtime.int("submissions"))
+        assertEquals("", runtime.text("input"))
+        assertTrue(runtime.perform("submit_input"))
+        assertEquals("Empty input ignored.", (runtime.state["echo"] as Value.TextValue).value)
+
+        runtime.setInt("check_selected", 1L)
+        assertTrue(runtime.perform("toggle_check"))
+        assertEquals(3L, runtime.int("check_count"))
+        assertEquals(
+            listOf(true, true, true, false),
+            (runtime.state["check_flags"] as Value.ListValue).items.map { (it as Value.BoolValue).value },
+        )
+
+        runtime.setInt("table_selected", 0L)
+        assertTrue(runtime.perform("select_table"))
+        assertEquals("Layout passes", (runtime.state["table_notice"] as Value.TextValue).value)
+        assertTrue(runtime.perform("cycle_table"))
+        assertEquals(
+            listOf("Low", "Normal", "Low"),
+            (runtime.state["table_badges"] as Value.ListValue).items.map { (it as Value.TextValue).value },
+        )
+        assertTrue(runtime.perform("toggle_table"))
+        assertTrue(runtime.perform("delete_table"))
+        assertEquals(2L, (runtime.state["table_items"] as Value.ListValue).items.size.toLong())
+        assertEquals(-1L, runtime.int("table_selected"))
+    }
+
+    @Test
+    fun controlSheetInvalidIndexRollsBack() {
+        val runtime = ScriptRuntime.fromScript(load("control-sheet").script)
+        val guard = (runtime.state["guard"] as Value.TextValue).value
+        var failed = false
+        try {
+            runtime.perform("bad_index")
+        } catch (e: ApexError) {
+            failed = true
+            assertTrue(e.message.orEmpty().contains("out of range"))
+        }
+        assertTrue(failed)
+        assertEquals(guard, (runtime.state["guard"] as Value.TextValue).value)
+        assertEquals(3, (runtime.state["table_items"] as Value.ListValue).items.size)
+    }
+
+    @Test
+    fun ticTacToeLoadsWithBoundEnabledSquareButtons() {
+        val app = load("tic-tac-toe")
+        assertEquals("net.kuyawa.tictactoe", app.manifest.id)
+        assertTrue(app.manifest.permissions.isEmpty())
+        assertNotNull(app.iconPng)
+
+        fun all(node: LayoutNode): List<LayoutNode> =
+            listOf(node) + node.children.flatMap(::all)
+        val nodes = all(app.root)
+        val cells = nodes.filter { it.kind == LayoutKind.BUTTON && it.bind != null }
+        assertEquals(9, cells.size)
+        for ((i, cell) in cells.withIndex()) {
+            assertEquals("c$i", cell.bind)
+            assertEquals("e$i", cell.enabled)
+            assertEquals("play$i", cell.action)
+            assertTrue(cell.square)
+            assertTrue(cell.fill)
+        }
+        assertTrue(nodes.count { it.kind == LayoutKind.ROW && it.nowrap && it.children.size == 3 } >= 3)
+    }
+
+    @Test
+    fun ticTacToeXWinDrawAndResetMatchDesktopSemantics() {
+        val runtime = ScriptRuntime.fromScript(load("tic-tac-toe").script)
+        fun text(name: String) = (runtime.state[name] as Value.TextValue).value
+        fun flag(name: String) = (runtime.state[name] as Value.BoolValue).value
+        assertEquals("X to move", text("status"))
+        assertTrue(runtime.perform("play0"))
+        assertEquals("X", text("c0"))
+        assertFalse(flag("e0"))
+        assertTrue(runtime.perform("play0"))
+        assertEquals(1L, runtime.int("moves"))
+        for (action in listOf("play4", "play1", "play5", "play2")) {
+            assertTrue(runtime.perform(action))
+        }
+        assertEquals("X wins!", text("status"))
+        assertEquals(1L, runtime.int("x_wins"))
+        for (i in 0..8) assertFalse(flag("e$i"))
+        assertTrue(runtime.perform("play6"))
+        assertEquals("·", text("c6"))
+        assertTrue(runtime.perform("new_round"))
+        assertEquals("X to move", text("status"))
+        assertEquals(1L, runtime.int("x_wins"))
+
+        for (action in listOf("play0", "play3", "play1", "play4", "play5", "play8", "play6", "play2", "play7")) {
+            assertTrue(runtime.perform(action))
+        }
+        assertEquals("Draw game!", text("status"))
+        assertEquals(1L, runtime.int("draws"))
+    }
+
+    @Test
     fun todo2JsonStoreRoundTripsThroughTheAndroidImplementation() {
         val runtime = ScriptRuntime.fromScript(load("todo2").script)
         runtime.setText("draft", "Android task")

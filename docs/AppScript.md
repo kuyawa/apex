@@ -190,3 +190,6 @@ That horizon is a direction for exploration, not a settled architecture decision
 ## Change log
 
 - **2026-12-26** — Expanded from a seed note into the consolidated AppScript reference. Linked prototype 1 and prototype 2, recorded current syntax and limitations, AI-first principles, runtime/security shape, exploratory directions, and open questions.
+- **2026-12-28** — Tic-Tac-Toe (app idea #2) added optional button caption
+  binding, button `enabled` state, row `nowrap`, and button `fill`/`square`
+  sizing. See [Tic-Tac-Toe](tic-tac-toe.md).

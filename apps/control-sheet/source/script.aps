@@ -1,0 +1,109 @@
+state {
+    presses = 0
+    input = ""
+    echo = "No input submitted yet."
+    submissions = 0
+    big_number = 9007199254740991
+    active = true
+
+    list_items = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"]
+    list_backup = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"]
+    list_selected = 0
+
+    check_items = ["Layout", "Format", "Script", "Table"]
+    check_flags = [true, false, true, false]
+    check_selected = 0
+    check_count = 2
+
+    table_items = ["Layout passes", "Format passes", "Script passes"]
+    table_done = [false, true, false]
+    table_badges = ["High", "Normal", "Low"]
+    table_selected = -1
+    table_notice = "No row selected"
+    guard = "Guard: unchanged after invalid index"
+}
+
+action "increment" {
+    presses = presses + 1
+}
+
+action "reset_count" {
+    presses = 0
+}
+
+action "submit_input" {
+    if input == "" {
+        echo = "Empty input ignored."
+    } else {
+        echo = input
+        submissions = submissions + 1
+        input = ""
+    }
+}
+
+action "clear_list" {
+    list_items = []
+    list_selected = -1
+}
+
+action "restore_list" {
+    list_items = list_backup
+    list_selected = 0
+}
+
+action "toggle_check" {
+    if check_selected >= 0 {
+        if check_selected < len(check_flags) {
+            check_flags = set(check_flags, check_selected, get(check_flags, check_selected) == false)
+            check_count = count_true(check_flags)
+        }
+    }
+}
+
+action "select_table" {
+    if table_selected >= 0 {
+        if table_selected < len(table_items) {
+            table_notice = get(table_items, table_selected)
+        }
+    }
+}
+
+action "toggle_table" {
+    if table_selected >= 0 {
+        if table_selected < len(table_items) {
+            table_done = set(table_done, table_selected, get(table_done, table_selected) == false)
+        }
+    }
+}
+
+action "cycle_table" {
+    if table_selected >= 0 {
+        if table_selected < len(table_badges) {
+            if get(table_badges, table_selected) == "Normal" {
+                table_badges = set(table_badges, table_selected, "High")
+            } else {
+                if get(table_badges, table_selected) == "High" {
+                    table_badges = set(table_badges, table_selected, "Low")
+                } else {
+                    table_badges = set(table_badges, table_selected, "Normal")
+                }
+            }
+        }
+    }
+}
+
+action "delete_table" {
+    if table_selected >= 0 {
+        if table_selected < len(table_items) {
+            table_items = remove(table_items, table_selected)
+            table_done = remove(table_done, table_selected)
+            table_badges = remove(table_badges, table_selected)
+            table_selected = -1
+            table_notice = "No row selected"
+        }
+    }
+}
+
+action "bad_index" {
+    guard = get(table_items, 99)
+}

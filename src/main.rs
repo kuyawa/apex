@@ -47,7 +47,10 @@ fn run() -> Result<()> {
         viewport: eframe::egui::ViewportBuilder::default()
             .with_title(startup.title.as_str())
             .with_app_id(startup.app_id.as_str())
-            .with_inner_size([startup.width as f32, startup.height as f32]),
+            .with_inner_size([startup.width as f32, startup.height as f32])
+            // On macOS this suppresses eframe's default egui runtime icon, so
+            // AppKit renders the padded bundle icon in Dock and Cmd+Tab.
+            .with_icon(eframe::egui::IconData::default()),
         ..Default::default()
     };
 

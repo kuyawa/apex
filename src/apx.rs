@@ -101,6 +101,18 @@ pub fn load_path(path: &Path) -> Result<LoadedApp> {
 
 fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
     match node.kind {
+        LayoutKind::Button => {
+            if let Some(binding) = &node.bind
+                && !matches!(runtime.value(binding), Some(Value::Text(_)))
+            {
+                bail!("button caption binding `{binding}` must be a text state variable");
+            }
+            if let Some(enabled) = &node.enabled
+                && !matches!(runtime.value(enabled), Some(Value::Bool(_)))
+            {
+                bail!("button enabled binding `{enabled}` must be a boolean state variable");
+            }
+        }
         LayoutKind::Label => {
             if let Some(binding) = &node.bind {
                 match runtime.value(binding) {

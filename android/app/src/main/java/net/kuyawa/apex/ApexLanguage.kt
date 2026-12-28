@@ -41,6 +41,9 @@ data class LayoutNode(
     val onselect: String? = null,
     val empty: String? = null,
     val fill: Boolean = false,
+    val enabled: String? = null,
+    val nowrap: Boolean = false,
+    val square: Boolean = false,
     val children: List<LayoutNode> = emptyList(),
 )
 
@@ -175,7 +178,8 @@ private class Parser(private val tokens: List<Tok>) {
 
 private val layoutProperties = setOf(
     "format", "bind", "action", "submit", "placeholder", "select", "checked",
-    "toggle", "delete", "badge", "cycle", "onselect", "empty", "fill"
+    "toggle", "delete", "badge", "cycle", "onselect", "empty", "fill",
+    "enabled", "nowrap", "square"
 )
 
 fun parseLayout(source: String): LayoutNode {
@@ -209,6 +213,9 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
     var onselect: String? = null
     var empty: String? = null
     var fill = false
+    var enabled: String? = null
+    var nowrap = false
+    var square = false
     val children = mutableListOf<LayoutNode>()
     while (!p.at(TokKind.RBRACE)) {
         if (!p.at(TokKind.IDENT)) throw ApexError("line ${p.peek().line}: expected a property or node")
@@ -231,6 +238,9 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
                 "onselect" -> onselect = v
                 "empty" -> empty = v
                 "fill" -> fill = v == "true"
+                "enabled" -> enabled = v
+                "nowrap" -> nowrap = v == "true"
+                "square" -> square = v == "true"
             }
         } else {
             children += parseLayoutNode(p)
@@ -239,7 +249,8 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
     p.expect(TokKind.RBRACE, "'}'")
     return LayoutNode(
         kind, text, format, bind, action, submit, placeholder, select, checked,
-        toggle, delete, badge, cycle, onselect, empty, fill, children
+        toggle, delete, badge, cycle, onselect, empty, fill, enabled, nowrap,
+        square, children
     )
 }
 
