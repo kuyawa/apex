@@ -30,14 +30,14 @@ A browser owns document rendering so every site gets the same engine and the sam
 
 | Piece | What it is | Why it exists |
 |---|---|---|
-| **AppBrowser** | The host container and entry point: resolves `app://` addresses, shows identity and permissions, loads packages, manages local copies. | A single front door for remote and local apps, equivalent to the browser. |
-| **AppView** | The app engine and control system: scenes, windows, controls, focus, selection, actions, events, rendering, text, accessibility. | This is where “app instead of document” becomes real. It supplies the behavior apps currently reimplement. |
-| **AppLayout — APL** | Scene and control layout structure. | UI is described as app structure, not parsed as a document. |
-| **AppFormat — APF** | Themes, states, design tokens, appearance. | Uniform, themeable presentation separated from behavior. |
-| **AppScript — APS** | State, logic, and handlers for actions. | App code expresses intent, not DOM manipulation or document-event plumbing. |
-| **AppModule — APM** | A loading and composition unit in the app’s module graph. | Lets the landing view be small and live, with features loaded as needed. |
-| **APX** | The app package: manifest, identity, permissions, entry point, module graph, signature. | One installable, addressable, verifiable unit representing the whole app. |
-| **Capability layer** | The runtime broker for files, network, devices, clipboard, notifications, and OS integration. | Every capability is granted to the app and enforced by the runtime, not assumed. |
+| **[AppBrowser](docs/AppBrowser.md)** | The host container and entry point: resolves `app://` addresses, shows identity and permissions, loads packages, manages local copies. | A single front door for remote and local apps, equivalent to the browser. |
+| **[AppView](docs/AppView.md)** | The app engine and control system: scenes, windows, controls, focus, selection, actions, events, rendering, text, accessibility. | This is where “app instead of document” becomes real. It supplies the behavior apps currently reimplement. |
+| **[AppLayout — APL](docs/AppLayout.md)** | Scene and control layout structure. | UI is described as app structure, not parsed as a document. |
+| **[AppFormat — APF](docs/AppFormat.md)** | Themes, states, design tokens, appearance. | Uniform, themeable presentation separated from behavior. |
+| **[AppScript — APS](docs/AppScript.md)** | State, logic, and handlers for actions. | App code expresses intent, not DOM manipulation or document-event plumbing. |
+| **[AppModule — APM](docs/AppModules.md)** | A loading and composition unit in the app’s module graph. | Lets the landing view be small and live, with features loaded as needed. |
+| **[APX](docs/AppPackage.md)** | The app package: manifest, identity, permissions, entry point, module graph, signature. | One installable, addressable, verifiable unit representing the whole app. |
+| **[Capability layer](docs/AppCapabilities.md)** | The runtime broker for files, network, devices, clipboard, notifications, and OS integration. | Every capability is granted to the app and enforced by the runtime, not assumed. |
 
 ### How it fits together
 
