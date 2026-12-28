@@ -4,7 +4,9 @@ The short version: an **APX is a ZIP of data and text**, not an executable.
 AppBrowser is the only native program. It reads the package and interprets its
 layout, styling, and optional script.
 
-This is a tour of the current macOS prototype. The package and interpreter are
+This is a tour of the current prototype. The Android Kotlin/Compose host in
+`android/` follows the same package pipeline with its own interpreter; see
+[Prototype 9](docs/prototype-9-android.md). The package and interpreter are
 earlier-priority prototypes than the final APEX standard.
 
 ## The file on the wire

@@ -42,6 +42,20 @@ A piece document collects its responsibilities, vocabulary, accepted boundaries,
 | [Prototype 6 — Navigator address bar and web-served APX](prototype-6.md) | Address bar, shorthand + clipboard, temporary app:// to https:// alias, HTTPS fetch, kuyawa.net-hosted Hello, Counter, ToDo and ToDo 2 | Prototype |
 | [Prototype 7 — Permission request and storage gate](prototype-7.md) | Host-owned permission request, source display, per-capability switches, first storage enforcement for ToDo 2 | Prototype |
 | [Prototype 8 — App Review, icons, and installation](prototype-8.md) | Domain-based IDs, APX icons, App Review Install, per-user Applications installs, Finder icons | Prototype |
+| [Prototype 9 — Android AppBrowser](prototype-9-android.md) | Kotlin/Compose Android host, HTTPS APX fetch, App Review, responsive APL renderer, Android ToDo 2 persistence | Prototype |
+
+## Porting prompts
+
+These are prompts for a contributor's AI coding agent. The Rust macOS host is
+the original reference implementation; the Kotlin/Compose Android port is
+documented in [Prototype 9](prototype-9-android.md). Windows and Linux are
+still sought. Rust is the recommended starting point, but contributors are
+welcome to use C#, Python, or another language and UI stack if the APEX
+behavior and compatibility checks still pass.
+
+- [Prompt for a Windows port agent](prompt-windows.md)
+- [Prompt for a Linux port agent](prompt-linux.md)
+- [Prompt for an Android port agent](prompt-android.md)
 
 ## Status key
 

@@ -1,0 +1,121 @@
+package net.kuyawa.apex
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class ApexCoreTest {
+    private val repoRoot: File by lazy {
+        var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
+        repeat(8) {
+            val candidate = dir ?: error("could not locate repo root")
+            if (File(candidate, "apps/hello/hello.apx").isFile) return@lazy candidate
+            dir = candidate.parentFile
+        }
+        error("could not locate repo root from ${System.getProperty("user.dir")}")
+    }
+
+    private fun load(name: String): ApxApp =
+        loadApx(File(repoRoot, "apps/$name/$name.apx").readBytes(), name)
+
+    @Test
+    fun allFourPackagesLoadWithIdsAndIcons() {
+        val expected = mapOf(
+            "hello" to "net.kuyawa.hello",
+            "counter" to "net.kuyawa.counter",
+            "todo" to "net.kuyawa.todo",
+            "todo2" to "net.kuyawa.todo2",
+        )
+        for ((name, id) in expected) {
+            val app = load(name)
+            assertEquals(id, app.manifest.id)
+            assertNotNull(app.iconPng)
+            assertEquals(LayoutKind.SCENE, app.root.kind)
+        }
+        assertTrue(load("todo2").manifest.permissions == listOf("storage"))
+        assertTrue(load("hello").manifest.permissions.isEmpty())
+    }
+
+    @Test
+    fun counterActionsRunTheScript() {
+        val runtime = ScriptRuntime.fromScript(load("counter").script)
+        assertEquals(0L, runtime.int("count"))
+        assertTrue(runtime.perform("increment"))
+        assertEquals(1L, runtime.int("count"))
+        assertTrue(runtime.perform("decrement"))
+        assertTrue(runtime.perform("decrement"))
+        assertEquals(-1L, runtime.int("count"))
+        assertTrue(runtime.perform("reset"))
+        assertEquals(0L, runtime.int("count"))
+    }
+
+    @Test
+    fun todoActionsChangeTheSameStateAsDesktop() {
+        val runtime = ScriptRuntime.fromScript(load("todo").script)
+        assertEquals(6, (runtime.state["todos"] as Value.ListValue).items.size)
+        assertEquals(3L, runtime.int("remaining"))
+
+        runtime.setInt("selected", 2L)
+        assertTrue(runtime.perform("select"))
+        assertTrue(runtime.perform("cycle_priority"))
+        assertEquals(
+            listOf("High", "High", "High", "Normal", "Low", "Low"),
+            (runtime.state["priorities"] as Value.ListValue).items.map { (it as Value.TextValue).value },
+        )
+        assertTrue(runtime.perform("toggle"))
+        assertEquals(2L, runtime.int("remaining"))
+        assertEquals(
+            "Polish demo flow",
+            (runtime.state["selection_message"] as Value.TextValue).value,
+        )
+
+        runtime.setText("draft", "Write tests")
+        assertTrue(runtime.perform("add"))
+        val todos = (runtime.state["todos"] as Value.ListValue).items
+        assertEquals("Write tests", (todos.last() as Value.TextValue).value)
+        assertEquals("Write tests", (runtime.state["selection_message"] as Value.TextValue).value)
+        assertEquals("", runtime.text("draft"))
+        assertTrue(runtime.perform("delete"))
+        assertEquals(6, (runtime.state["todos"] as Value.ListValue).items.size)
+    }
+
+    @Test
+    fun addressShorthandMatchesDesktopBehavior() {
+        val shorthand = parseAddress("kuyawa.net/apex/todo")
+        assertEquals("app://kuyawa.net/apex/todo.apx", shorthand.displayAddress)
+        assertEquals("https://kuyawa.net/apex/todo.apx", shorthand.fetchUrl)
+        assertTrue(shorthand.aliased)
+
+        val direct = parseAddress("https://kuyawa.net/apex/todo.apx")
+        assertEquals("https://kuyawa.net/apex/todo.apx", direct.fetchUrl)
+        assertFalse(direct.aliased)
+
+        val already = parseAddress("app://kuyawa.net/apex/todo.apx?x=1")
+        assertEquals("app://kuyawa.net/apex/todo.apx?x=1", already.displayAddress)
+    }
+
+    @Test
+    fun todo2JsonStoreRoundTripsThroughTheAndroidImplementation() {
+        val runtime = ScriptRuntime.fromScript(load("todo2").script)
+        runtime.setText("draft", "Android task")
+        assertTrue(runtime.perform("add"))
+        runtime.setInt("selected", 0)
+        assertTrue(runtime.perform("toggle"))
+
+        val file = File.createTempFile("apex-android-todo2-", ".json")
+        try {
+            saveTodo2Store(runtime, file)
+            val restored = ScriptRuntime.fromScript(load("todo2").script)
+            loadTodo2Store(restored, file)
+            assertEquals(listOf("Android task"), (restored.state["todos"] as Value.ListValue).items.map { (it as Value.TextValue).value })
+            assertEquals(listOf(true), (restored.state["done"] as Value.ListValue).items.map { (it as Value.BoolValue).value })
+            assertEquals(0L, restored.int("remaining"))
+            assertEquals(-1L, restored.int("selected"))
+        } finally {
+            file.delete()
+        }
+    }
+}

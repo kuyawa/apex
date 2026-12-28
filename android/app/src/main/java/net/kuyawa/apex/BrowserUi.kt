@@ -1,0 +1,839 @@
+package net.kuyawa.apex
+
+import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+private val Bg = Color(0xFF0B1220)
+private val AppBg = Color(0xFF07101D)
+private val Panel = Color(0xFF111C2E)
+private val TextLight = Color(0xFFF8FAFC)
+private val Muted = Color(0xFF94A3B8)
+private val Accent = Color(0xFF5EEAD4)
+private val Safe = Color(0xFF86EFAC)
+private val SafeBg = Color(0xFF0F2A22)
+private val ErrorColor = Color(0xFFFDA4AF)
+private val Basic = Color(0xFFFDE68A)
+private val BasicBg = Color(0xFF3A3218)
+
+private sealed interface Screen {
+    data object Home : Screen
+    data class Review(
+        val app: ApxApp,
+        val source: String,
+        val returnAddress: String?,
+    ) : Screen
+    data class Run(
+        val app: ApxApp,
+        val runtime: ScriptRuntime,
+        val storageGranted: Boolean,
+        val returnAddress: String?,
+        val initialError: String?,
+    ) : Screen
+}
+
+@Composable
+fun ApexBrowserApp(initialAddress: String? = null) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var screen by remember { mutableStateOf<Screen>(Screen.Home) }
+    var address by remember { mutableStateOf(initialAddress.orEmpty()) }
+    var loading by remember { mutableStateOf(false) }
+    var homeError by remember { mutableStateOf<String?>(null) }
+
+    fun returnHome() {
+        when (val s = screen) {
+            is Screen.Review -> s.returnAddress?.let { address = it }
+            is Screen.Run -> s.returnAddress?.let { address = it }
+            Screen.Home -> {}
+        }
+        screen = Screen.Home
+        homeError = null
+    }
+
+    BackHandler(enabled = screen !is Screen.Home) { returnHome() }
+
+    fun submitAddress() {
+        if (loading) return
+        val request = try {
+            parseAddress(address)
+        } catch (e: ApexError) {
+            homeError = e.message
+            return
+        }
+        address = request.displayAddress
+        homeError = null
+        loading = true
+        scope.launch {
+            try {
+                val bytes = fetchApx(request)
+                val app = loadApx(bytes, request.fetchUrl)
+                loading = false
+                screen = Screen.Review(app, request.fetchUrl, request.displayAddress)
+            } catch (e: Exception) {
+                loading = false
+                homeError = "Could not open ${request.fetchUrl}.\n${e.message ?: "Unknown error"}"
+            }
+        }
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val bytes = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: throw ApexError("Could not read the selected file")
+                    }
+                    if (bytes.size > MAX_DOWNLOAD_BYTES) throw ApexError("APX is larger than 8 MiB")
+                    val app = loadApx(bytes, uri.toString())
+                    homeError = null
+                    screen = Screen.Review(app, uri.toString(), null)
+                } catch (e: Exception) {
+                    homeError = "Could not open the selected APX.\n${e.message ?: "Unknown error"}"
+                }
+            }
+        }
+    }
+
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Accent,
+            onPrimary = Color(0xFF052E2B),
+            background = Bg,
+            onBackground = TextLight,
+            surface = Panel,
+            onSurface = TextLight,
+            surfaceVariant = Panel,
+            onSurfaceVariant = Muted,
+            outline = Color(0xFF334155),
+        )
+    ) {
+        when (val current = screen) {
+            Screen.Home -> HomeScreen(
+                address = address,
+                onAddressChange = { address = it },
+                loading = loading,
+                error = homeError,
+                onSubmit = ::submitAddress,
+                onPickFile = { picker.launch(arrayOf("*/*")) },
+            )
+            is Screen.Review -> AppReviewScreen(
+                app = current.app,
+                source = current.source,
+                onCancel = ::returnHome,
+                onOpen = { choices ->
+                    val runtime = ScriptRuntime.fromScript(current.app.script)
+                    val storageGranted = choices["storage"] == true
+                    var initialError: String? = null
+                    if (storageGranted && current.app.manifest.id == TODO2_APP_ID) {
+                        try {
+                            loadTodo2Store(runtime, todoFile(context, current.app.manifest.id))
+                        } catch (e: Exception) {
+                            initialError = "Could not load saved tasks: ${e.message ?: "Unknown error"}"
+                        }
+                    }
+                    screen = Screen.Run(
+                        current.app,
+                        runtime,
+                        storageGranted,
+                        current.returnAddress,
+                        initialError,
+                    )
+                },
+            )
+            is Screen.Run -> RunScreen(current)
+        }
+    }
+}
+
+private fun todoFile(context: android.content.Context, id: String): File =
+    File(context.filesDir, "app-data/$id/tasks.json")
+
+@Composable
+private fun HomeScreen(
+    address: String,
+    onAddressChange: (String) -> Unit,
+    loading: Boolean,
+    error: String?,
+    onSubmit: () -> Unit,
+    onPickFile: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Bg)
+            .safeDrawingPadding()
+            .imePadding()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 560.dp)
+                .align(Alignment.TopCenter)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp, vertical = 30.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text("AppBrowser", color = TextLight, fontSize = 38.sp, fontWeight = FontWeight.SemiBold)
+            Text("APEX app runtime", color = Muted, fontSize = 16.sp)
+            Spacer(Modifier.heightIn(min = 4.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = address,
+                    onValueChange = onAddressChange,
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    enabled = !loading,
+                    placeholder = { Text("kuyawa.net/apex/todo", color = Muted) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = { if (!loading) onSubmit() }),
+                    colors = fieldColors(),
+                )
+                Button(
+                    onClick = onSubmit,
+                    enabled = !loading,
+                    modifier = Modifier.heightIn(min = 54.dp),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                ) { Text("Go", fontSize = 17.sp) }
+            }
+            Text(
+                "Shorthand: kuyawa.net/apex/todo becomes app://kuyawa.net/apex/todo.apx.",
+                color = Muted,
+                fontSize = 13.sp,
+            )
+            Text(
+                "app:// is a prototype alias — this build requests the same host and path over https://.",
+                color = Muted,
+                fontSize = 13.sp,
+            )
+            if (loading) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text("Fetching package...", color = TextLight, fontSize = 15.sp)
+                }
+            }
+            if (error != null) {
+                Surface(
+                    color = Color(0xFF3B1F2A),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        error,
+                        color = ErrorColor,
+                        fontSize = 14.sp,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
+            }
+            TextButton(onClick = onPickFile, enabled = !loading) {
+                Text("Open a local .apx file", color = Accent)
+            }
+            Text("APEX prototype", color = Muted, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun fieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = TextLight,
+    unfocusedTextColor = TextLight,
+    disabledTextColor = TextLight,
+    cursorColor = Accent,
+    focusedContainerColor = Panel,
+    unfocusedContainerColor = Panel,
+    disabledContainerColor = Panel,
+    focusedBorderColor = Accent,
+    unfocusedBorderColor = Color(0xFF334155),
+    disabledBorderColor = Color(0xFF334155),
+    focusedPlaceholderColor = Muted,
+    unfocusedPlaceholderColor = Muted,
+)
+
+@Composable
+private fun AppReviewScreen(
+    app: ApxApp,
+    source: String,
+    onCancel: () -> Unit,
+    onOpen: (Map<String, Boolean>) -> Unit,
+) {
+    val choices = remember(app) {
+        mutableStateMapOf<String, Boolean>().apply {
+            for (permission in app.manifest.permissions) put(permission, permission == "storage")
+        }
+    }
+    val icon = remember(app.iconPng) { app.iconPng?.let(::decodeIcon) }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Bg)
+            .safeDrawingPadding()
+            .imePadding()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 680.dp)
+                .align(Alignment.TopCenter)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) {
+                    Image(
+                        bitmap = icon,
+                        contentDescription = "${app.manifest.name} icon",
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(RoundedCornerShape(14.dp)),
+                    )
+                    Spacer(Modifier.width(12.dp))
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("APP REVIEW", color = Accent, fontSize = 12.sp)
+                    Text(app.manifest.name, color = TextLight, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "${app.manifest.id}  ·  v${app.manifest.version}",
+                        color = Muted,
+                        fontSize = 13.sp,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+            }
+            Surface(color = Panel, shape = RoundedCornerShape(12.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                    Text("SOURCE", color = Accent, fontSize = 11.sp)
+                    Spacer(Modifier.heightIn(min = 2.dp))
+                    Text(source, color = TextLight, fontSize = 14.sp)
+                }
+            }
+            if (app.manifest.permissions.isEmpty()) {
+                Surface(color = SafeBg, shape = RoundedCornerShape(14.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Text("No permissions requested", color = Safe, fontSize = 21.sp)
+                        Spacer(Modifier.heightIn(min = 3.dp))
+                        Text("This app runs inside the default sandbox.", color = Muted, fontSize = 14.sp)
+                    }
+                }
+            } else {
+                Text(
+                    "${app.manifest.permissions.size} permission requested",
+                    color = TextLight,
+                    fontSize = 18.sp,
+                )
+                for (id in app.manifest.permissions) {
+                    val enabled = choices[id] == true
+                    Surface(color = Panel, shape = RoundedCornerShape(14.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box(
+                                    Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(BasicBg)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                ) { Text("BASIC", color = Basic, fontSize = 11.sp) }
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    "App storage",
+                                    color = TextLight,
+                                    fontSize = 20.sp,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Switch(
+                                    checked = enabled,
+                                    onCheckedChange = { choices[id] = it },
+                                )
+                            }
+                            Text(
+                                "Read and write its own app data, including its task list.",
+                                color = Muted,
+                                fontSize = 14.sp,
+                            )
+                        }
+                    }
+                }
+                Text(
+                    "Only the permissions switched on here are granted for this run.",
+                    color = Muted,
+                    fontSize = 13.sp,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = onCancel,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) { Text("Cancel", fontSize = 16.sp) }
+                Button(
+                    onClick = { onOpen(app.manifest.permissions.associateWith { choices[it] == true }) },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) { Text("Open app", fontSize = 16.sp) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RunScreen(run: Screen.Run) {
+    val context = LocalContext.current
+    var error by remember(run) { mutableStateOf(run.initialError) }
+    val file = remember(run.app.manifest.id) { todoFile(context, run.app.manifest.id) }
+    fun afterChange() {
+        if (run.storageGranted && run.app.manifest.id == TODO2_APP_ID) {
+            try {
+                saveTodo2Store(run.runtime, file)
+            } catch (e: Exception) {
+                error = "Could not save tasks: ${e.message ?: "Unknown error"}"
+            }
+        }
+    }
+    AppSurface(
+        app = run.app,
+        runtime = run.runtime,
+        onChanged = ::afterChange,
+        onError = { error = it },
+    )
+    if (error != null) {
+        AlertDialog(
+            onDismissRequest = { error = null },
+            title = { Text("APEX") },
+            text = { Text(error ?: "") },
+            confirmButton = {
+                TextButton(onClick = { error = null }) { Text("OK") }
+            },
+        )
+    }
+}
+
+private fun decodeIcon(bytes: ByteArray): ImageBitmap? =
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+
+@Composable
+private fun AppSurface(
+    app: ApxApp,
+    runtime: ScriptRuntime,
+    onChanged: () -> Unit,
+    onError: (String) -> Unit,
+) {
+    val rootBg = app.formats[app.root.format]?.background?.let(::Color) ?: AppBg
+    val hasScreen = app.root.children.any { it.kind == LayoutKind.SCREEN }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(rootBg)
+            .safeDrawingPadding()
+            .imePadding()
+    ) {
+        if (hasScreen) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                app.root.children.forEach { child ->
+                    RenderNode(child, app, runtime, onChanged, onError)
+                }
+            }
+        } else {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(24.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    app.root.children.forEach { child ->
+                        RenderNode(child, app, runtime, onChanged, onError)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun runAction(
+    runtime: ScriptRuntime,
+    name: String,
+    onChanged: () -> Unit,
+    onError: (String) -> Unit,
+) {
+    try {
+        if (!runtime.perform(name)) throw ApexError("Unknown action '$name'")
+        onChanged()
+    } catch (e: Exception) {
+        onError(e.message ?: "Action failed")
+    }
+}
+
+@Composable
+private fun RenderNode(
+    node: LayoutNode,
+    app: ApxApp,
+    runtime: ScriptRuntime,
+    onChanged: () -> Unit,
+    onError: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val fmt = node.format?.let { app.formats[it] }
+    when (node.kind) {
+        LayoutKind.SCENE -> Column(modifier) {
+            node.children.forEach { RenderNode(it, app, runtime, onChanged, onError) }
+        }
+        LayoutKind.CENTER -> Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                node.children.forEach { RenderNode(it, app, runtime, onChanged, onError) }
+            }
+        }
+        LayoutKind.SCREEN -> Column(
+            modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            node.children.filter { it.kind == LayoutKind.HEADER }.forEach {
+                RenderNode(it, app, runtime, onChanged, onError)
+            }
+            node.children.filter { it.kind != LayoutKind.HEADER && it.kind != LayoutKind.FOOTER }.forEach {
+                RenderNode(it, app, runtime, onChanged, onError)
+            }
+            node.children.filter { it.kind == LayoutKind.FOOTER }.forEach {
+                RenderNode(it, app, runtime, onChanged, onError)
+            }
+        }
+        LayoutKind.HEADER -> Column(
+            modifier = modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            node.children.forEach { RenderNode(it, app, runtime, onChanged, onError) }
+        }
+        LayoutKind.FOOTER -> Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .then(if (fmt?.background != null) Modifier.background(Color(fmt.background), RoundedCornerShape(12.dp)) else Modifier)
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            node.children.forEach { RenderNode(it, app, runtime, onChanged, onError) }
+        }
+        LayoutKind.SIDES -> BoxWithConstraints(modifier.fillMaxWidth()) {
+            val wide = maxWidth >= 600.dp
+            if (wide) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    node.children.forEach { child ->
+                        Box(Modifier.weight(1f)) { RenderNode(child, app, runtime, onChanged, onError) }
+                    }
+                }
+            } else {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    node.children.forEach { RenderNode(it, app, runtime, onChanged, onError) }
+                }
+            }
+        }
+        LayoutKind.STACK -> Column(
+            modifier = modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            node.children.forEach { RenderNode(it, app, runtime, onChanged, onError) }
+        }
+        LayoutKind.ROW -> BoxWithConstraints(modifier.fillMaxWidth()) {
+            val wide = maxWidth >= 600.dp
+            val hasFill = node.children.any { it.fill }
+            if (wide) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = if (hasFill) {
+                        Arrangement.spacedBy(8.dp)
+                    } else {
+                        Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                    },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    node.children.forEach { child ->
+                        val childModifier = if (child.fill) Modifier.weight(1f) else Modifier
+                        RenderNode(child, app, runtime, onChanged, onError, childModifier)
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = if (hasFill) {
+                        Alignment.Start
+                    } else {
+                        Alignment.CenterHorizontally
+                    },
+                ) {
+                    node.children.forEach { child ->
+                        val childModifier = if (child.fill) Modifier.fillMaxWidth() else Modifier
+                        RenderNode(child, app, runtime, onChanged, onError, childModifier)
+                    }
+                }
+            }
+        }
+        LayoutKind.LABEL -> {
+            val value = node.bind?.let { runtime.state[it]?.displayText() } ?: node.text.orEmpty()
+            if (value.isNotEmpty()) {
+                Text(
+                    value,
+                    modifier = modifier,
+                    color = fmt?.color?.let(::Color) ?: TextLight,
+                    fontSize = (fmt?.size ?: 18f).sp,
+                )
+            }
+        }
+        LayoutKind.BUTTON -> Button(
+            onClick = { node.action?.let { runAction(runtime, it, onChanged, onError) } },
+            modifier = modifier.heightIn(min = 48.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = fmt?.background?.let(::Color) ?: Color(0xFF1E293B),
+                contentColor = fmt?.color?.let(::Color) ?: TextLight,
+            ),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            Text(node.text.orEmpty(), fontSize = (fmt?.size ?: 18f).sp)
+        }
+        LayoutKind.TEXTFIELD -> {
+            val binding = node.bind
+            OutlinedTextField(
+                value = binding?.let(runtime::text).orEmpty(),
+                onValueChange = { if (binding != null) runtime.setText(binding, it) },
+                modifier = modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text(node.placeholder.orEmpty(), color = Muted) },
+                textStyle = TextStyle(
+                    color = fmt?.color?.let(::Color) ?: TextLight,
+                    fontSize = (fmt?.size ?: 18f).sp,
+                ),
+                shape = RoundedCornerShape(10.dp),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = {
+                    node.submit?.let { runAction(runtime, it, onChanged, onError) }
+                }),
+                colors = fieldColors(),
+            )
+        }
+        LayoutKind.TABLE -> TableNode(node, app, runtime, onChanged, onError, fmt, modifier)
+        LayoutKind.LIST, LayoutKind.CHECKLIST -> Column(modifier) {
+            node.children.forEach { RenderNode(it, app, runtime, onChanged, onError) }
+        }
+    }
+}
+
+@Composable
+private fun TableNode(
+    node: LayoutNode,
+    app: ApxApp,
+    runtime: ScriptRuntime,
+    onChanged: () -> Unit,
+    onError: (String) -> Unit,
+    fmt: FormatDef?,
+    modifier: Modifier,
+) {
+    val items = ((node.bind?.let { runtime.state[it] } as? Value.ListValue)?.items ?: emptyList())
+        .mapNotNull { (it as? Value.TextValue)?.value }
+    val checks = ((node.checked?.let { runtime.state[it] } as? Value.ListValue)?.items ?: emptyList())
+        .map { (it as? Value.BoolValue)?.value == true }
+    val badges = ((node.badge?.let { runtime.state[it] } as? Value.ListValue)?.items ?: emptyList())
+        .map { (it as? Value.TextValue)?.value ?: "Normal" }
+    val selected = node.select?.let { runtime.int(it) } ?: -1L
+    val bg = fmt?.background?.let(::Color) ?: Color(0xFF0C192B)
+    val textColor = fmt?.color?.let(::Color) ?: TextLight
+    val textSize = (fmt?.size ?: 20f).sp
+
+    fun selectRow(index: Int, action: String?) {
+        try {
+            node.select?.let { runtime.setInt(it, index.toLong()) }
+            node.onselect?.let {
+                if (!runtime.perform(it)) throw ApexError("Unknown action '$it'")
+            }
+            action?.let {
+                if (!runtime.perform(it)) throw ApexError("Unknown action '$it'")
+            }
+            onChanged()
+        } catch (e: Exception) {
+            onError(e.message ?: "Action failed")
+        }
+    }
+
+    Surface(
+        color = bg,
+        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.fillMaxWidth().border(1.dp, Color(0xFF192C43), RoundedCornerShape(16.dp)),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (items.isEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        node.empty ?: "Nothing on your list yet.",
+                        color = Color(0xFFDBE6F4),
+                        fontSize = ((fmt?.size ?: 20f) + 4f).sp,
+                    )
+                    Text("Add a task above to get started.", color = Muted, fontSize = 15.sp)
+                }
+            } else {
+                for (index in items.indices) {
+                    val checked = checks.getOrElse(index) { false }
+                    val isSelected = selected == index.toLong()
+                    val badge = badges.getOrElse(index) { "Normal" }
+                    val rowBg = when {
+                        isSelected -> Color(0xFF163549)
+                        checked -> Color(0xFF0B1827)
+                        else -> Color(0xFF102135)
+                    }
+                    val border = rowBorderColor(isSelected)
+                    val titleColor = if (checked) Color(0xFF7C90A8) else textColor
+                    val (badgeBg, badgeColor) = when (badge.lowercase()) {
+                        "high" -> Color(0xFF4B2031) to Color(0xFFFECDD3)
+                        "low" -> Color(0xFF133B38) to Color(0xFF99F6E4)
+                        else -> Color(0xFF18324A) to Color(0xFFBAE6FD)
+                    }
+                    Surface(
+                        color = rowBg,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth().border(1.dp, border, RoundedCornerShape(12.dp)),
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(badgeBg)
+                                        .clickable { selectRow(index, node.cycle) }
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                ) { Text(badge, color = badgeColor, fontSize = 13.sp) }
+                                Text(
+                                    items[index],
+                                    color = titleColor,
+                                    fontSize = textSize,
+                                    textDecoration = if (checked) TextDecoration.LineThrough else null,
+                                    modifier = Modifier.weight(1f).clickable { selectRow(index, null) },
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                Button(
+                                    onClick = { selectRow(index, node.toggle) },
+                                    modifier = Modifier.heightIn(min = 44.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (checked) Color(0xFF143436) else Color(0xFF182C43),
+                                        contentColor = if (checked) Color(0xFF5EEAD4) else Color(0xFFD9E6F3),
+                                    ),
+                                ) {
+                                    Text(if (checked) "Reopen" else "Mark done", fontSize = 14.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun rowBorderColor(selected: Boolean): Color =
+    if (selected) Color(0xFF2C7686) else Color(0xFF162B40)
