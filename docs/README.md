@@ -57,6 +57,11 @@ behavior and compatibility checks still pass.
 - [Prompt for a Linux port agent](prompt-linux.md)
 - [Prompt for an Android port agent](prompt-android.md)
 
+## App ideas
+
+[App ideas to test and show off APEX](app-ideas.md) — a future brainstorming
+memo about demo and permission-testing apps. It is not a roadmap or a spec.
+
 ## Status key
 
 - **Seed** — the piece's responsibility and accepted boundaries are recorded; its detailed design has not been developed yet.
