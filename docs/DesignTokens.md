@@ -222,7 +222,7 @@ first themed slice it has:
 - a real row list (Control Sheet has eight workstreams, not placeholder
   furniture), with selection state and an `onselect` action;
 - desktop: equal-width columns, sticky header area above the row scroll,
-  `surface` card, 42pt rows, eight visible rows at the 336pt viewport, and an
+  `surface` card, 42pt rows, twelve visible rows at the 504pt viewport, and an
   internal vertical scroll;
 - narrow/Android: each record becomes a labelled card under the 640dp breakpoint;
   touch rows are at least 48dp high;

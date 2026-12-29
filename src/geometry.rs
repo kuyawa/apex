@@ -3,8 +3,6 @@
 //! The values live in `design/geometry.json`; both hosts have a test that
 //! compares its constants against that file so they cannot drift silently.
 
-use serde_json::Value;
-
 pub const CONTROL_RADIUS: u8 = 6;
 pub const CARD_RADIUS: u8 = 12;
 pub const DESKTOP_CONTROL_HEIGHT: f32 = 44.0;
@@ -15,6 +13,7 @@ pub const DESKTOP_TABLE_ROW_HEIGHT: f32 = 42.0;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::Value;
 
     #[test]
     fn geometry_constants_match_the_shared_json_contract() {
