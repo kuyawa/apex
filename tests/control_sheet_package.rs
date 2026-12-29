@@ -145,6 +145,10 @@ fn control_sheet_data_table_reads_real_rows_and_selects_with_detail() {
 fn control_sheet_counter_and_text_submission_actions_work() {
     let mut app = apx::load_path(&package_path()).unwrap();
     assert_eq!(app.runtime.int("presses"), Some(0));
+    assert_eq!(
+        app.runtime.value("input_invalid"),
+        Some(&Value::Bool(false))
+    );
     app.runtime.perform("increment").unwrap();
     app.runtime.perform("increment").unwrap();
     assert_eq!(app.runtime.int("presses"), Some(2));
@@ -161,6 +165,10 @@ fn control_sheet_counter_and_text_submission_actions_work() {
     );
     assert_eq!(app.runtime.int("submissions"), Some(1));
     assert_eq!(
+        app.runtime.value("input_invalid"),
+        Some(&Value::Bool(false))
+    );
+    assert_eq!(
         app.runtime.value("input"),
         Some(&Value::Text(String::new()))
     );
@@ -171,6 +179,7 @@ fn control_sheet_counter_and_text_submission_actions_work() {
         Some(&Value::Text("Empty input ignored.".to_owned()))
     );
     assert_eq!(app.runtime.int("submissions"), Some(1));
+    assert_eq!(app.runtime.value("input_invalid"), Some(&Value::Bool(true)));
 }
 
 #[test]

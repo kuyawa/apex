@@ -121,7 +121,8 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
     app-private debug path opened ToDo Review directly; three Opens produced a
     persistent 3-icon gallery (Control Sheet, Counter, ToDo); tapping a recent
     opened App Review after force-stop; app-id dedupe held after the content
-    VIEW path. `RecentAppsTest` adds 3 unit tests → **19 Android tests**.
+    VIEW path. `RecentAppsTest` adds 3 unit tests; with the later invalid-field
+    parser test the Android total is **20 tests**.
 - **macOS recents (2026-12-29):** `src/recents.rs` stores local recent apps in
   `~/Library/Application Support/APEX/recent-apps.json`, with icons in
   `recent-icons/` (newest first, max 6, dedupe by app id). Recorded when App
@@ -131,6 +132,21 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
   Module tests cover ordering, dedupe, cap, and serialization. Verified three
   apps (ToDo, Counter, Control Sheet), tile click, Clear, and restore.
   Screenshot: `docs/images/appbrowser-0.2.0-macos-recents.png`.
+- **Per-app theme persistence (2026-12-29):** host-selected Light/Dark is
+  restored when an app enters Review/Run on both hosts; System is the default
+  and removes the stored override. macOS: `theme_preferences` map in
+  `~/Library/Application Support/APEX/theme-preferences.json`; Android:
+  `apex.theme-preferences` SharedPreferences. `src/theme_prefs.rs` filters
+  invalid values and has a parsing test. Verified ToDo Light survived
+  force-stop/reopen on Mac and phone; Counter stayed System (app-keyed).
+  App-declared hints remain open.
+- **Text-field invalid state (2026-12-29):** APL `invalid "state"` is a
+  textfield-only boolean binding in both parsers; it uses a `danger` border
+  (2px desktop) plus `danger-subtle` surface and is overridden by disabled.
+  Android uses the Material error colors with the same tokens. Control Sheet
+  sets `input_invalid` on an empty Submit and clears it on a valid Submit.
+  Evidence: `docs/images/control-sheet-v2-invalid-{macos,android}.png`; both
+  empty→invalid and valid→clear paths verified on Mac and phone.
 - **Host implementation**:
   - Rust `src/apf.rs`: ColorSpec (hex or token), 31 built-in color tokens in
     light/dark, theme blocks, `role`, `weight` (400/600), `Formats::palette`,
@@ -149,9 +165,9 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
     ApexBrowserApp, system-bar style follow-through, theme-aware Material
     color scheme for themed Run screens.
 - **Verification passed** (see docs/control-sheet.md for dated evidence):
-  - `cargo test --quiet` — **60 passed**
+  - `cargo test --quiet` — **62 passed**
   - `cargo clippy --all-targets -- -D warnings` clean; `cargo fmt --check` clean
-  - `cd android && ./gradlew testDebugUnitTest` — **19 passed**
+  - `cd android && ./gradlew testDebugUnitTest` — **20 passed**
     (set `ANDROID_HOME=$HOME/Library/Android/sdk` and SDK_ROOT if Gradle cannot
     find SDK; no android/local.properties is committed)
   - Android `assembleDebug` success. Verified on a temporary API 35 emulator
@@ -206,17 +222,19 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
   danger-pressed; disabled-surface/disabled-text for all roles; 2px focus-ring.
 - Data table desktop rows 42px, 8 visible at 336px scroll viewport; Android
   cards under 640dp, touch rows ≥48dp.
-- No app theme preference or persistence yet; host System default only, user
-  override is the in-session host bar. Validation/error field states and
-  disabled rows are not implemented. High contrast, reduced motion, custom
-  token scopes and shared themes are still open.
+- Host persists the user's per-app Light/Dark choice across launches (System
+  default; System removes the override). App-declared theme hints are still
+  open. A boolean `invalid` binding gives text fields the error state; wider
+  validation/helper components and disabled rows are not implemented. High
+  contrast, reduced motion, custom token scopes and shared themes are still
+  open.
 
 ## Next steps (in order)
 
-1. Work the open design-system gaps before porting more apps: persisted
-   per-app theme preference, validation/error states, disabled table rows,
-   image/thumbnail states, high contrast/reduced motion, and the focused Theme
-   Lab / full state matrix.
+1. Work the open design-system gaps before porting more apps: disabled table
+   rows, image/thumbnail states, high contrast/reduced motion, app-declared
+   theme hints, and the focused Theme Lab / full state matrix. (Host-selected
+   per-app theme persistence and text-field invalid state are now done.)
 2. Turn screenshot evidence into a repeatable capture harness.
 3. After those gaps are stable, continue migrating the remaining v2 apps
    (`expense-ledger`, `expenses-database`, `gallery`, `hello`, `tic-tac-toe`,

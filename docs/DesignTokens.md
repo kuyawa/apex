@@ -9,8 +9,8 @@ colors.
 
 This is the narrow contract behind the first Control Sheet pass. It replaces
 per-app copies of every color with **one role name and one built-in palette
-per mode**. It is deliberately small; validation states, image/thumbnail
-selection, shared tokens, and app theme preferences are still open.
+per mode**. It is deliberately small; image/thumbnail selection, disabled
+rows, shared tokens, and app-declared theme hints are still open.
 
 ## APF syntax
 
@@ -129,6 +129,12 @@ Focused uses the same field with a 2px `focus-ring`; a disabled field uses
 `text-muted`. The APL `enabled "state"` binding now works on text fields as
 well as buttons.
 
+An invalid field uses a `danger` border (2px on desktop) over a
+`danger-subtle` surface. Add the APL `invalid "state"` binding to a
+`textfield`; a true boolean sets the state. Disabled wins over invalid, and a
+valid submit can clear it. Both hosts share the treatment; Control Sheet's
+empty Submit demonstrates it.
+
 ### Data table rows
 
 - Rest: `surface`; divider: `border`; header text: `text-muted` (12px/600).
@@ -219,14 +225,20 @@ node. It keeps its priority badge/cycle, mark-done/toggle, and delete actions.
   `Dark`. It appears only for token-aware apps.
 - `System` is the default. Choosing a mode changes the resolved palette in
   place; runtime state, selection, and scroll state are not remounted. Both
-  hosts keep a single theme preference per window/session.
+  hosts remember the chosen mode per app ID (see below).
 - The Android host theme sets `android:forceDarkAllowed=false`: MIUI 12.5's
   force-dark pass rewrote Compose label colors after a theme switch. The
   semantic palette and host bar own theming; system bars follow the effective
   mode.
 - Host chrome uses the built-in palette; app overrides affect app content.
-- Per-app theme preference hints and persistence across launches remain open.
-  An app cannot lock a theme in this slice.
+- The host persists a **user-selected** Light/Dark override per app ID across
+  launches. macOS stores it in
+  `~/Library/Application Support/APEX/theme-preferences.json`; Android uses
+  SharedPreferences `apex.theme-preferences`. `System` is represented by
+  removing the app's entry and is the default when no choice exists. The
+  preference is loaded when an app enters Review/Run and takes effect before it
+  draws. An app still cannot lock the theme, and app-declared preference hints
+  remain open.
 - Typography: the macOS host loads the system sans face for themed apps and
   applies weight 600 through its `wght` variation. Android uses its system
   Compose font and `FontWeight.SemiBold`. Unthemed apps keep the previous
@@ -239,10 +251,10 @@ node. It keeps its priority badge/cycle, mark-done/toggle, and delete actions.
 ## Still open
 
 - Validation/error and warning treatment of actual controls (messages use
-  status tokens now; invalid-field wiring is not designed).
+  status tokens now). Text fields have the `invalid` binding; automatic
+  validation, helper-text components, and warning-field treatment remain open.
 - Image/thumbnail selection states and disabled rows in the data table.
-- App-owned theme preference, persistence, shared themes, high contrast, and
-  reduced motion.
+- App-declared theme hints, shared themes, high contrast, and reduced motion.
 - Token scoping beyond one app, custom non-built-in tokens, and component
   token extensions.
 - Spacing, density, elevation, and an APF-visible shape token are not in this

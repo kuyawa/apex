@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::Duration;
@@ -11,6 +12,7 @@ use apex_appbrowser::install;
 use apex_appbrowser::recents;
 use apex_appbrowser::remote_app::{self, RemoteAppUrl};
 use apex_appbrowser::sqlite_storage;
+use apex_appbrowser::theme_prefs;
 use apex_appbrowser::todo_store::{self, TodoStore};
 use apex_appbrowser::view;
 
@@ -73,6 +75,14 @@ fn run() -> Result<()> {
             },
         )?;
 
+        let theme_preferences = theme_prefs::load();
+        let initial_theme = match &initial_state {
+            BrowserState::App(app) => theme_preferences
+                .get(&app.manifest.id)
+                .map(|preference| theme_preference_from_key(preference))
+                .unwrap_or(eframe::egui::ThemePreference::System),
+            _ => eframe::egui::ThemePreference::System,
+        };
         let mut browser = BrowserApp {
             state: initial_state,
             initial_repaints: 2,
@@ -81,7 +91,8 @@ fn run() -> Result<()> {
             remote_job: None,
             granted: Vec::new(),
             recent_apps: recents::load(),
-            theme_preference: eframe::egui::ThemePreference::System,
+            theme_preference: initial_theme,
+            theme_preferences,
             system_fonts_installed: false,
         };
         browser.attach_todo_store();
@@ -268,6 +279,22 @@ fn viewport_for(state: &BrowserState) -> ViewportSpec {
     }
 }
 
+fn theme_preference_from_key(preference: &str) -> eframe::egui::ThemePreference {
+    match preference {
+        "light" => eframe::egui::ThemePreference::Light,
+        "dark" => eframe::egui::ThemePreference::Dark,
+        _ => eframe::egui::ThemePreference::System,
+    }
+}
+
+fn theme_preference_key(preference: eframe::egui::ThemePreference) -> Option<&'static str> {
+    match preference {
+        eframe::egui::ThemePreference::Light => Some("light"),
+        eframe::egui::ThemePreference::Dark => Some("dark"),
+        eframe::egui::ThemePreference::System => None,
+    }
+}
+
 struct BrowserApp {
     state: BrowserState,
     initial_repaints: u8,
@@ -280,6 +307,8 @@ struct BrowserApp {
     recent_apps: Vec<recents::RecentApp>,
     /// Host preference. System is the default; an app never locks this.
     theme_preference: eframe::egui::ThemePreference,
+    /// Host-chosen Light/Dark preference per app id; System is stored as absent.
+    theme_preferences: HashMap<String, String>,
     system_fonts_installed: bool,
 }
 
@@ -297,6 +326,14 @@ impl BrowserApp {
             eframe::egui::vec2(viewport.width as f32, viewport.height as f32),
         ));
         self.state = state;
+        self.theme_preference = match &self.state {
+            BrowserState::App(app) => self
+                .theme_preferences
+                .get(&app.manifest.id)
+                .map(|preference| theme_preference_from_key(preference))
+                .unwrap_or(eframe::egui::ThemePreference::System),
+            _ => eframe::egui::ThemePreference::System,
+        };
         self.attach_todo_store();
         self.attach_sqlite_store();
         file_picker::set_granted(
@@ -652,6 +689,20 @@ impl eframe::App for BrowserApp {
                 } else {
                     ThemeMode::Light
                 };
+                if let BrowserState::App(app) = &self.state {
+                    let app_id = app.manifest.id.clone();
+                    match theme_preference_key(self.theme_preference) {
+                        Some(key) => {
+                            self.theme_preferences.insert(app_id, key.to_owned());
+                        }
+                        None => {
+                            self.theme_preferences.remove(&app_id);
+                        }
+                    }
+                    if let Err(error) = theme_prefs::save(&self.theme_preferences) {
+                        eprintln!("apex-appbrowser: could not save theme preference: {error:#}");
+                    }
+                }
                 ui.ctx().request_repaint();
             }
         }

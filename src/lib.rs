@@ -12,6 +12,7 @@ pub mod remote_app;
 pub mod script;
 pub mod sqlite_storage;
 pub mod support_resources;
+pub mod theme_prefs;
 pub mod todo_store;
 pub mod view;
 

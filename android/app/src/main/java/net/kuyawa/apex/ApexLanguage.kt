@@ -42,6 +42,7 @@ data class LayoutNode(
     val empty: String? = null,
     val fill: Boolean = false,
     val enabled: String? = null,
+    val invalid: String? = null,
     val nowrap: Boolean = false,
     val square: Boolean = false,
     val children: List<LayoutNode> = emptyList(),
@@ -289,7 +290,7 @@ private class Parser(private val tokens: List<Tok>) {
 private val layoutProperties = setOf(
     "format", "bind", "action", "submit", "placeholder", "select", "checked",
     "toggle", "delete", "badge", "cycle", "onselect", "empty", "fill",
-    "enabled", "nowrap", "square", "when", "headers", "bindings"
+    "enabled", "invalid", "nowrap", "square", "when", "headers", "bindings"
 )
 
 fun parseLayout(source: String): LayoutNode {
@@ -324,6 +325,7 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
     var empty: String? = null
     var fill = false
     var enabled: String? = null
+    var invalid: String? = null
     var nowrap = false
     var square = false
     var showWhen: String? = null
@@ -352,6 +354,7 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
                 "empty" -> empty = v
                 "fill" -> fill = v == "true"
                 "enabled" -> enabled = v
+                "invalid" -> invalid = v
                 "nowrap" -> nowrap = v == "true"
                 "square" -> square = v == "true"
                 "when" -> showWhen = v
@@ -365,7 +368,7 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
     p.expect(TokKind.RBRACE, "'}'")
     return LayoutNode(
         kind, text, format, bind, action, submit, placeholder, select, checked,
-        toggle, delete, badge, cycle, onselect, empty, fill, enabled, nowrap,
+        toggle, delete, badge, cycle, onselect, empty, fill, enabled, invalid, nowrap,
         square, children, showWhen, headers, bindings
     )
 }

@@ -120,7 +120,7 @@ scene {
         label "TEXT FIELD" {
             format "section"
         }
-        label "Submit text, then try an empty submit. Status stays on the same line." {
+        label "Submit text, then try an empty submit. Empty input shows the invalid field state." {
             format "body"
         }
         row {
@@ -130,6 +130,7 @@ scene {
                 placeholder "Type here, then Enter or Submit"
                 submit "submit_input"
                 fill "true"
+                invalid "input_invalid"
                 format "input"
             }
             button "Submit" {

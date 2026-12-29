@@ -1,6 +1,7 @@
 state {
     presses = 0
     input = ""
+    input_invalid = false
     echo = "No input submitted yet."
     submissions = 0
     disabled_attempts = 0
@@ -52,10 +53,12 @@ action "disabled_probe" {
 action "submit_input" {
     if input == "" {
         echo = "Empty input ignored."
+        input_invalid = true
     } else {
         echo = input
         submissions = submissions + 1
         input = ""
+        input_invalid = false
     }
 }
 

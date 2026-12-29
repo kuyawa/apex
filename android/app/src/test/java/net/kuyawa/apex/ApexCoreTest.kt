@@ -178,8 +178,10 @@ class ApexCoreTest {
         assertEquals("Hello, Android", (runtime.state["echo"] as Value.TextValue).value)
         assertEquals(1L, runtime.int("submissions"))
         assertEquals("", runtime.text("input"))
+        assertFalse(runtime.bool("input_invalid"))
         assertTrue(runtime.perform("submit_input"))
         assertEquals("Empty input ignored.", (runtime.state["echo"] as Value.TextValue).value)
+        assertTrue(runtime.bool("input_invalid"))
 
         runtime.setInt("check_selected", 1L)
         assertTrue(runtime.perform("toggle_check"))
@@ -394,6 +396,13 @@ class ApexCoreTest {
         fun kinds(node: LayoutNode): Set<LayoutKind> =
             node.children.fold(setOf(node.kind)) { found, child -> found + kinds(child) }
         assertTrue(LayoutKind.THUMBNAILS in kinds(app.root))
+    }
+
+    @Test
+    fun textFieldParsesTheInvalidStateBinding() {
+        val field = parseLayout("scene { textfield { bind \"name\" invalid \"name_bad\" } }")
+            .children.single()
+        assertEquals("name_bad", field.invalid)
     }
 
 }

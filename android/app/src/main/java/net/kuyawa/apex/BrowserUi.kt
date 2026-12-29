@@ -191,6 +191,26 @@ private enum class ThemePreference(val label: String) {
     DARK("Dark"),
 }
 
+private const val THEME_PREFERENCES = "apex.theme-preferences"
+
+private fun loadThemePreference(context: Context, appId: String): ThemePreference =
+    when (context.getSharedPreferences(THEME_PREFERENCES, Context.MODE_PRIVATE)
+        .getString(appId, null)) {
+        "light" -> ThemePreference.LIGHT
+        "dark" -> ThemePreference.DARK
+        else -> ThemePreference.SYSTEM
+    }
+
+private fun saveThemePreference(context: Context, appId: String, preference: ThemePreference) {
+    val editor = context.getSharedPreferences(THEME_PREFERENCES, Context.MODE_PRIVATE).edit()
+    when (preference) {
+        ThemePreference.SYSTEM -> editor.remove(appId)
+        ThemePreference.LIGHT -> editor.putString(appId, "light")
+        ThemePreference.DARK -> editor.putString(appId, "dark")
+    }
+    editor.apply()
+}
+
 private val LocalApexTheme = compositionLocalOf<ThemePalette> {
     error("ApexTheme is only available inside a themed AppSurface")
 }
@@ -263,6 +283,15 @@ fun ApexBrowserApp(
     var recentApps by remember { mutableStateOf(loadRecentApps(context)) }
     var themePreference by remember { mutableStateOf(ThemePreference.SYSTEM) }
     val systemDark = isSystemInDarkTheme()
+    val activeAppId = when (val currentScreen = screen) {
+        is Screen.Review -> currentScreen.app.manifest.id
+        is Screen.Run -> currentScreen.app.manifest.id
+        Screen.Home -> null
+    }
+    LaunchedEffect(activeAppId) {
+        themePreference = activeAppId?.let { loadThemePreference(context, it) }
+            ?: ThemePreference.SYSTEM
+    }
     val effectiveDark = when (val currentScreen = screen) {
         is Screen.Run -> !currentScreen.app.formats.themed || when (themePreference) {
             ThemePreference.SYSTEM -> systemDark
@@ -457,7 +486,10 @@ fun ApexBrowserApp(
                             run = current,
                             palette = palette,
                             themePreference = themePreference,
-                            onThemePreferenceChange = { themePreference = it },
+                            onThemePreferenceChange = {
+                                themePreference = it
+                                saveThemePreference(context, current.app.manifest.id, it)
+                            },
                         )
                     }
                 } else {
@@ -666,7 +698,7 @@ private fun RecentAppTile(
 }
 
 @Composable
-private fun fieldColors(palette: ThemePalette) = OutlinedTextFieldDefaults.colors(
+private fun fieldColors(palette: ThemePalette, invalid: Boolean = false) = OutlinedTextFieldDefaults.colors(
     focusedTextColor = palette.orLegacy("text", TextLight),
     unfocusedTextColor = palette.orLegacy("text", TextLight),
     disabledTextColor = palette.orLegacy("disabled-text", TextLight),
@@ -680,6 +712,11 @@ private fun fieldColors(palette: ThemePalette) = OutlinedTextFieldDefaults.color
     focusedPlaceholderColor = palette.orLegacy("text-muted", Muted),
     unfocusedPlaceholderColor = palette.orLegacy("text-muted", Muted),
     disabledPlaceholderColor = palette.orLegacy("disabled-text", Muted),
+    errorTextColor = palette.orLegacy("text", TextLight),
+    errorCursorColor = palette.orLegacy("accent", Accent),
+    errorPlaceholderColor = palette.orLegacy("text-muted", Muted),
+    errorContainerColor = if (invalid) palette.color("danger-subtle") else palette.orLegacy("surface", Panel),
+    errorBorderColor = if (invalid) palette.color("danger") else palette.orLegacy("danger", Accent),
 )
 
 @Composable
@@ -1179,11 +1216,15 @@ private fun RenderNode(
             val isEnabled = node.enabled?.let {
                 (runtime.state[it] as? Value.BoolValue)?.value ?: true
             } ?: true
+            val isInvalid = palette.themed && isEnabled && (node.invalid?.let {
+                (runtime.state[it] as? Value.BoolValue)?.value ?: false
+            } ?: false)
             val placeholderColor = palette.orLegacy("text-muted", Muted)
             OutlinedTextField(
                 value = binding?.let(runtime::text).orEmpty(),
                 onValueChange = { if (binding != null) runtime.setText(binding, it) },
                 enabled = isEnabled,
+                isError = isInvalid,
                 modifier = modifier.fillMaxWidth(),
                 singleLine = true,
                 placeholder = { Text(node.placeholder.orEmpty(), color = placeholderColor) },
@@ -1197,7 +1238,7 @@ private fun RenderNode(
                 keyboardActions = KeyboardActions(onDone = {
                     node.submit?.let { runAction(runtime, it, onChanged, onError) }
                 }),
-                colors = fieldColors(palette),
+                colors = fieldColors(palette, isInvalid),
             )
         }
         LayoutKind.LIST -> ListNode(node, runtime, onChanged, onError, fmt, modifier)

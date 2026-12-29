@@ -99,8 +99,9 @@ color alone, and respect reduced motion.
 The first slice chose the syntax and component roles in
 [DesignTokens](DesignTokens.md): token names for semantic colors, a `role` on
 button formats, `weight` 400/600, and theme blocks for token overrides. It is a
-contract, not a full component catalogue; validation states, images, and
-per-app theme preferences are still open.
+contract, not a full component catalogue; the text-field invalid state is in,
+but the wider validation matrix, images, and app-declared theme hints are still
+open. The host now remembers its chosen Light/Dark override per app.
 
 ## Theme Lab and coverage
 
@@ -119,9 +120,9 @@ states for every control type:
 - light and dark versions on macOS and Android
 
 Control Sheet v2 now covers the generic `datatable`, button roles, disabled
-fields, selection, and focus. It still does not cover every specialized node
-(for example `center`, image, and thumbnails), and validation/error and
-disabled-row states are not wired yet. Theme Lab must fill the matrix.
+fields, selection, focus, and a bound field invalid state. It still does not
+cover every specialized node (for example `center`, image, and thumbnails),
+and disabled-row states are not wired yet. Theme Lab must fill the matrix.
 
 ## Delivery sequence
 
@@ -130,8 +131,9 @@ disabled-row states are not wired yet. Theme Lab must fill the matrix.
 2. **Partial:** Control Sheet v2 is the rendered matrix; Counter v2 and ToDo v2
    are two further themed proofs; a separate Theme Lab is still to do.
 3. **Partial:** built-in light/dark palettes, token references, roles, button
-   and focus recipes, and host System/Light/Dark switching exist. Validation
-   states and app preference/persistence are open.
+   and focus recipes, and host System/Light/Dark switching exist. The host
+   persists the chosen theme per app; text-field invalid state is covered,
+   while app-declared hints and high contrast remain open.
 4. **Partial:** Control Sheet v2, Counter v2, and ToDo v2 are restyled on both
    hosts; not every state is covered.
 5. **Done for three apps:** Control Sheet, Counter, and ToDo use tokens with no

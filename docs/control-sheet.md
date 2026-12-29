@@ -38,8 +38,12 @@ history. V1 packages live unchanged in `apps/v1/`.
 - **Buttons:** primary, secondary, quiet and destructive roles; rest, hover,
   pressed, keyboard focus, and disabled. Disabled uses explicit
   `disabled-surface` / `disabled-text`, not whole-control opacity.
-- **Fields:** empty, filled, focused, disabled text field. The disabled field is
-  readable and the APL `enabled` property now applies to text fields too.
+- **Fields:** empty, filled, focused, disabled, and invalid text field. The
+  disabled field is readable and the APL `enabled` property applies to text
+  fields too. An empty Submit sets `invalid "input_invalid"` (danger border +
+  `danger-subtle`); a valid submit clears it. Evidence:
+  `images/control-sheet-v2-invalid-macos.png` and
+  `images/control-sheet-v2-invalid-android.png`.
 - **Lists:** six selectable rows, Clear/Restore actions, selected row, empty
   state, and the checklist with checked/selected/empty states. Both scroll
   areas now have explicit unique IDs.
@@ -190,10 +194,10 @@ this run. Real trackpad nested scrolling was not re-run.
 
 | Check | Result |
 |---|---|
-| `cargo test --quiet` | **60 passed** — 29 unit tests plus package/version/Counter/ToDo/recents tests |
+| `cargo test --quiet` | **62 passed** — 29 unit tests plus package/version/Counter/ToDo/recents/theme-preference/invalid-field tests |
 | `cargo clippy --all-targets -- -D warnings` | clean |
 | `cargo fmt --check` | clean |
-| `./gradlew testDebugUnitTest` | **19 passed** |
+| `./gradlew testDebugUnitTest` | **20 passed** |
 | `./gradlew assembleDebug` | success (debug APK installed on emulator) |
 | Rust token tests | every named token has both palette values; core AA text pairs ≥ 4.5:1; focus ring and strong border against page/surface ≥ 3:1; parse errors for unknown tokens/roles/weights |
 
@@ -213,10 +217,11 @@ this run. Real trackpad nested scrolling was not re-run.
 
 ## Next
 
-1. Create the Theme Lab as the full matrix; wire validation/error states and
-   disabled rows.
-2. Settle whether validation uses per-field expression bindings or APF state
-   recipes; add those tokens/APIs before styling forms.
+1. Create the Theme Lab as the full matrix; wire disabled rows and the remaining
+   image/thumbnail selection states.
+2. Text-field validation now uses the APL `invalid "state"` boolean binding
+   (`docs/DesignTokens.md`). Automatic validation and helper-text components
+   remain open.
 3. Add automated screenshot capture per platform/theme (the current PNGs are
    visual evidence from this pass, not a regression harness).
 4. Get sign-off on Control Sheet v2, then migrate the other apps one at a time

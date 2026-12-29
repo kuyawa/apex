@@ -42,6 +42,7 @@ pub struct LayoutNode {
     pub empty: Option<String>,
     pub fill: Option<String>,
     pub enabled: Option<String>,
+    pub invalid: Option<String>,
     pub nowrap: Option<String>,
     pub square: Option<String>,
     pub when: Option<String>,
@@ -92,6 +93,9 @@ impl LayoutNode {
             result.push(name);
         }
         if let Some(name) = &self.enabled {
+            result.push(name);
+        }
+        if let Some(name) = &self.invalid {
             result.push(name);
         }
         if let Some(name) = &self.when {
@@ -204,6 +208,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
     let mut empty = None;
     let mut fill = None;
     let mut enabled = None;
+    let mut invalid = None;
     let mut nowrap = None;
     let mut square = None;
     let mut when = None;
@@ -224,8 +229,8 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                     match property.as_str() {
                         "format" | "bind" | "action" | "submit" | "placeholder" | "select"
                         | "checked" | "toggle" | "delete" | "badge" | "cycle" | "onselect"
-                        | "empty" | "fill" | "enabled" | "nowrap" | "square" | "when"
-                        | "headers" | "bindings" => {
+                        | "empty" | "fill" | "enabled" | "invalid" | "nowrap" | "square"
+                        | "when" | "headers" | "bindings" => {
                             let (_, property_line) = cursor.expect_ident("a node property")?;
                             let (value, _) =
                                 cursor.expect_string("a string value for the property")?;
@@ -346,6 +351,14 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                                     }
                                     enabled = Some(value);
                                 }
+                                "invalid" => {
+                                    if invalid.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `invalid` on `{word}`"
+                                        );
+                                    }
+                                    invalid = Some(value);
+                                }
                                 "nowrap" => {
                                     if nowrap.is_some() {
                                         bail!(
@@ -421,6 +434,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         empty,
         fill,
         enabled,
+        invalid,
         nowrap,
         square,
         when,
@@ -470,6 +484,9 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
     }
     if node.enabled.is_some() && !matches!(node.kind, LayoutKind::Button | LayoutKind::TextField) {
         bail!("`enabled` is only valid on `button` and `textfield` nodes");
+    }
+    if node.invalid.is_some() && node.kind != LayoutKind::TextField {
+        bail!("`invalid` is only valid on `textfield` nodes");
     }
     if node.nowrap.is_some() && node.kind != LayoutKind::Row {
         bail!("`nowrap` is only valid on `row` nodes");
@@ -1136,5 +1153,18 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(bad_fill.contains("fill"), "{bad_fill}");
+    }
+
+    #[test]
+    fn invalid_is_a_textfield_binding_and_rejects_other_nodes() {
+        let root = parse(r#"scene { textfield { bind "name" invalid "name_bad" } }"#).unwrap();
+        let field = &root.children[0];
+        assert_eq!(field.invalid.as_deref(), Some("name_bad"));
+        assert_eq!(root.referenced_bindings(), vec!["name", "name_bad"]);
+
+        let error = parse(r#"scene { label "No" { invalid "bad" } }"#)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("invalid"), "{error}");
     }
 }

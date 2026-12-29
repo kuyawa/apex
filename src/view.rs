@@ -1206,6 +1206,11 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
                 .enabled
                 .as_deref()
                 .is_none_or(|binding| matches!(runtime.value(binding), Some(Value::Bool(true))));
+            let invalid = ctx.themed
+                && enabled
+                && node.invalid.as_deref().is_some_and(|binding| {
+                    matches!(runtime.value(binding), Some(Value::Bool(true)))
+                });
             let hint = node.placeholder.clone().unwrap_or_default();
             let hint: egui::WidgetText = if ctx.themed {
                 egui::RichText::new(hint)
@@ -1235,6 +1240,8 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
                         })
                         .background_color(if ctx.themed && !enabled {
                             ctx.token("disabled-surface")
+                        } else if invalid {
+                            ctx.token("danger-subtle")
                         } else {
                             background
                         })
@@ -1252,15 +1259,18 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
                 );
                 if ctx.themed {
                     let radius = egui::CornerRadius::same(THEMED_CONTROL_RADIUS);
-                    let border = if enabled {
+                    let border = if invalid {
+                        ctx.token("danger")
+                    } else if enabled {
                         ctx.token("border-strong")
                     } else {
                         ctx.token("border")
                     };
+                    let stroke_width = if invalid { 2.0 } else { 1.0 };
                     ui.painter().rect_stroke(
                         response.rect,
                         radius,
-                        egui::Stroke::new(1.0, border),
+                        egui::Stroke::new(stroke_width, border),
                         egui::StrokeKind::Inside,
                     );
                     if enabled && response.has_focus() {
