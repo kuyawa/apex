@@ -111,6 +111,7 @@ private val ErrorColor = Color(0xFFFDA4AF)
 private val Basic = Color(0xFFFDE68A)
 private val BasicBg = Color(0xFF3A3218)
 
+private const val THUMBNAIL_ASPECT_RATIO = 3f / 2f
 private const val RECENTS_PREFS = "apex.recent-apps"
 private const val RECENTS_KEY = "apps"
 
@@ -1629,66 +1630,103 @@ private fun ThumbnailsNode(
                 ) {
                     for ((colIndex, path) in rowPaths.withIndex()) {
                         val index = rowIndex * columns + colIndex
-            val bitmap = remember(path) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
-            val label = File(path).name
-            val isSelected = selected == index.toLong()
-            val isDisabled = disabled.getOrElse(index) { false }
-            val interaction = remember(index, path) { MutableInteractionSource() }
-            val hovered by interaction.collectIsHoveredAsState()
-            val focused by interaction.collectIsFocusedAsState()
-            val shape = RoundedCornerShape(if (palette.themed) ControlCornerRadius else 8.dp)
-            val borderColor = if (palette.themed) when {
-                isDisabled -> palette.color("border")
-                isSelected -> palette.color("accent")
-                focused -> palette.color("focus-ring")
-                hovered -> palette.color("border-strong")
-                else -> palette.color("border")
-            } else if (isSelected) textColor else Muted
-            val borderWidth = if (isSelected || focused) 2.dp else 1.dp
-            Column(Modifier.width(tileWidth).graphicsLayer(alpha = if (isDisabled) 0.55f else 1f)) {
-                if (bitmap != null) {
-                    Image(
-                        bitmap = bitmap,
-                        contentDescription = label,
-                        modifier = Modifier.size(tileWidth).clip(shape)
-                            .border(borderWidth, borderColor, shape)
-                            .clickable(
-                                interactionSource = interaction,
-                                indication = null,
-                                enabled = !isDisabled,
-                            ) {
-                                node.select?.let { runtime.setInt(it, index.toLong()) }
-                                node.onselect?.let { runAction(runtime, it, onChanged, onError) }
-                            },
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    )
-                } else {
-                    Text(
-                        "?",
-                        color = if (isDisabled && palette.themed) palette.color("disabled-text") else textColor,
-                        modifier = Modifier.size(tileWidth).border(borderWidth, borderColor, shape)
-                            .clickable(
-                                interactionSource = interaction,
-                                indication = null,
-                                enabled = !isDisabled,
-                            ) {
-                                node.select?.let { runtime.setInt(it, index.toLong()) }
-                                node.onselect?.let { runAction(runtime, it, onChanged, onError) }
-                            },
-                    )
-                }
-                Text(
-                    label,
-                    color = if (isDisabled && palette.themed) palette.color("disabled-text") else textColor,
-                    fontSize = 10.sp,
-                    maxLines = 1,
-                )
-            }
+                        val bitmap = remember(path) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
+                        val label = File(path).name
+                        val isSelected = selected == index.toLong()
+                        val isDisabled = disabled.getOrElse(index) { false }
+                        val interaction = remember(index, path) { MutableInteractionSource() }
+                        val hovered by interaction.collectIsHoveredAsState()
+                        val focused by interaction.collectIsFocusedAsState()
+                        val shape = RoundedCornerShape(if (palette.themed) ControlCornerRadius else 8.dp)
+                        val borderColor = if (palette.themed) when {
+                            isDisabled -> palette.color("border")
+                            isSelected -> palette.color("accent")
+                            focused -> palette.color("focus-ring")
+                            hovered -> palette.color("border-strong")
+                            else -> palette.color("border")
+                        } else if (isSelected) textColor else Muted
+                        val borderWidth = if (isSelected || focused) 2.dp else 1.dp
+                        val secondaryColor = if (palette.themed) {
+                            palette.color("text-muted")
+                        } else {
+                            textColor.copy(alpha = 0.65f)
+                        }
+                        val fileSize = File(path).length()
+                        val onSelect = {
+                            node.select?.let { runtime.setInt(it, index.toLong()) }
+                            node.onselect?.let { runAction(runtime, it, onChanged, onError) }
+                            Unit
+                        }
+                        Column(
+                            Modifier.width(tileWidth).graphicsLayer(alpha = if (isDisabled) 0.55f else 1f),
+                        ) {
+                            if (bitmap != null) {
+                                Image(
+                                    bitmap = bitmap,
+                                    contentDescription = label,
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(THUMBNAIL_ASPECT_RATIO)
+                                        .clip(shape)
+                                        .border(borderWidth, borderColor, shape)
+                                        .clickable(
+                                            interactionSource = interaction,
+                                            indication = null,
+                                            enabled = !isDisabled,
+                                            onClick = onSelect,
+                                        ),
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                )
+                            } else {
+                                Text(
+                                    "?",
+                                    color = if (isDisabled && palette.themed) palette.color("disabled-text") else textColor,
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(THUMBNAIL_ASPECT_RATIO)
+                                        .border(borderWidth, borderColor, shape)
+                                        .clickable(
+                                            interactionSource = interaction,
+                                            indication = null,
+                                            enabled = !isDisabled,
+                                            onClick = onSelect,
+                                        ),
+                                )
+                            }
+                            Text(
+                                label,
+                                color = if (isDisabled && palette.themed) palette.color("disabled-text") else textColor,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                            )
+                            if (bitmap != null) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "${bitmap.width} × ${bitmap.height}",
+                                        color = secondaryColor,
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                    )
+                                    Text(
+                                        formatThumbnailSize(fileSize),
+                                        color = secondaryColor,
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+private fun formatThumbnailSize(bytes: Long): String = when {
+    bytes >= 1_048_576 -> String.format(java.util.Locale.US, "%.1f MB", bytes / 1_048_576.0)
+    bytes >= 1024 -> String.format(java.util.Locale.US, "%.1f KB", bytes / 1024.0)
+    else -> "$bytes B"
 }
 
 @Composable

@@ -30,6 +30,11 @@ Gallery has two scenes and shows only thumbnails until a photo is chosen.
   a 120dp target with 8dp gutters; the 1080×2400 phone shows a full-width 3×3
   grid. Header `sides` carries `nowrap "true"` so Android keeps the title and
   Add photo on one row at phone width.
+- **Thumbnail boxes:** desktop uses a fixed 176×116 cover crop (five across at
+  the 960px window); Android uses equal-width three-column 3:2 cover tiles that
+  span the phone width. Every tile in a grid is the same size. Below each
+  filename, a secondary-color line shows the original dimensions at the left
+  and the compact file size at the right (for example `625 × 350` / `37.5 KB`).
 - **Preview scene** (`showing_preview`): the photo filename, metadata,
   **← Back to gallery**, the page-width image (`fill "true"` uses aspect-ratio
   height), zoom controls, and a read-only footer. The existing macOS
@@ -49,14 +54,18 @@ Gallery has two scenes and shows only thumbnails until a photo is chosen.
   Back → Gallery, verifies the nine names/dimensions and the `fill "true"`
   image on the preview scene, then selects a different thumbnail.
 - **macOS (verified):** v0.4.0 shows the header row with Add photo on the right
-  and the nine images as 5 + 4 rows at the 960px window. Selecting `image3.jpg`
+  and the nine images as 5 + 4 rows at the 960px window. All nine are 176×116
+  cover boxes (same shape; original aspect is cropped rather than letterboxed).
+  Each tile shows `imageN.jpg`, then `625 × 350` style dimensions at left and
+  `37.5 KB` style size at right in muted secondary text. Selecting `image3.jpg`
   opens the full-width preview (`740 × 493 · 146834 bytes`); Back and Escape
   return to the grid. The System theme preference was restored after testing.
 - **Android (verified on the physical phone, 1080×2400):** v0.4.0 shows the
   header title and Add photo on the same row, then a full-width 3×3 thumbnail
-  grid. Tapping `image3.jpg` opens the preview; the in-app Back button and
-  system Back return to the grid.
-- Full Rust suite **75 tests**; Android **28 tests**; Clippy, rustfmt, and the
+  grid. The three equal-width 3:2 cover boxes per row all match (about 115×77dp),
+  and the muted dimension/size rows line up. Tapping `image3.jpg` opens the
+  preview; the in-app Back button and system Back return to the grid.
+- Full Rust suite **76 tests**; Android **28 tests**; Clippy, rustfmt, and the
   Android debug build pass.
 
 ## Deferred / limits

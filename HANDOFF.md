@@ -49,8 +49,10 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
   The main scene is a header row with Gallery on the left and Add photo on the
   right, then a wrapping thumbnail grid only (macOS 5+4 at 960px, Android 3×3
   full width via `nowrap "true"` sides). Selecting a thumbnail still opens the
-  full-width preview; Back/Escape return. Docs and v0.4 screenshots:
-  [gallery](docs/gallery.md).
+  full-width preview; Back/Escape return. Thumbnails are fixed 176×116 cover
+  crops on desktop and equal-width 3:2 tiles on Android; below each filename a
+  `text-muted` row shows dimensions left and compact file size right. Docs and
+  v0.4 screenshots: [gallery](docs/gallery.md).
 - **Remembered App Review (2026-12-29):** after **Open app**, the host stores
   the approved permission switches per app id, bound to manifest version and
   full package SHA-256. Reopening the unchanged package goes straight to App
@@ -218,7 +220,7 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
     ApexBrowserApp, system-bar style follow-through, theme-aware Material
     color scheme for themed Run screens.
 - **Verification passed** (see docs/control-sheet.md for dated evidence):
-  - `cargo test --quiet` — **75 passed**
+  - `cargo test --quiet` — **76 passed**
   - `cargo clippy --all-targets -- -D warnings` clean; `cargo fmt --check` clean
   - `cd android && ./gradlew testDebugUnitTest` — **28 passed**
     (set `ANDROID_HOME=$HOME/Library/Android/sdk` and SDK_ROOT if Gradle cannot

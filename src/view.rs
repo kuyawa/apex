@@ -43,6 +43,11 @@ const THEMED_BUTTON_HEIGHT: f32 = crate::geometry::DESKTOP_ACTION_BUTTON_HEIGHT;
 const DESKTOP_DATATABLE_VIEWPORT_HEIGHT: f32 = 168.0;
 /// Desktop task-table viewport: four 46pt rows plus three 7pt gaps.
 const DESKTOP_TASK_TABLE_VIEWPORT_HEIGHT: f32 = 205.0;
+/// Desktop thumbnail: 176x116 cover image with an 8pt gutter (five per row
+/// at the 960px Gallery window).
+const THUMBNAIL_WIDTH: f32 = 176.0;
+const THUMBNAIL_HEIGHT: f32 = 116.0;
+const THUMBNAIL_GAP: f32 = 8.0;
 
 /// Everything the draw functions need to resolve semantic appearance.
 struct ViewContext<'a> {
@@ -1803,17 +1808,15 @@ fn draw_thumbnails(
         return;
     }
     let mut clicked: Option<usize> = None;
-    let tile_width = 160.0;
-    let gap = 8.0;
-    let columns = ((ui.available_width() + gap) / (tile_width + gap))
+    let columns = ((ui.available_width() + THUMBNAIL_GAP) / (THUMBNAIL_WIDTH + THUMBNAIL_GAP))
         .floor()
         .max(1.0) as usize;
     for (row, chunk) in paths.chunks(columns).enumerate() {
         if row > 0 {
-            ui.add_space(gap);
+            ui.add_space(THUMBNAIL_GAP);
         }
         ui.horizontal_top(|ui| {
-            ui.spacing_mut().item_spacing.x = gap;
+            ui.spacing_mut().item_spacing.x = THUMBNAIL_GAP;
             for (offset, path) in chunk.iter().enumerate() {
                 let index = row * columns + offset;
                 let label = std::path::Path::new(path)
@@ -1826,11 +1829,21 @@ fn draw_thumbnails(
                     if ctx.themed && is_disabled {
                         ui.set_opacity(previous_opacity * 0.55);
                     }
-                    ui.set_width(160.0);
+                    ui.set_width(THUMBNAIL_WIDTH);
+                    let file_size = std::fs::metadata(path).map(|meta| meta.len()).unwrap_or(0);
                     let decoded = image::open(path);
+                    let mut dimension_label = None;
                     let response = match decoded {
                         Ok(image) => {
-                            let thumb = image.thumbnail(160, 108).to_rgba8();
+                            dimension_label =
+                                Some(format!("{} × {}", image.width(), image.height()));
+                            let thumb = image
+                                .resize_to_fill(
+                                    THUMBNAIL_WIDTH as u32,
+                                    THUMBNAIL_HEIGHT as u32,
+                                    image::imageops::FilterType::Triangle,
+                                )
+                                .to_rgba8();
                             let size = [thumb.width() as usize, thumb.height() as usize];
                             let pixels = thumb.into_raw();
                             let color_image =
@@ -1858,7 +1871,10 @@ fn draw_thumbnails(
                                 },
                                 "Could not decode thumbnail",
                             );
-                            ui.allocate_response(egui::vec2(160.0, 108.0), egui::Sense::click())
+                            ui.allocate_response(
+                                egui::vec2(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT),
+                                egui::Sense::click(),
+                            )
                         }
                     };
                     let is_selected = selected == index as i64;
@@ -1906,6 +1922,34 @@ fn draw_thumbnails(
                             color
                         },
                     ));
+                    if let Some(dimensions) = dimension_label {
+                        let secondary = if ctx.themed {
+                            ctx.token("text-muted")
+                        } else {
+                            color
+                        };
+                        let _ = egui::Sides::new().height(14.0).spacing(4.0).show(
+                            ui,
+                            |ui| {
+                                ui.add(
+                                    egui::Label::new(
+                                        egui::RichText::new(dimensions).size(10.0).color(secondary),
+                                    )
+                                    .selectable(false),
+                                );
+                            },
+                            |ui| {
+                                ui.add(
+                                    egui::Label::new(
+                                        egui::RichText::new(format_thumbnail_size(file_size))
+                                            .size(10.0)
+                                            .color(secondary),
+                                    )
+                                    .selectable(false),
+                                );
+                            },
+                        );
+                    }
                     ui.set_opacity(previous_opacity);
                 });
             }
@@ -1916,6 +1960,16 @@ fn draw_thumbnails(
         if let Some(action) = node.onselect.as_deref() {
             let _ = runtime.perform(action);
         }
+    }
+}
+
+fn format_thumbnail_size(bytes: u64) -> String {
+    if bytes >= 1_048_576 {
+        format!("{:.1} MB", bytes as f64 / 1_048_576.0)
+    } else if bytes >= 1024 {
+        format!("{:.1} KB", bytes as f64 / 1024.0)
+    } else {
+        format!("{bytes} B")
     }
 }
 
@@ -3345,5 +3399,12 @@ mod tests {
             row_navigation_target(&[true, true], 2, -1, RowMove::Down),
             None
         );
+    }
+
+    #[test]
+    fn thumbnail_file_size_labels_are_compact() {
+        assert_eq!(format_thumbnail_size(512), "512 B");
+        assert_eq!(format_thumbnail_size(38_369), "37.5 KB");
+        assert_eq!(format_thumbnail_size(1_234_567), "1.2 MB");
     }
 }
