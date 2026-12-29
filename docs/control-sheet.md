@@ -180,7 +180,7 @@ this run. Real trackpad nested scrolling was not re-run.
 | Fields and messages | Filled/disabled field styling and success/warning text use light/dark tokens; success/warning copy remained readable |
 | List | Alpha selected in `selection`; six rows visible with 48dp touch heights |
 | Layout | No horizontal overflow at 411dp; narrow rows stack; page scroll works |
-| Not covered | Image/thumbnail selection states remain open |
+| Not covered | Control Sheet has no image/thumbnail nodes; their shared state recipe is covered by the gallery/Theme Lab work |
 
 ### Android physical phone — Xiaomi M2101K7BL, Android 11 / API 30, MIUI 12.5
 
@@ -194,13 +194,13 @@ this run. Real trackpad nested scrolling was not re-run.
 | Row hit target (follow-up) | Tapped empty padding in the first data-table card → selected `Semantic tokens`; shared task-table rows verified on ToDo Android (blank area, priority badge, Mark done) |
 | Controls | Primary/secondary/quiet/destructive/disabled roles rendered; light and dark both readable |
 | Force-dark regression | MIUI 12.5 force-dark originally rewrote label colors after a switch; fixed by disabling platform force-dark for the host theme, then confirmed in both directions. Phone night mode was restored to **yes** afterwards |
-| Not covered | Image/thumbnail selection states; no automation loop for phone screenshots yet |
+| Not covered | Control Sheet has no image/thumbnail nodes; no automation loop for phone screenshots yet |
 
 ### Automated checks
 
 | Check | Result |
 |---|---|
-| `cargo test --quiet` | **65 passed** — 35 unit tests plus package/version/Counter/ToDo/recents/theme-preference/invalid-field/disabled-row tests |
+| `cargo test --quiet` | **67 passed** — 36 unit tests plus package/version/Counter/ToDo/recents/theme-preference/invalid-field/disabled-row/hint tests |
 | `cargo clippy --all-targets -- -D warnings` | clean |
 | `cargo fmt --check` | clean |
 | `./gradlew testDebugUnitTest` | **21 passed** |

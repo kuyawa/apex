@@ -9,6 +9,7 @@ use apex_appbrowser::apx::{self, LoadedApp};
 use apex_appbrowser::capabilities;
 use apex_appbrowser::file_picker;
 use apex_appbrowser::install;
+use apex_appbrowser::manifest::{Manifest, ThemeHint};
 use apex_appbrowser::recents;
 use apex_appbrowser::remote_app::{self, RemoteAppUrl};
 use apex_appbrowser::sqlite_storage;
@@ -77,10 +78,9 @@ fn run() -> Result<()> {
 
         let theme_preferences = theme_prefs::load();
         let initial_theme = match &initial_state {
-            BrowserState::App(app) => theme_preferences
-                .get(&app.manifest.id)
-                .map(|preference| theme_preference_from_key(preference))
-                .unwrap_or(eframe::egui::ThemePreference::System),
+            BrowserState::App(app) => {
+                theme_preference_for_manifest(&app.manifest, &theme_preferences)
+            }
             _ => eframe::egui::ThemePreference::System,
         };
         let mut browser = BrowserApp {
@@ -295,6 +295,20 @@ fn theme_preference_key(preference: eframe::egui::ThemePreference) -> Option<&'s
     }
 }
 
+fn theme_preference_for_manifest(
+    manifest: &Manifest,
+    preferences: &HashMap<String, String>,
+) -> eframe::egui::ThemePreference {
+    if let Some(preference) = preferences.get(&manifest.id) {
+        return theme_preference_from_key(preference);
+    }
+    match manifest.theme_hint {
+        Some(ThemeHint::Light) => eframe::egui::ThemePreference::Light,
+        Some(ThemeHint::Dark) => eframe::egui::ThemePreference::Dark,
+        None => eframe::egui::ThemePreference::System,
+    }
+}
+
 struct BrowserApp {
     state: BrowserState,
     initial_repaints: u8,
@@ -327,11 +341,9 @@ impl BrowserApp {
         ));
         self.state = state;
         self.theme_preference = match &self.state {
-            BrowserState::App(app) => self
-                .theme_preferences
-                .get(&app.manifest.id)
-                .map(|preference| theme_preference_from_key(preference))
-                .unwrap_or(eframe::egui::ThemePreference::System),
+            BrowserState::App(app) => {
+                theme_preference_for_manifest(&app.manifest, &self.theme_preferences)
+            }
             _ => eframe::egui::ThemePreference::System,
         };
         self.attach_todo_store();
@@ -691,9 +703,13 @@ impl eframe::App for BrowserApp {
                 };
                 if let BrowserState::App(app) = &self.state {
                     let app_id = app.manifest.id.clone();
+                    let app_has_hint = app.manifest.theme_hint.is_some();
                     match theme_preference_key(self.theme_preference) {
                         Some(key) => {
                             self.theme_preferences.insert(app_id, key.to_owned());
+                        }
+                        None if app_has_hint => {
+                            self.theme_preferences.insert(app_id, "system".to_owned());
                         }
                         None => {
                             self.theme_preferences.remove(&app_id);
@@ -780,4 +796,46 @@ fn usage() -> &'static str {
      In this prototype app://host/path is a visible alias for https://host/path.\n\
      Apps are reviewed for requested permissions before opening. App Info and\n\
      installation are not implemented yet."
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hinted_manifest() -> Manifest {
+        Manifest::parse(
+            br##"{
+                "schema":"apx-proto-1",
+                "id":"net.kuyawa.test",
+                "name":"Theme Hint Test",
+                "version":"0.1.0",
+                "window":{"title":"Theme Hint Test","width":640,"height":480},
+                "entry":{"layout":"layout.apl","format":"format.apf"},
+                "themeHint":"dark"
+            }"##,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn theme_hint_precedence_keeps_the_host_override_in_control() {
+        let manifest = hinted_manifest();
+        let empty = HashMap::new();
+        assert_eq!(
+            theme_preference_for_manifest(&manifest, &empty),
+            eframe::egui::ThemePreference::Dark
+        );
+
+        let light = HashMap::from([(manifest.id.clone(), "light".to_owned())]);
+        assert_eq!(
+            theme_preference_for_manifest(&manifest, &light),
+            eframe::egui::ThemePreference::Light
+        );
+
+        let explicit_system = HashMap::from([(manifest.id.clone(), "system".to_owned())]);
+        assert_eq!(
+            theme_preference_for_manifest(&manifest, &explicit_system),
+            eframe::egui::ThemePreference::System
+        );
+    }
 }

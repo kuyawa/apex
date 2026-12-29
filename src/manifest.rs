@@ -21,6 +21,15 @@ pub struct Manifest {
     pub icon: Option<String>,
     #[serde(default)]
     pub modules: Vec<ModuleSpec>,
+    #[serde(default, rename = "themeHint")]
+    pub theme_hint: Option<ThemeHint>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeHint {
+    Light,
+    Dark,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -103,6 +112,9 @@ impl Manifest {
         if !self.modules.is_empty() && self.schema == SCHEMA_0 {
             bail!("`modules` requires manifest schema `{SCHEMA_1}`");
         }
+        if self.theme_hint.is_some() && self.schema == SCHEMA_0 {
+            bail!("`themeHint` requires manifest schema `{SCHEMA_1}`");
+        }
         let mut module_names = std::collections::HashSet::new();
         for module in &self.modules {
             if module.name.is_empty()
@@ -169,4 +181,39 @@ pub fn validate_relative_path(value: &str) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn manifest(theme_hint: &str) -> Vec<u8> {
+        format!(
+            r#"{{
+                "schema":"apx-proto-1",
+                "id":"net.kuyawa.test",
+                "name":"Theme Hint Test",
+                "version":"0.1.0",
+                "window":{{"title":"Theme Hint Test","width":640,"height":480}},
+                "entry":{{"layout":"layout.apl","format":"format.apf"}},
+                "themeHint":{theme_hint}
+            }}"#
+        )
+        .into_bytes()
+    }
+
+    #[test]
+    fn theme_hint_accepts_light_and_dark_only() {
+        assert_eq!(
+            Manifest::parse(&manifest("\"light\"")).unwrap().theme_hint,
+            Some(ThemeHint::Light)
+        );
+        assert_eq!(
+            Manifest::parse(&manifest("\"dark\"")).unwrap().theme_hint,
+            Some(ThemeHint::Dark)
+        );
+
+        assert!(Manifest::parse(&manifest("\"high-contrast\"")).is_err());
+        assert_eq!(Manifest::parse(&manifest("null")).unwrap().theme_hint, None);
+    }
 }

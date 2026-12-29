@@ -9,8 +9,8 @@ colors.
 
 This is the narrow contract behind the first Control Sheet pass. It replaces
 per-app copies of every color with **one role name and one built-in palette
-per mode**. It is deliberately small; image/thumbnail selection, disabled
-rows, shared tokens, and app-declared theme hints are still open.
+per mode**. It is deliberately small; shared tokens, high contrast, reduced
+motion, and component token extensions are still open.
 
 ## APF syntax
 
@@ -136,6 +136,15 @@ An invalid field uses a `danger` border (2px on desktop) over a
 valid submit can clear it. Both hosts share the treatment; Control Sheet's
 empty Submit demonstrates it.
 
+### Images and thumbnails
+
+- Thumbnail rest uses a 1px `border`; hover uses `border-strong`.
+- The selected thumbnail uses a 2px `accent` ring. A keyboard focus ring uses
+  `focus-ring` when the tile is focused.
+- Thumbnails accept the same `disabled "mask"` as rows: disabled tiles are
+  dimmed, use `disabled-text` for their label, and ignore clicks. The selected
+  preview is the bound `image`; its empty/decode errors use `text-muted`.
+
 ### Data table rows
 
 - Rest: `surface`; divider: `border`; header text: `text-muted` (12px/600).
@@ -238,11 +247,13 @@ node. It keeps its priority badge/cycle, mark-done/toggle, and delete actions.
 - The host persists a **user-selected** Light/Dark override per app ID across
   launches. macOS stores it in
   `~/Library/Application Support/APEX/theme-preferences.json`; Android uses
-  SharedPreferences `apex.theme-preferences`. `System` is represented by
-  removing the app's entry and is the default when no choice exists. The
-  preference is loaded when an app enters Review/Run and takes effect before it
-  draws. An app still cannot lock the theme, and app-declared preference hints
-  remain open.
+  SharedPreferences `apex.theme-preferences`. When there is no choice, a
+  manifest `themeHint` (`"light"` or `"dark"`) supplies the default. Explicit
+  user choices (including System) win over the hint. For an app without a
+  hint, System removes the entry; for a hinted app, selecting System stores
+  `"system"` so the hint can be rejected. The preference is loaded when an app
+  enters Review/Run and takes effect before it draws. An app still cannot lock
+  the theme.
 - Typography: the macOS host loads the system sans face for themed apps and
   applies weight 600 through its `wght` variation. Android uses its system
   Compose font and `FontWeight.SemiBold`. Unthemed apps keep the previous
@@ -257,8 +268,7 @@ node. It keeps its priority badge/cycle, mark-done/toggle, and delete actions.
 - Validation/error and warning treatment of actual controls (messages use
   status tokens now). Text fields have the `invalid` binding; automatic
   validation, helper-text components, and warning-field treatment remain open.
-- Image/thumbnail selection states.
-- App-declared theme hints, shared themes, high contrast, and reduced motion.
+- Shared themes, high contrast, and reduced motion.
 - Token scoping beyond one app, custom non-built-in tokens, and component
   token extensions.
 - Spacing, density, elevation, and an APF-visible shape token are not in this

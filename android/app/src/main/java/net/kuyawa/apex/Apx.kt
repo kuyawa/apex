@@ -42,6 +42,7 @@ data class ManifestInfo(
     val permissions: List<String>,
     val iconPath: String?,
     val modules: List<ModuleInfo> = emptyList(),
+    val themeHint: String? = null,
 )
 
 data class ApxApp(
@@ -194,6 +195,17 @@ private fun parseManifest(text: String): ManifestInfo {
         permissions += permission
     }
     val icon = obj.optString("icon", "").takeIf { it.isNotEmpty() }
+    val themeHint = if (obj.has("themeHint") && !obj.isNull("themeHint")) {
+        obj.getString("themeHint")
+    } else {
+        null
+    }
+    if (themeHint != null && themeHint !in setOf("light", "dark")) {
+        throw ApexError("Unknown themeHint '$themeHint'")
+    }
+    if (themeHint != null && schema == "apx-proto-0") {
+        throw ApexError("themeHint requires manifest schema apx-proto-1")
+    }
     for (path in listOfNotNull(layout, format, script, icon)) {
         if (!safeRelativePath(path)) throw ApexError("Manifest entry has an unsafe path: $path")
     }
@@ -239,6 +251,7 @@ private fun parseManifest(text: String): ManifestInfo {
         permissions = permissions,
         iconPath = icon,
         modules = modules,
+        themeHint = themeHint,
     )
 }
 

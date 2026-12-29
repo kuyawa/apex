@@ -154,6 +154,13 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
   the two disabled Next datatable rows plus list/checklist/task rows; click
   and Mac ArrowDown/Up skip verified. Evidence:
   `docs/images/control-sheet-v2-disabled-{macos,android}.png`.
+- **Image/thumbnail states (2026-12-29):** thumbnails now use `border` at rest,
+  `border-strong` on hover, a 2px accent ring when selected, `focus-ring` when
+  focused, and accept a disabled mask with a dimmed tile. Both hosts updated.
+- **App theme hints (2026-12-29):** manifest `themeHint` accepts `light|dark`
+  (schema 1). Precedence is explicit user choice (including stored `system`) >
+  hint > System. macOS stores `system` only for hinted apps; Android uses the
+  same rule. Manifest/precedence tests added. No shipped app uses a hint yet.
 - **Host implementation**:
   - Rust `src/apf.rs`: ColorSpec (hex or token), 31 built-in color tokens in
     light/dark, theme blocks, `role`, `weight` (400/600), `Formats::palette`,
@@ -172,7 +179,7 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
     ApexBrowserApp, system-bar style follow-through, theme-aware Material
     color scheme for themed Run screens.
 - **Verification passed** (see docs/control-sheet.md for dated evidence):
-  - `cargo test --quiet` — **65 passed**
+  - `cargo test --quiet` — **67 passed**
   - `cargo clippy --all-targets -- -D warnings` clean; `cargo fmt --check` clean
   - `cd android && ./gradlew testDebugUnitTest` — **21 passed**
     (set `ANDROID_HOME=$HOME/Library/Android/sdk` and SDK_ROOT if Gradle cannot
@@ -230,18 +237,19 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
 - Data table desktop rows 42px, 8 visible at 336px scroll viewport; Android
   cards under 640dp, touch rows ≥48dp.
 - Host persists the user's per-app Light/Dark choice across launches (System
-  default; System removes the override). App-declared theme hints are still
-  open. A boolean `invalid` binding gives text fields the error state; wider
+  default; System removes the override). An optional manifest `themeHint`
+  supplies the default when no user choice exists. A boolean `invalid` binding
+  gives text fields the error state; wider
   validation/helper components remain open. `disabled` Boolean-list masks
   cover rows in list, checklist, table, and datatable. High contrast, reduced
   motion, custom token scopes and shared themes are still open.
 
 ## Next steps (in order)
 
-1. Work the open design-system gaps before porting more apps: image/thumbnail
-   states, high contrast/reduced motion, app-declared theme hints, and the
-   focused Theme Lab / full state matrix. (Host-selected per-app theme
-   persistence, disabled rows, and text-field invalid state are now done.)
+1. Work the open design-system gaps before porting more apps: high
+   contrast/reduced motion, shared geometry/tokens, and the focused Theme Lab /
+   full state matrix. (Theme persistence, hints, disabled rows, invalid fields,
+   and thumbnail states are now done.)
 2. Turn screenshot evidence into a repeatable capture harness.
 3. After those gaps are stable, continue migrating the remaining v2 apps
    (`expense-ledger`, `expenses-database`, `gallery`, `hello`, `tic-tac-toe`,

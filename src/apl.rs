@@ -505,10 +505,16 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
     if node.disabled.is_some()
         && !matches!(
             node.kind,
-            LayoutKind::List | LayoutKind::Checklist | LayoutKind::Table | LayoutKind::DataTable
+            LayoutKind::List
+                | LayoutKind::Checklist
+                | LayoutKind::Table
+                | LayoutKind::DataTable
+                | LayoutKind::Thumbnails
         )
     {
-        bail!("`disabled` is only valid on `list`, `checklist`, `table` and `datatable` nodes");
+        bail!(
+            "`disabled` is only valid on `list`, `checklist`, `table`, `datatable` and `thumbnails` nodes"
+        );
     }
     if node.nowrap.is_some() && node.kind != LayoutKind::Row {
         bail!("`nowrap` is only valid on `row` nodes");
@@ -1186,6 +1192,12 @@ mod tests {
         let table = &root.children[0];
         assert_eq!(table.disabled.as_deref(), Some("off"));
         assert_eq!(root.referenced_bindings(), vec!["sel", "off", "rows"]);
+
+        let thumbs = parse(
+            r#"scene { thumbnails { bindings "photos" select "sel" onselect "pick" disabled "off" } }"#,
+        )
+        .unwrap();
+        assert_eq!(thumbs.children[0].disabled.as_deref(), Some("off"));
 
         let error = parse(r#"scene { textfield { bind "name" disabled "off" } }"#)
             .unwrap_err()

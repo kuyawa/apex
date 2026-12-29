@@ -1782,6 +1782,7 @@ fn draw_thumbnails(
         .as_deref()
         .and_then(|name| runtime.int(name))
         .unwrap_or(-1);
+    let disabled = disabled_mask(node, runtime);
     if paths.is_empty() {
         ui.colored_label(color, node.empty.as_deref().unwrap_or("No photos."));
         return;
@@ -1794,6 +1795,11 @@ fn draw_thumbnails(
                 .and_then(|name| name.to_str())
                 .unwrap_or("image");
             ui.vertical(|ui| {
+                let is_disabled = disabled.get(index).copied().unwrap_or(false);
+                let previous_opacity = ui.opacity();
+                if ctx.themed && is_disabled {
+                    ui.set_opacity(previous_opacity * 0.55);
+                }
                 ui.set_width(160.0);
                 let decoded = image::open(path);
                 let response = match decoded {
@@ -1817,29 +1823,63 @@ fn draw_thumbnails(
                         )
                     }
                     Err(_) => {
-                        ui.colored_label(color, "Could not decode thumbnail");
-                        ui.allocate_response(egui::vec2(160.0, 108.0), egui::Sense::click())
-                    }
-                };
-                if selected == index as i64 {
-                    ui.painter().rect_stroke(
-                        response.rect.expand(2.0),
-                        4.0,
-                        egui::Stroke::new(
-                            2.0,
-                            if ctx.themed {
-                                ctx.token("accent")
+                        ui.colored_label(
+                            if ctx.themed && is_disabled {
+                                ctx.token("disabled-text")
                             } else {
                                 color
                             },
-                        ),
+                            "Could not decode thumbnail",
+                        );
+                        ui.allocate_response(egui::vec2(160.0, 108.0), egui::Sense::click())
+                    }
+                };
+                let is_selected = selected == index as i64;
+                if ctx.themed {
+                    let border_color = if is_disabled {
+                        ctx.token("border")
+                    } else if is_selected {
+                        ctx.token("accent")
+                    } else if response.hovered() {
+                        ctx.token("border-strong")
+                    } else {
+                        ctx.token("border")
+                    };
+                    let width = if is_selected && !is_disabled {
+                        2.0
+                    } else {
+                        1.0
+                    };
+                    let expand = if is_selected && !is_disabled {
+                        2.0
+                    } else {
+                        0.0
+                    };
+                    ui.painter().rect_stroke(
+                        response.rect.expand(expand),
+                        4.0,
+                        egui::Stroke::new(width, border_color),
+                        egui::StrokeKind::Outside,
+                    );
+                } else if is_selected {
+                    ui.painter().rect_stroke(
+                        response.rect.expand(2.0),
+                        4.0,
+                        egui::Stroke::new(2.0, color),
                         egui::StrokeKind::Outside,
                     );
                 }
-                if response.clicked() {
+                if response.clicked() && !is_disabled {
                     clicked = Some(index);
                 }
-                ui.label(egui::RichText::new(label).size(11.0).color(color));
+                ui.label(egui::RichText::new(label).size(11.0).color(
+                    if ctx.themed && is_disabled {
+                        ctx.token("disabled-text")
+                    } else {
+                        color
+                    },
+                ));
+                ui.set_opacity(previous_opacity);
             });
         }
     });

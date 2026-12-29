@@ -239,6 +239,11 @@ fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
                 ),
                 None => {}
             }
+            let item_count = match runtime.value(binding) {
+                Some(Value::List(items)) => Some(items.len()),
+                _ => None,
+            };
+            validate_disabled_mask(node, runtime, item_count)?;
             if let Some(select) = &node.select
                 && !matches!(runtime.value(select), Some(Value::Int(_)))
             {

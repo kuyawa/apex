@@ -26,7 +26,7 @@ fn parse_preferences(data: &[u8]) -> HashMap<String, String> {
     serde_json::from_slice::<HashMap<String, String>>(data)
         .unwrap_or_default()
         .into_iter()
-        .filter(|(_, preference)| preference == "light" || preference == "dark")
+        .filter(|(_, preference)| matches!(preference.as_str(), "light" | "dark" | "system"))
         .collect()
 }
 
@@ -67,11 +67,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_explicit_light_and_dark_entries_survive_a_load() {
+    fn only_light_dark_and_explicit_system_entries_survive_a_load() {
         let parsed = parse_preferences(
             br#"{"net.kuyawa.todo":"light","net.kuyawa.counter":"dark","other":"system","bad":"blue"}"#,
         );
-        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed.len(), 3);
         assert_eq!(
             parsed.get("net.kuyawa.todo").map(String::as_str),
             Some("light")
@@ -80,5 +80,6 @@ mod tests {
             parsed.get("net.kuyawa.counter").map(String::as_str),
             Some("dark")
         );
+        assert_eq!(parsed.get("other").map(String::as_str), Some("system"));
     }
 }

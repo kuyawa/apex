@@ -100,8 +100,9 @@ The first slice chose the syntax and component roles in
 [DesignTokens](DesignTokens.md): token names for semantic colors, a `role` on
 button formats, `weight` 400/600, and theme blocks for token overrides. It is a
 contract, not a full component catalogue; the text-field invalid state is in,
-but the wider validation matrix, images, and app-declared theme hints are still
-open. The host now remembers its chosen Light/Dark override per app.
+but the wider validation matrix remains open. The host now remembers its
+chosen Light/Dark override per app and honors a manifest `themeHint` as a
+default when no user override exists.
 
 ## Theme Lab and coverage
 
@@ -132,8 +133,8 @@ thumbnails). Theme Lab must fill the matrix.
    are two further themed proofs; a separate Theme Lab is still to do.
 3. **Partial:** built-in light/dark palettes, token references, roles, button
    and focus recipes, and host System/Light/Dark switching exist. The host
-   persists the chosen theme per app; text-field invalid state is covered,
-   while app-declared hints and high contrast remain open.
+   persists the chosen theme per app and honors a manifest hint by default;
+   text-field invalid state is covered, while high contrast remains open.
 4. **Partial:** Control Sheet v2, Counter v2, and ToDo v2 are restyled on both
    hosts; not every state is covered.
 5. **Done for three apps:** Control Sheet, Counter, and ToDo use tokens with no

@@ -193,18 +193,32 @@ private enum class ThemePreference(val label: String) {
 
 private const val THEME_PREFERENCES = "apex.theme-preferences"
 
-private fun loadThemePreference(context: Context, appId: String): ThemePreference =
+private fun loadThemePreference(context: Context, appId: String): ThemePreference? =
     when (context.getSharedPreferences(THEME_PREFERENCES, Context.MODE_PRIVATE)
         .getString(appId, null)) {
         "light" -> ThemePreference.LIGHT
         "dark" -> ThemePreference.DARK
-        else -> ThemePreference.SYSTEM
+        "system" -> ThemePreference.SYSTEM
+        else -> null
     }
 
-private fun saveThemePreference(context: Context, appId: String, preference: ThemePreference) {
+private fun themePreferenceForApp(context: Context, app: ApxApp): ThemePreference =
+    loadThemePreference(context, app.manifest.id)
+        ?: when (app.manifest.themeHint) {
+            "light" -> ThemePreference.LIGHT
+            "dark" -> ThemePreference.DARK
+            else -> ThemePreference.SYSTEM
+        }
+
+private fun saveThemePreference(
+    context: Context,
+    appId: String,
+    preference: ThemePreference,
+    appHasHint: Boolean,
+) {
     val editor = context.getSharedPreferences(THEME_PREFERENCES, Context.MODE_PRIVATE).edit()
     when (preference) {
-        ThemePreference.SYSTEM -> editor.remove(appId)
+        ThemePreference.SYSTEM -> if (appHasHint) editor.putString(appId, "system") else editor.remove(appId)
         ThemePreference.LIGHT -> editor.putString(appId, "light")
         ThemePreference.DARK -> editor.putString(appId, "dark")
     }
@@ -283,13 +297,14 @@ fun ApexBrowserApp(
     var recentApps by remember { mutableStateOf(loadRecentApps(context)) }
     var themePreference by remember { mutableStateOf(ThemePreference.SYSTEM) }
     val systemDark = isSystemInDarkTheme()
-    val activeAppId = when (val currentScreen = screen) {
-        is Screen.Review -> currentScreen.app.manifest.id
-        is Screen.Run -> currentScreen.app.manifest.id
+    val activeApp = when (val currentScreen = screen) {
+        is Screen.Review -> currentScreen.app
+        is Screen.Run -> currentScreen.app
         Screen.Home -> null
     }
+    val activeAppId = activeApp?.let { it.manifest.id }
     LaunchedEffect(activeAppId) {
-        themePreference = activeAppId?.let { loadThemePreference(context, it) }
+        themePreference = activeApp?.let { themePreferenceForApp(context, it) }
             ?: ThemePreference.SYSTEM
     }
     val effectiveDark = when (val currentScreen = screen) {
@@ -488,7 +503,12 @@ fun ApexBrowserApp(
                             themePreference = themePreference,
                             onThemePreferenceChange = {
                                 themePreference = it
-                                saveThemePreference(context, current.app.manifest.id, it)
+                                saveThemePreference(
+                                    context,
+                                    current.app.manifest.id,
+                                    it,
+                                    current.app.manifest.themeHint != null,
+                                )
                             },
                         )
                     }
@@ -1516,6 +1536,7 @@ private fun ThumbnailsNode(
     val paths = ((runtime.state[binding] as? Value.ListValue)?.items ?: emptyList())
         .mapNotNull { (it as? Value.TextValue)?.value }
     val selected = node.select?.let { runtime.int(it) } ?: -1L
+    val disabled = disabledRowMask(node, runtime)
     val palette = LocalApexTheme.current
     val textColor = fmt.textColor(palette)
     if (paths.isEmpty()) {
@@ -1529,28 +1550,58 @@ private fun ThumbnailsNode(
         for ((index, path) in paths.withIndex()) {
             val bitmap = remember(path) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
             val label = File(path).name
-            Column(Modifier.width(92.dp)) {
+            val isSelected = selected == index.toLong()
+            val isDisabled = disabled.getOrElse(index) { false }
+            val interaction = remember(index, path) { MutableInteractionSource() }
+            val hovered by interaction.collectIsHoveredAsState()
+            val focused by interaction.collectIsFocusedAsState()
+            val shape = RoundedCornerShape(if (palette.themed) ControlCornerRadius else 8.dp)
+            val borderColor = if (palette.themed) when {
+                isDisabled -> palette.color("border")
+                isSelected -> palette.color("accent")
+                focused -> palette.color("focus-ring")
+                hovered -> palette.color("border-strong")
+                else -> palette.color("border")
+            } else if (isSelected) textColor else Muted
+            val borderWidth = if (isSelected || focused) 2.dp else 1.dp
+            Column(Modifier.width(92.dp).graphicsLayer(alpha = if (isDisabled) 0.55f else 1f)) {
                 if (bitmap != null) {
                     Image(
                         bitmap = bitmap,
                         contentDescription = label,
-                        modifier = Modifier.size(92.dp).clip(RoundedCornerShape(if (palette.themed) ControlCornerRadius else 8.dp))
-                            .border(if (selected == index.toLong()) 2.dp else 1.dp,
-                                if (selected == index.toLong()) textColor else Muted,
-                                RoundedCornerShape(if (palette.themed) ControlCornerRadius else 8.dp))
-                            .clickable {
+                        modifier = Modifier.size(92.dp).clip(shape)
+                            .border(borderWidth, borderColor, shape)
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = null,
+                                enabled = !isDisabled,
+                            ) {
                                 node.select?.let { runtime.setInt(it, index.toLong()) }
                                 node.onselect?.let { runAction(runtime, it, onChanged, onError) }
                             },
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     )
                 } else {
-                    Text("?", color = textColor, modifier = Modifier.size(92.dp).clickable {
-                        node.select?.let { runtime.setInt(it, index.toLong()) }
-                        node.onselect?.let { runAction(runtime, it, onChanged, onError) }
-                    })
+                    Text(
+                        "?",
+                        color = if (isDisabled && palette.themed) palette.color("disabled-text") else textColor,
+                        modifier = Modifier.size(92.dp).border(borderWidth, borderColor, shape)
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = null,
+                                enabled = !isDisabled,
+                            ) {
+                                node.select?.let { runtime.setInt(it, index.toLong()) }
+                                node.onselect?.let { runAction(runtime, it, onChanged, onError) }
+                            },
+                    )
                 }
-                Text(label, color = textColor, fontSize = 10.sp, maxLines = 1)
+                Text(
+                    label,
+                    color = if (isDisabled && palette.themed) palette.color("disabled-text") else textColor,
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                )
             }
         }
     }
