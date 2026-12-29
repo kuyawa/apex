@@ -41,12 +41,17 @@ fn gallery_bundles_support_images_and_selects_a_thumbnail() {
     let mut app = apx::load_path(&package_path()).expect("load Gallery");
     let paths = texts(&app.runtime, "photo_paths");
     let labels = texts(&app.runtime, "photo_labels");
-    assert_eq!(paths.len(), 4);
-    assert_eq!(labels[0], "01-hello.png");
+    assert_eq!(paths.len(), 9);
+    assert_eq!(
+        labels,
+        (1..=9)
+            .map(|index| format!("image{index}.jpg"))
+            .collect::<Vec<_>>()
+    );
     assert!(paths.iter().all(|path| Path::new(path).is_file()));
     assert_eq!(app.runtime.int("selected"), Some(0));
     assert_eq!(text(&app.runtime, "image_path"), paths[0]);
-    assert!(text(&app.runtime, "image_meta").contains("01-hello.png"));
+    assert!(text(&app.runtime, "image_meta").contains("image1.jpg"));
     let scenes: Vec<_> = app
         .layout
         .children
@@ -65,6 +70,12 @@ fn gallery_bundles_support_images_and_selects_a_thumbnail() {
             .iter()
             .all(|node| node.kind != LayoutKind::Image),
         "the gallery scene should contain thumbnails only, not the preview image"
+    );
+    assert!(
+        gallery_nodes
+            .iter()
+            .any(|node| node.kind == LayoutKind::Sides && node.nowrap.as_deref() == Some("true")),
+        "the gallery header sides should stay horizontal on narrow screens"
     );
     let mut preview_nodes = Vec::new();
     descendants(scenes[1], &mut preview_nodes);
@@ -92,11 +103,8 @@ fn gallery_bundles_support_images_and_selects_a_thumbnail() {
     app.runtime.set_int("selected", 2).unwrap();
     app.runtime.perform("select_photo").unwrap();
     assert_eq!(text(&app.runtime, "image_path"), paths[2]);
-    assert_eq!(
-        text(&app.runtime, "image_label"),
-        "03-expenses-database.png"
-    );
-    assert!(text(&app.runtime, "image_meta").contains("03-expenses-database.png"));
+    assert_eq!(text(&app.runtime, "image_label"), "image3.jpg");
+    assert!(text(&app.runtime, "image_meta").contains("image3.jpg"));
     assert_eq!(
         active_scene(&app.layout, &app.runtime).and_then(|scene| scene.text.as_deref()),
         Some("preview")

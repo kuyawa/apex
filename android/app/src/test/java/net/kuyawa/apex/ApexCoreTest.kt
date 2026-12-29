@@ -410,7 +410,11 @@ class ApexCoreTest {
     fun galleryBundlesSupportImagesAndThumbnails() {
         val app = load("gallery")
         assertEquals(listOf("files"), app.manifest.permissions)
-        assertEquals(4, app.supportImages.size)
+        assertEquals(9, app.supportImages.size)
+        assertEquals(
+            (1..9).map { "support/image$it.jpg" }.toSet(),
+            app.supportImages.keys,
+        )
         assertTrue(app.supportImages.keys.all { it.startsWith("support/") })
         fun kinds(node: LayoutNode): Set<LayoutKind> =
             node.children.fold(setOf(node.kind)) { found, child -> found + kinds(child) }

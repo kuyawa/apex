@@ -516,8 +516,8 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             "`disabled` is only valid on `list`, `checklist`, `table`, `datatable` and `thumbnails` nodes"
         );
     }
-    if node.nowrap.is_some() && node.kind != LayoutKind::Row {
-        bail!("`nowrap` is only valid on `row` nodes");
+    if node.nowrap.is_some() && !matches!(node.kind, LayoutKind::Row | LayoutKind::Sides) {
+        bail!("`nowrap` is only valid on `row` and `sides` nodes");
     }
     if node.square.is_some() && node.kind != LayoutKind::Button {
         bail!("`square` is only valid on `button` nodes");

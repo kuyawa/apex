@@ -11,7 +11,7 @@ state {
     picked_path = ""
     showing_gallery = true
     showing_preview = false
-    message = "Choose a thumbnail to preview it."
+    message = "Choose a thumbnail to open its full-width preview."
 }
 
 action "select_photo" {
@@ -32,7 +32,7 @@ action "back" {
     if showing_preview {
         showing_preview = false
         showing_gallery = true
-        message = "Choose a thumbnail to preview it."
+        message = "Choose a thumbnail to open its full-width preview."
     }
 }
 
@@ -46,7 +46,7 @@ action "pick_photo" {
         image_path = picked_path
         image_label = get(photo_labels, selected)
         image_meta = join(["FILE", get(info, 0), "·", get(info, 1), "×", get(info, 2), "·", get(info, 3), "bytes"], "  ")
-        message = "Photo added to the gallery. Choose it to preview."
+        message = "Photo added. Choose its thumbnail to preview."
     } else {
         message = "No photo chosen."
     }
@@ -64,6 +64,6 @@ action "image_picked" {
         image_path = picked_path
         image_label = get(photo_labels, selected)
         image_meta = join(["FILE", get(info, 0), "·", get(info, 1), "×", get(info, 2), "·", get(info, 3), "bytes"], "  ")
-        message = "Photo added to the gallery. Choose it to preview."
+        message = "Photo added. Choose its thumbnail to preview."
     }
 }

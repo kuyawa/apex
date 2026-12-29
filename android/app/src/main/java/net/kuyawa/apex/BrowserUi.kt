@@ -43,7 +43,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -1201,15 +1200,16 @@ private fun RenderNode(
             }
         }
         LayoutKind.SIDES -> BoxWithConstraints(modifier.fillMaxWidth()) {
-            val wide = maxWidth >= 600.dp
+            val wide = maxWidth >= 600.dp || node.nowrap
             if (wide) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    node.children.forEach { child ->
-                        Box(Modifier.weight(1f)) { RenderNode(child, app, runtime, onChanged, onError, palette) }
+                    node.children.forEachIndexed { index, child ->
+                        val childModifier = if (index == 0) Modifier.weight(1f) else Modifier
+                        Box(childModifier) { RenderNode(child, app, runtime, onChanged, onError, palette) }
                     }
                 }
             } else {
@@ -1617,11 +1617,18 @@ private fun ThumbnailsNode(
         Text(node.empty ?: "No photos.", color = textColor)
         return
     }
-    Row(
-        modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        for ((index, path) in paths.withIndex()) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val gap = 8.dp
+        val columns = ((maxWidth.value + 8f) / 120f).toInt().coerceAtLeast(1)
+        val tileWidth = (maxWidth - gap * (columns - 1)) / columns
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
+            for ((rowIndex, rowPaths) in paths.chunked(columns).withIndex()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                ) {
+                    for ((colIndex, path) in rowPaths.withIndex()) {
+                        val index = rowIndex * columns + colIndex
             val bitmap = remember(path) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
             val label = File(path).name
             val isSelected = selected == index.toLong()
@@ -1638,12 +1645,12 @@ private fun ThumbnailsNode(
                 else -> palette.color("border")
             } else if (isSelected) textColor else Muted
             val borderWidth = if (isSelected || focused) 2.dp else 1.dp
-            Column(Modifier.width(92.dp).graphicsLayer(alpha = if (isDisabled) 0.55f else 1f)) {
+            Column(Modifier.width(tileWidth).graphicsLayer(alpha = if (isDisabled) 0.55f else 1f)) {
                 if (bitmap != null) {
                     Image(
                         bitmap = bitmap,
                         contentDescription = label,
-                        modifier = Modifier.size(92.dp).clip(shape)
+                        modifier = Modifier.size(tileWidth).clip(shape)
                             .border(borderWidth, borderColor, shape)
                             .clickable(
                                 interactionSource = interaction,
@@ -1659,7 +1666,7 @@ private fun ThumbnailsNode(
                     Text(
                         "?",
                         color = if (isDisabled && palette.themed) palette.color("disabled-text") else textColor,
-                        modifier = Modifier.size(92.dp).border(borderWidth, borderColor, shape)
+                        modifier = Modifier.size(tileWidth).border(borderWidth, borderColor, shape)
                             .clickable(
                                 interactionSource = interaction,
                                 indication = null,
@@ -1676,6 +1683,9 @@ private fun ThumbnailsNode(
                     fontSize = 10.sp,
                     maxLines = 1,
                 )
+            }
+                    }
+                }
             }
         }
     }

@@ -6,11 +6,13 @@ scene {
         when "showing_gallery"
         screen {
             header {
-                label "APEX  /  GALLERY" { format "eyebrow" }
-                label "Gallery" { format "title" }
-                label "Choose a thumbnail to open its full-width preview." { format "subtitle" }
+                sides {
+                    nowrap "true"
+                    label "Gallery" { format "title" }
+                    button "Add photo…" { action "pick_photo" format "primary_button" }
+                }
+                label { bind "message" format "message" }
             }
-            label "PHOTOS" { format "section" }
             thumbnails {
                 bindings "photo_paths"
                 select "selected"
@@ -18,15 +20,11 @@ scene {
                 empty "No photos are available."
                 format "thumbs"
             }
-            row {
-                button "Add photo…" { action "pick_photo" format "primary_button" }
-            }
-            label { bind "message" format "message" }
             footer {
                 format "footer"
                 sides {
-                    label "SAMPLES ARE BUNDLED; ADDED FILES ARE READ-ONLY" { format "safe" }
-                    label "SELECT A PHOTO TO PREVIEW" { format "footer_hint" }
+                    label "READ-ONLY PHOTOS" { format "safe" }
+                    label "SELECT A THUMBNAIL TO PREVIEW" { format "footer_hint" }
                 }
             }
         }
@@ -48,7 +46,7 @@ scene {
             footer {
                 format "footer"
                 sides {
-                    label "SAMPLES ARE BUNDLED; ADDED FILES ARE READ-ONLY" { format "safe" }
+                    label "PHOTOS ARE READ-ONLY IN THE PREVIEW" { format "safe" }
                     label "READ-ONLY  ·  ZOOM + PAN" { format "footer_hint" }
                 }
             }
