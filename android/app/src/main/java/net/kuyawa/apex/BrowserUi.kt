@@ -1620,7 +1620,7 @@ private fun ThumbnailsNode(
     }
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val gap = 8.dp
-        val columns = ((maxWidth.value + 8f) / 120f).toInt().coerceAtLeast(1)
+        val columns = 2
         val tileWidth = (maxWidth - gap * (columns - 1)) / columns
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
             for ((rowIndex, rowPaths) in paths.chunked(columns).withIndex()) {
@@ -1689,10 +1689,19 @@ private fun ThumbnailsNode(
                                         ),
                                 )
                             }
+                            val filenameColor = if (isDisabled && palette.themed) {
+                                palette.color("disabled-text")
+                            } else if (palette.themed) {
+                                palette.color("text")
+                            } else {
+                                textColor
+                            }
                             Text(
                                 label,
-                                color = if (isDisabled && palette.themed) palette.color("disabled-text") else textColor,
+                                color = filenameColor,
                                 fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                             )
                             if (bitmap != null) {
@@ -1705,12 +1714,14 @@ private fun ThumbnailsNode(
                                         "${bitmap.width} × ${bitmap.height}",
                                         color = secondaryColor,
                                         fontSize = 10.sp,
+                                        lineHeight = 12.sp,
                                         maxLines = 1,
                                     )
                                     Text(
                                         formatThumbnailSize(fileSize),
                                         color = secondaryColor,
                                         fontSize = 10.sp,
+                                        lineHeight = 12.sp,
                                         maxLines = 1,
                                     )
                                 }

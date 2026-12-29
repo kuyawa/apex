@@ -1915,13 +1915,22 @@ fn draw_thumbnails(
                     if response.clicked() && !is_disabled {
                         clicked = Some(index);
                     }
-                    ui.label(egui::RichText::new(label).size(11.0).color(
-                        if ctx.themed && is_disabled {
+                    let filename_color = if ctx.themed {
+                        if is_disabled {
                             ctx.token("disabled-text")
                         } else {
-                            color
-                        },
-                    ));
+                            ctx.token("text")
+                        }
+                    } else {
+                        color
+                    };
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    ui.label(
+                        egui::RichText::new(label)
+                            .size(11.0)
+                            .color(filename_color)
+                            .variation("wght", 600.0),
+                    );
                     if let Some(dimensions) = dimension_label {
                         let secondary = if ctx.themed {
                             ctx.token("text-muted")

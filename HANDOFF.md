@@ -47,12 +47,13 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
 - **Gallery 0.4.0 redesign (2026-12-29):** the support set is now the nine
   `image1.jpg`–`image9.jpg` files; the four old sample screenshots are removed.
   The main scene is a header row with Gallery on the left and Add photo on the
-  right, then a wrapping thumbnail grid only (macOS 5+4 at 960px, Android 3×3
-  full width via `nowrap "true"` sides). Selecting a thumbnail still opens the
-  full-width preview; Back/Escape return. Thumbnails are fixed 176×116 cover
-  crops on desktop and equal-width 3:2 tiles on Android; below each filename a
-  `text-muted` row shows dimensions left and compact file size right. Docs and
-  v0.4 screenshots: [gallery](docs/gallery.md).
+  right, then a wrapping thumbnail grid only (macOS 5+4 at 960px, Android two
+  equal-width columns full width via `nowrap "true"` sides). Selecting a
+  thumbnail still opens the full-width preview; Back/Escape return. Thumbnails
+  are fixed 176×116 cover crops on desktop and equal-width 3:2 tiles on
+  Android. Filenames are bold primary text with no gap to the `text-muted` row
+  showing dimensions left and compact file size right. Docs and v0.4
+  screenshots: [gallery](docs/gallery.md).
 - **Remembered App Review (2026-12-29):** after **Open app**, the host stores
   the approved permission switches per app id, bound to manifest version and
   full package SHA-256. Reopening the unchanged package goes straight to App

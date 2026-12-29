@@ -145,11 +145,12 @@ empty Submit demonstrates it.
   dimmed, use `disabled-text` for their label, and ignore clicks. The selected
   preview is the bound `image`; its empty/decode errors use `text-muted`.
 - **Thumbnail default:** desktop tiles are a fixed **176×116** (5 across at the
-  960px Gallery window with 8px gutters); Android uses equal-width three-column
-  tiles at a **3:2** aspect ratio (about 115×77dp on the phone). Every image in
+  960px Gallery window with 8px gutters); Android uses exactly two equal-width
+  columns of **3:2** cover tiles (about 181×121dp on the phone). Every image in
   a grid is cover-cropped to the same box, never letterboxed.
-- Under the filename, a 10px `text-muted` second row shows dimensions on the
-  left and a compact file size on the right (for example `625 × 350` and
+- The filename under the image is primary `text` at weight 600, with no extra
+  gap before the 10px `text-muted` info row. That row shows dimensions on the
+  left and compact file size on the right (for example `625 × 350` and
   `37.5 KB`). Disabled tiles dim the whole tile.
 - The image preview scroll area cannot collapse below its viewport floor:
   220px by default, and **360px in Theme Lab** (520px maximum in both). The
