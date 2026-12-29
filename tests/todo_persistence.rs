@@ -43,7 +43,7 @@ impl Drop for TempStore {
 }
 
 fn load_todo2() -> apx::LoadedApp {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/todo2/todo2.apx");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/v2/todo2/todo2.apx");
     apx::load_path(&path).unwrap()
 }
 

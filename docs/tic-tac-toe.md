@@ -2,7 +2,7 @@
 
 - **Status:** Implemented and verified on macOS and Android.
 - **App ID:** `net.kuyawa.tictactoe` · **Version:** 0.1.0
-- **Source:** `apps/tic-tac-toe/` · **Package:** `apps/tic-tac-toe/tic-tac-toe.apx`
+- **Source:** `apps/v2/tic-tac-toe/` · **Package:** `apps/v2/tic-tac-toe/tic-tac-toe.apx`
 - **Idea:** [#2 — Tic-Tac-Toe](app-ideas.md#2-tic-tac-toe--the-simple-game)
 - **Started:** 2026-12-28
 

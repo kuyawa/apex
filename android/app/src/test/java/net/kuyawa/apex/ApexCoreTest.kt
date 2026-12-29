@@ -12,14 +12,14 @@ class ApexCoreTest {
         var dir: File? = File(System.getProperty("user.dir") ?: ".").absoluteFile
         repeat(8) {
             val candidate = dir ?: error("could not locate repo root")
-            if (File(candidate, "apps/hello/hello.apx").isFile) return@lazy candidate
+            if (File(candidate, "apps/v2/hello/hello.apx").isFile) return@lazy candidate
             dir = candidate.parentFile
         }
         error("could not locate repo root from ${System.getProperty("user.dir")}")
     }
 
     private fun load(name: String): ApxApp =
-        loadApx(File(repoRoot, "apps/$name/$name.apx").readBytes(), name)
+        loadApx(File(repoRoot, "apps/v2/$name/$name.apx").readBytes(), name)
 
     @Test
     fun allFourPackagesLoadWithIdsAndIcons() {
@@ -108,9 +108,59 @@ class ApexCoreTest {
             node.children.fold(setOf(node.kind)) { found, child -> found + kinds(child) }
 
         assertEquals(
-            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.DATATABLE, LayoutKind.IMAGE, LayoutKind.THUMBNAILS),
+            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.IMAGE, LayoutKind.THUMBNAILS),
             kinds(app.root),
         )
+    }
+
+    @Test
+    fun controlSheetOptsIntoTheSharedSemanticTheme() {
+        val app = load("control-sheet")
+        assertTrue(app.formats.themed)
+        assertEquals(ControlRole.PRIMARY, app.formats["primary_button"]?.role)
+        assertEquals(ControlRole.SECONDARY, app.formats["button"]?.role)
+        assertEquals(ControlRole.QUIET, app.formats["quiet_button"]?.role)
+        assertEquals(ControlRole.DESTRUCTIVE, app.formats["danger_button"]?.role)
+        assertEquals(600, app.formats["title"]?.weight)
+        assertEquals(600, app.formats["section"]?.weight)
+        assertEquals(ColorSpec.Token("background"), app.formats["page"]?.background)
+        assertEquals(ColorSpec.Token("text"), app.formats["title"]?.color)
+
+        val light = app.formats.palette(ThemeMode.LIGHT)
+        val dark = app.formats.palette(ThemeMode.DARK)
+        assertEquals(0xFFF4F6FAL, light.argb("background"))
+        assertEquals(0xFF0F1218L, dark.argb("background"))
+        assertEquals(0xFF1D4ED8L, light.argb("accent-text"))
+        assertEquals(0xFF60A5FAL, dark.argb("accent-text"))
+        assertEquals(0xFF2563EBL, light.argb("accent"))
+        assertEquals(0xFFFFFFFFL, dark.argb("on-accent"))
+        for (name in APEX_TOKEN_NAMES) {
+            assertTrue("light token $name", light.tokens.containsKey(name))
+            assertTrue("dark token $name", dark.tokens.containsKey(name))
+        }
+
+        // The unthemed app at v1 must keep its literal palette.
+        assertFalse(load("hello").formats.themed)
+    }
+
+    @Test
+    fun themeOverridesAndFormatRolesParseWithDesktopVocabulary() {
+        val formats = parseFormats(
+            """
+            theme "dark" {
+                token "accent-text" "#93c5fd"
+            }
+            format "page" { background "surface" color "text" weight 400 }
+            format "primary" { role "primary" size 16 weight 600 }
+            """.trimIndent()
+        )
+        assertTrue(formats.themed)
+        assertEquals(ColorSpec.Token("surface"), formats["page"]?.background)
+        assertEquals(400, formats["page"]?.weight)
+        assertEquals(ControlRole.PRIMARY, formats["primary"]?.role)
+        assertEquals(600, formats["primary"]?.weight)
+        assertEquals(0xFFF4F6FAL, formats.palette(ThemeMode.LIGHT).argb("background"))
+        assertEquals(0xFF93C5FDL, formats.palette(ThemeMode.DARK).argb("accent-text"))
     }
 
     @Test
@@ -151,6 +201,13 @@ class ApexCoreTest {
         assertTrue(runtime.perform("delete_table"))
         assertEquals(2L, (runtime.state["table_items"] as Value.ListValue).items.size.toLong())
         assertEquals(-1L, runtime.int("table_selected"))
+
+        runtime.setInt("data_selected", 3L)
+        assertTrue(runtime.perform("select_data"))
+        assertEquals("Buttons", (runtime.state["data_notice"] as Value.TextValue).value)
+        assertEquals("Both hosts", (runtime.state["data_platform_notice"] as Value.TextValue).value)
+        assertEquals("Runtime", (runtime.state["data_owner_notice"] as Value.TextValue).value)
+        assertEquals("Ready", (runtime.state["data_status_notice"] as Value.TextValue).value)
     }
 
     @Test

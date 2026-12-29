@@ -1,11 +1,11 @@
 # Prototype 5 — The ToDo workspace
 
-**Status:** Prototype implementation — not an APEX standard  
-**Recorded:** 2026-12-27  
-**Implementation:** root crate `apex-appbrowser`, `apps/todo/source`  
-**Previous:** [Prototype 4 — Checklist and a full ToDo app](prototype-4.md)  
+**Status:** Prototype implementation — not an APEX standard
+**Recorded:** 2026-12-27
+**Implementation:** root crate `apex-appbrowser`, `apps/v2/todo/source`
+**Previous:** [Prototype 4 — Checklist and a full ToDo app](prototype-4.md)
 **Related:** [AppView](AppView.md) · [AppLayout](AppLayout.md) · [AppFormat](AppFormat.md) · [AppScript](AppScript.md)
-**Apps:** [ToDo — first release](../apps/todo/todo.apx) · [ToDo 2 — persistent fork](../apps/todo2/todo2.apx)
+**Apps:** [ToDo — first release](../apps/v2/todo/todo.apx) · [ToDo 2 — persistent fork](../apps/v2/todo2/todo2.apx)
 
 **Next:** [Prototype 6 — Navigator address bar and web-served APX](prototype-6.md)
 
@@ -186,7 +186,7 @@ state {
 - `clear_completed` filters all three lists through `where(..., done, false)`
   and resets selection and the message.
 
-The full source is [apps/todo/source/script.aps](../apps/todo/source/script.aps).
+The full source is [apps/v2/todo/source/script.aps](../apps/v2/todo/source/script.aps).
 
 ## Verification
 
@@ -220,13 +220,13 @@ The original workspace verification (before the fixture fork) started empty at
 File access is not a capability yet, so the app was forked instead of making
 the first-release app read a file.
 
-- [apps/todo/todo.apx](../apps/todo/todo.apx) remains the first-release app
+- [apps/v2/todo/todo.apx](../apps/v2/todo/todo.apx) remains the first-release app
   (`net.kuyawa.todo`). Its AppScript initial state hard-codes the six showcase
   tasks, their done flags, and their High/Normal/Low priorities, with
   `remaining = 3` and no selection. Adding, toggling, cycling, deleting, and
   clearing last only until the window closes; there is no file access and no
   persistence.
-- [apps/todo2/todo2.apx](../apps/todo2/todo2.apx) is a fork with
+- [apps/v2/todo2/todo2.apx](../apps/v2/todo2/todo2.apx) is a fork with
   identity `net.kuyawa.todo2`, name **ToDo 2**, and window title
   **ToDo 2 — APEX**. It keeps the same layout, behavior, and visuals, starts
   empty, and adds a temporary host-owned JSON store. It has no permission gate

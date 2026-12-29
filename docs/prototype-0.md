@@ -43,25 +43,25 @@ Do not treat this AppBrowser as safe for arbitrary untrusted packages. It runs o
 From the repository root:
 
 ```sh
-cargo run -- apps/hello/hello.apx
+cargo run -- apps/v2/hello/hello.apx
 ```
 
 An absolute local file URL also works. It needs three slashes because it points at an absolute path:
 
 ```sh
-cargo run -- 'file:///Users/mini/Developer/Dev/Apex/apps/hello/hello.apx'
+cargo run -- 'file:///Users/mini/Developer/Dev/Apex/apps/v2/hello/hello.apx'
 ```
 
 The readable source directory can be opened directly while iterating:
 
 ```sh
-cargo run -- apps/hello/source
+cargo run -- apps/v2/hello/source
 ```
 
 Rebuild the single-file package after editing the source:
 
 ```sh
-python3 scripts/pack_apx.py apps/hello/source apps/hello/hello.apx
+python3 scripts/pack_apx.py apps/v2/hello/source apps/v2/hello/hello.apx
 ```
 
 `--help` prints the command usage. Only one app path is accepted; there is no Navigator yet.

@@ -47,7 +47,7 @@ data class ManifestInfo(
 data class ApxApp(
     val manifest: ManifestInfo,
     val root: LayoutNode,
-    val formats: Map<String, FormatDef>,
+    val formats: Formats,
     val script: Script?,
     val iconPng: ByteArray?,
     val bytes: ByteArray,

@@ -77,7 +77,7 @@ Live checks on the installed and debug macOS builds:
    seven tasks and four remaining were unseen and the file was unchanged.
 3. Reopen with the switch ON → ToDo 2 restored the seven tasks and four
    remaining.
-4. Local `apps/todo2/todo2.apx` showed the same request with the local source
+4. Local `apps/v2/todo2/todo2.apx` showed the same request with the local source
    path and loaded the saved tasks after Open.
 5. Remote Hello showed “No permissions requested.”
 6. Cancel returned to Home with `app://kuyawa.net/apex/todo2.apx` in the field.

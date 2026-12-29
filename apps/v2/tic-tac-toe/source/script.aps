@@ -1,0 +1,968 @@
+# AppScript for Tic-Tac-Toe: nine cell actions share one template.
+state {
+    c0 = "·"
+    c1 = "·"
+    c2 = "·"
+    c3 = "·"
+    c4 = "·"
+    c5 = "·"
+    c6 = "·"
+    c7 = "·"
+    c8 = "·"
+    e0 = true
+    e1 = true
+    e2 = true
+    e3 = true
+    e4 = true
+    e5 = true
+    e6 = true
+    e7 = true
+    e8 = true
+    x_turn = true
+    moves = 0
+    outcome = ""
+    status = "X to move"
+    x_wins = 0
+    o_wins = 0
+    draws = 0
+}
+
+action "new_round" {
+    c0 = "·"
+    c1 = "·"
+    c2 = "·"
+    c3 = "·"
+    c4 = "·"
+    c5 = "·"
+    c6 = "·"
+    c7 = "·"
+    c8 = "·"
+    e0 = true
+    e1 = true
+    e2 = true
+    e3 = true
+    e4 = true
+    e5 = true
+    e6 = true
+    e7 = true
+    e8 = true
+    x_turn = true
+    moves = 0
+    outcome = ""
+    status = "X to move"
+}
+
+action "reset_scores" {
+    x_wins = 0
+    o_wins = 0
+    draws = 0
+}
+
+action "play0" {
+    if e0 {
+        if c0 == "·" {
+            if x_turn {
+                c0 = "X"
+            } else {
+                c0 = "O"
+            }
+            e0 = false
+            moves = moves + 1
+            x_turn = x_turn == false
+            outcome = ""
+            if c0 != "·" {
+                if c0 == c1 {
+                    if c1 == c2 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c3 != "·" {
+                if c3 == c4 {
+                    if c4 == c5 {
+                        outcome = c3
+                    }
+                }
+            }
+            if c6 != "·" {
+                if c6 == c7 {
+                    if c7 == c8 {
+                        outcome = c6
+                    }
+                }
+            }
+            if c0 != "·" {
+                if c0 == c3 {
+                    if c3 == c6 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c1 != "·" {
+                if c1 == c4 {
+                    if c4 == c7 {
+                        outcome = c1
+                    }
+                }
+            }
+            if c2 != "·" {
+                if c2 == c5 {
+                    if c5 == c8 {
+                        outcome = c2
+                    }
+                }
+            }
+            if c0 != "·" {
+                if c0 == c4 {
+                    if c4 == c8 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c2 != "·" {
+                if c2 == c4 {
+                    if c4 == c6 {
+                        outcome = c2
+                    }
+                }
+            }
+            if outcome != "" {
+                if outcome == "X" {
+                    x_wins = x_wins + 1
+                    status = "X wins!"
+                } else {
+                    o_wins = o_wins + 1
+                    status = "O wins!"
+                }
+                e0 = false
+                e1 = false
+                e2 = false
+                e3 = false
+                e4 = false
+                e5 = false
+                e6 = false
+                e7 = false
+                e8 = false
+            } else {
+                if moves == 9 {
+                    draws = draws + 1
+                    status = "Draw game!"
+                } else {
+                    if x_turn {
+                        status = "X to move"
+                    } else {
+                        status = "O to move"
+                    }
+                }
+            }
+        }
+    }
+}
+
+action "play1" {
+    if e1 {
+        if c1 == "·" {
+            if x_turn {
+                c1 = "X"
+            } else {
+                c1 = "O"
+            }
+            e1 = false
+            moves = moves + 1
+            x_turn = x_turn == false
+            outcome = ""
+            if c0 != "·" {
+                if c0 == c1 {
+                    if c1 == c2 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c3 != "·" {
+                if c3 == c4 {
+                    if c4 == c5 {
+                        outcome = c3
+                    }
+                }
+            }
+            if c6 != "·" {
+                if c6 == c7 {
+                    if c7 == c8 {
+                        outcome = c6
+                    }
+                }
+            }
+            if c0 != "·" {
+                if c0 == c3 {
+                    if c3 == c6 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c1 != "·" {
+                if c1 == c4 {
+                    if c4 == c7 {
+                        outcome = c1
+                    }
+                }
+            }
+            if c2 != "·" {
+                if c2 == c5 {
+                    if c5 == c8 {
+                        outcome = c2
+                    }
+                }
+            }
+            if c0 != "·" {
+                if c0 == c4 {
+                    if c4 == c8 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c2 != "·" {
+                if c2 == c4 {
+                    if c4 == c6 {
+                        outcome = c2
+                    }
+                }
+            }
+            if outcome != "" {
+                if outcome == "X" {
+                    x_wins = x_wins + 1
+                    status = "X wins!"
+                } else {
+                    o_wins = o_wins + 1
+                    status = "O wins!"
+                }
+                e0 = false
+                e1 = false
+                e2 = false
+                e3 = false
+                e4 = false
+                e5 = false
+                e6 = false
+                e7 = false
+                e8 = false
+            } else {
+                if moves == 9 {
+                    draws = draws + 1
+                    status = "Draw game!"
+                } else {
+                    if x_turn {
+                        status = "X to move"
+                    } else {
+                        status = "O to move"
+                    }
+                }
+            }
+        }
+    }
+}
+
+action "play2" {
+    if e2 {
+        if c2 == "·" {
+            if x_turn {
+                c2 = "X"
+            } else {
+                c2 = "O"
+            }
+            e2 = false
+            moves = moves + 1
+            x_turn = x_turn == false
+            outcome = ""
+            if c0 != "·" {
+                if c0 == c1 {
+                    if c1 == c2 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c3 != "·" {
+                if c3 == c4 {
+                    if c4 == c5 {
+                        outcome = c3
+                    }
+                }
+            }
+            if c6 != "·" {
+                if c6 == c7 {
+                    if c7 == c8 {
+                        outcome = c6
+                    }
+                }
+            }
+            if c0 != "·" {
+                if c0 == c3 {
+                    if c3 == c6 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c1 != "·" {
+                if c1 == c4 {
+                    if c4 == c7 {
+                        outcome = c1
+                    }
+                }
+            }
+            if c2 != "·" {
+                if c2 == c5 {
+                    if c5 == c8 {
+                        outcome = c2
+                    }
+                }
+            }
+            if c0 != "·" {
+                if c0 == c4 {
+                    if c4 == c8 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c2 != "·" {
+                if c2 == c4 {
+                    if c4 == c6 {
+                        outcome = c2
+                    }
+                }
+            }
+            if outcome != "" {
+                if outcome == "X" {
+                    x_wins = x_wins + 1
+                    status = "X wins!"
+                } else {
+                    o_wins = o_wins + 1
+                    status = "O wins!"
+                }
+                e0 = false
+                e1 = false
+                e2 = false
+                e3 = false
+                e4 = false
+                e5 = false
+                e6 = false
+                e7 = false
+                e8 = false
+            } else {
+                if moves == 9 {
+                    draws = draws + 1
+                    status = "Draw game!"
+                } else {
+                    if x_turn {
+                        status = "X to move"
+                    } else {
+                        status = "O to move"
+                    }
+                }
+            }
+        }
+    }
+}
+
+action "play3" {
+    if e3 {
+        if c3 == "·" {
+            if x_turn {
+                c3 = "X"
+            } else {
+                c3 = "O"
+            }
+            e3 = false
+            moves = moves + 1
+            x_turn = x_turn == false
+            outcome = ""
+            if c0 != "·" {
+                if c0 == c1 {
+                    if c1 == c2 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c3 != "·" {
+                if c3 == c4 {
+                    if c4 == c5 {
+                        outcome = c3
+                    }
+                }
+            }
+            if c6 != "·" {
+                if c6 == c7 {
+                    if c7 == c8 {
+                        outcome = c6
+                    }
+                }
+            }
+            if c0 != "·" {
+                if c0 == c3 {
+                    if c3 == c6 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c1 != "·" {
+                if c1 == c4 {
+                    if c4 == c7 {
+                        outcome = c1
+                    }
+                }
+            }
+            if c2 != "·" {
+                if c2 == c5 {
+                    if c5 == c8 {
+                        outcome = c2
+                    }
+                }
+            }
+            if c0 != "·" {
+                if c0 == c4 {
+                    if c4 == c8 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c2 != "·" {
+                if c2 == c4 {
+                    if c4 == c6 {
+                        outcome = c2
+                    }
+                }
+            }
+            if outcome != "" {
+                if outcome == "X" {
+                    x_wins = x_wins + 1
+                    status = "X wins!"
+                } else {
+                    o_wins = o_wins + 1
+                    status = "O wins!"
+                }
+                e0 = false
+                e1 = false
+                e2 = false
+                e3 = false
+                e4 = false
+                e5 = false
+                e6 = false
+                e7 = false
+                e8 = false
+            } else {
+                if moves == 9 {
+                    draws = draws + 1
+                    status = "Draw game!"
+                } else {
+                    if x_turn {
+                        status = "X to move"
+                    } else {
+                        status = "O to move"
+                    }
+                }
+            }
+        }
+    }
+}
+
+action "play4" {
+    if e4 {
+        if c4 == "·" {
+            if x_turn {
+                c4 = "X"
+            } else {
+                c4 = "O"
+            }
+            e4 = false
+            moves = moves + 1
+            x_turn = x_turn == false
+            outcome = ""
+            if c0 != "·" {
+                if c0 == c1 {
+                    if c1 == c2 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c3 != "·" {
+                if c3 == c4 {
+                    if c4 == c5 {
+                        outcome = c3
+                    }
+                }
+            }
+            if c6 != "·" {
+                if c6 == c7 {
+                    if c7 == c8 {
+                        outcome = c6
+                    }
+                }
+            }
+            if c0 != "·" {
+                if c0 == c3 {
+                    if c3 == c6 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c1 != "·" {
+                if c1 == c4 {
+                    if c4 == c7 {
+                        outcome = c1
+                    }
+                }
+            }
+            if c2 != "·" {
+                if c2 == c5 {
+                    if c5 == c8 {
+                        outcome = c2
+                    }
+                }
+            }
+            if c0 != "·" {
+                if c0 == c4 {
+                    if c4 == c8 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c2 != "·" {
+                if c2 == c4 {
+                    if c4 == c6 {
+                        outcome = c2
+                    }
+                }
+            }
+            if outcome != "" {
+                if outcome == "X" {
+                    x_wins = x_wins + 1
+                    status = "X wins!"
+                } else {
+                    o_wins = o_wins + 1
+                    status = "O wins!"
+                }
+                e0 = false
+                e1 = false
+                e2 = false
+                e3 = false
+                e4 = false
+                e5 = false
+                e6 = false
+                e7 = false
+                e8 = false
+            } else {
+                if moves == 9 {
+                    draws = draws + 1
+                    status = "Draw game!"
+                } else {
+                    if x_turn {
+                        status = "X to move"
+                    } else {
+                        status = "O to move"
+                    }
+                }
+            }
+        }
+    }
+}
+
+action "play5" {
+    if e5 {
+        if c5 == "·" {
+            if x_turn {
+                c5 = "X"
+            } else {
+                c5 = "O"
+            }
+            e5 = false
+            moves = moves + 1
+            x_turn = x_turn == false
+            outcome = ""
+            if c0 != "·" {
+                if c0 == c1 {
+                    if c1 == c2 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c3 != "·" {
+                if c3 == c4 {
+                    if c4 == c5 {
+                        outcome = c3
+                    }
+                }
+            }
+            if c6 != "·" {
+                if c6 == c7 {
+                    if c7 == c8 {
+                        outcome = c6
+                    }
+                }
+            }
+            if c0 != "·" {
+                if c0 == c3 {
+                    if c3 == c6 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c1 != "·" {
+                if c1 == c4 {
+                    if c4 == c7 {
+                        outcome = c1
+                    }
+                }
+            }
+            if c2 != "·" {
+                if c2 == c5 {
+                    if c5 == c8 {
+                        outcome = c2
+                    }
+                }
+            }
+            if c0 != "·" {
+                if c0 == c4 {
+                    if c4 == c8 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c2 != "·" {
+                if c2 == c4 {
+                    if c4 == c6 {
+                        outcome = c2
+                    }
+                }
+            }
+            if outcome != "" {
+                if outcome == "X" {
+                    x_wins = x_wins + 1
+                    status = "X wins!"
+                } else {
+                    o_wins = o_wins + 1
+                    status = "O wins!"
+                }
+                e0 = false
+                e1 = false
+                e2 = false
+                e3 = false
+                e4 = false
+                e5 = false
+                e6 = false
+                e7 = false
+                e8 = false
+            } else {
+                if moves == 9 {
+                    draws = draws + 1
+                    status = "Draw game!"
+                } else {
+                    if x_turn {
+                        status = "X to move"
+                    } else {
+                        status = "O to move"
+                    }
+                }
+            }
+        }
+    }
+}
+
+action "play6" {
+    if e6 {
+        if c6 == "·" {
+            if x_turn {
+                c6 = "X"
+            } else {
+                c6 = "O"
+            }
+            e6 = false
+            moves = moves + 1
+            x_turn = x_turn == false
+            outcome = ""
+            if c0 != "·" {
+                if c0 == c1 {
+                    if c1 == c2 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c3 != "·" {
+                if c3 == c4 {
+                    if c4 == c5 {
+                        outcome = c3
+                    }
+                }
+            }
+            if c6 != "·" {
+                if c6 == c7 {
+                    if c7 == c8 {
+                        outcome = c6
+                    }
+                }
+            }
+            if c0 != "·" {
+                if c0 == c3 {
+                    if c3 == c6 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c1 != "·" {
+                if c1 == c4 {
+                    if c4 == c7 {
+                        outcome = c1
+                    }
+                }
+            }
+            if c2 != "·" {
+                if c2 == c5 {
+                    if c5 == c8 {
+                        outcome = c2
+                    }
+                }
+            }
+            if c0 != "·" {
+                if c0 == c4 {
+                    if c4 == c8 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c2 != "·" {
+                if c2 == c4 {
+                    if c4 == c6 {
+                        outcome = c2
+                    }
+                }
+            }
+            if outcome != "" {
+                if outcome == "X" {
+                    x_wins = x_wins + 1
+                    status = "X wins!"
+                } else {
+                    o_wins = o_wins + 1
+                    status = "O wins!"
+                }
+                e0 = false
+                e1 = false
+                e2 = false
+                e3 = false
+                e4 = false
+                e5 = false
+                e6 = false
+                e7 = false
+                e8 = false
+            } else {
+                if moves == 9 {
+                    draws = draws + 1
+                    status = "Draw game!"
+                } else {
+                    if x_turn {
+                        status = "X to move"
+                    } else {
+                        status = "O to move"
+                    }
+                }
+            }
+        }
+    }
+}
+
+action "play7" {
+    if e7 {
+        if c7 == "·" {
+            if x_turn {
+                c7 = "X"
+            } else {
+                c7 = "O"
+            }
+            e7 = false
+            moves = moves + 1
+            x_turn = x_turn == false
+            outcome = ""
+            if c0 != "·" {
+                if c0 == c1 {
+                    if c1 == c2 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c3 != "·" {
+                if c3 == c4 {
+                    if c4 == c5 {
+                        outcome = c3
+                    }
+                }
+            }
+            if c6 != "·" {
+                if c6 == c7 {
+                    if c7 == c8 {
+                        outcome = c6
+                    }
+                }
+            }
+            if c0 != "·" {
+                if c0 == c3 {
+                    if c3 == c6 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c1 != "·" {
+                if c1 == c4 {
+                    if c4 == c7 {
+                        outcome = c1
+                    }
+                }
+            }
+            if c2 != "·" {
+                if c2 == c5 {
+                    if c5 == c8 {
+                        outcome = c2
+                    }
+                }
+            }
+            if c0 != "·" {
+                if c0 == c4 {
+                    if c4 == c8 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c2 != "·" {
+                if c2 == c4 {
+                    if c4 == c6 {
+                        outcome = c2
+                    }
+                }
+            }
+            if outcome != "" {
+                if outcome == "X" {
+                    x_wins = x_wins + 1
+                    status = "X wins!"
+                } else {
+                    o_wins = o_wins + 1
+                    status = "O wins!"
+                }
+                e0 = false
+                e1 = false
+                e2 = false
+                e3 = false
+                e4 = false
+                e5 = false
+                e6 = false
+                e7 = false
+                e8 = false
+            } else {
+                if moves == 9 {
+                    draws = draws + 1
+                    status = "Draw game!"
+                } else {
+                    if x_turn {
+                        status = "X to move"
+                    } else {
+                        status = "O to move"
+                    }
+                }
+            }
+        }
+    }
+}
+
+action "play8" {
+    if e8 {
+        if c8 == "·" {
+            if x_turn {
+                c8 = "X"
+            } else {
+                c8 = "O"
+            }
+            e8 = false
+            moves = moves + 1
+            x_turn = x_turn == false
+            outcome = ""
+            if c0 != "·" {
+                if c0 == c1 {
+                    if c1 == c2 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c3 != "·" {
+                if c3 == c4 {
+                    if c4 == c5 {
+                        outcome = c3
+                    }
+                }
+            }
+            if c6 != "·" {
+                if c6 == c7 {
+                    if c7 == c8 {
+                        outcome = c6
+                    }
+                }
+            }
+            if c0 != "·" {
+                if c0 == c3 {
+                    if c3 == c6 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c1 != "·" {
+                if c1 == c4 {
+                    if c4 == c7 {
+                        outcome = c1
+                    }
+                }
+            }
+            if c2 != "·" {
+                if c2 == c5 {
+                    if c5 == c8 {
+                        outcome = c2
+                    }
+                }
+            }
+            if c0 != "·" {
+                if c0 == c4 {
+                    if c4 == c8 {
+                        outcome = c0
+                    }
+                }
+            }
+            if c2 != "·" {
+                if c2 == c4 {
+                    if c4 == c6 {
+                        outcome = c2
+                    }
+                }
+            }
+            if outcome != "" {
+                if outcome == "X" {
+                    x_wins = x_wins + 1
+                    status = "X wins!"
+                } else {
+                    o_wins = o_wins + 1
+                    status = "O wins!"
+                }
+                e0 = false
+                e1 = false
+                e2 = false
+                e3 = false
+                e4 = false
+                e5 = false
+                e6 = false
+                e7 = false
+                e8 = false
+            } else {
+                if moves == 9 {
+                    draws = draws + 1
+                    status = "Draw game!"
+                } else {
+                    if x_turn {
+                        status = "X to move"
+                    } else {
+                        status = "O to move"
+                    }
+                }
+            }
+        }
+    }
+}

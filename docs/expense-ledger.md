@@ -2,7 +2,7 @@
 
 - **Status:** List-first scene redesign implemented and verified on macOS and Android. In-memory prototype; storage contract open.
 - **App ID:** `net.kuyawa.expenseledger` · **Version:** 0.1.0
-- **Source:** `apps/expense-ledger/` · **Package:** `apps/expense-ledger/expense-ledger.apx`
+- **Source:** `apps/v2/expense-ledger/` · **Package:** `apps/v2/expense-ledger/expense-ledger.apx`
 - **Idea:** [#3 — Expense Ledger](app-ideas.md#3-expense-ledger--the-real-utility-and-storage-probe)
 - **Started:** 2026-12-28
 

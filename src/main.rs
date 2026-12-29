@@ -3,6 +3,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::Duration;
 
 use anyhow::{Context, Result, bail};
+use apex_appbrowser::apf::ThemeMode;
 use apex_appbrowser::apx::{self, LoadedApp};
 use apex_appbrowser::capabilities;
 use apex_appbrowser::file_picker;
@@ -12,7 +13,7 @@ use apex_appbrowser::sqlite_storage;
 use apex_appbrowser::todo_store::{self, TodoStore};
 use apex_appbrowser::view;
 
-const HOME_TITLE: &str = "AppBrowser";
+const HOME_TITLE: &str = concat!("AppBrowser ", env!("CARGO_PKG_VERSION"));
 const HOME_WIDTH: u32 = 760;
 const HOME_HEIGHT: u32 = 470;
 const HOME_APP_ID: &str = "dev.apex.appbrowser";
@@ -34,6 +35,13 @@ fn run() -> Result<()> {
         .any(|input| matches!(input.as_str(), "--help" | "-h"))
     {
         println!("{}", usage());
+        return Ok(());
+    }
+    if inputs
+        .iter()
+        .any(|input| matches!(input.as_str(), "--version" | "-V"))
+    {
+        println!("apex-appbrowser {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
     if inputs.len() > 1 {
@@ -71,6 +79,8 @@ fn run() -> Result<()> {
             todo_store: None,
             remote_job: None,
             granted: Vec::new(),
+            theme_preference: eframe::egui::ThemePreference::System,
+            system_fonts_installed: false,
         };
         browser.attach_todo_store();
         Ok(Box::new(browser))
@@ -90,7 +100,9 @@ fn command_line_inputs() -> Result<Vec<String>> {
             // Older macOS Launch Services versions pass a process serial number.
             continue;
         }
-        if argument.starts_with('-') && !matches!(argument.as_str(), "--help" | "-h") {
+        if argument.starts_with('-')
+            && !matches!(argument.as_str(), "--help" | "-h" | "--version" | "-V")
+        {
             bail!("unknown option `{argument}`");
         }
         inputs.push(argument);
@@ -263,6 +275,9 @@ struct BrowserApp {
     todo_store: Option<TodoStore>,
     remote_job: Option<RemoteJob>,
     granted: Vec<String>,
+    /// Host preference. System is the default; an app never locks this.
+    theme_preference: eframe::egui::ThemePreference,
+    system_fonts_installed: bool,
 }
 
 struct RemoteJob {
@@ -594,9 +609,36 @@ impl eframe::App for BrowserApp {
         let loading = self.remote_job.is_some();
         let mut address_submitted = false;
         let mut permission_action = view::PermissionReviewAction::None;
+        let themed = matches!(&self.state, BrowserState::App(app) if app.formats.is_themed());
+        let mut theme_mode = if ui.ctx().theme() == eframe::egui::Theme::Dark {
+            ThemeMode::Dark
+        } else {
+            ThemeMode::Light
+        };
+        if themed {
+            if !self.system_fonts_installed {
+                view::install_system_fonts(ui.ctx());
+                self.system_fonts_installed = true;
+            }
+            ui.ctx().set_theme(self.theme_preference);
+            theme_mode = if ui.ctx().theme() == eframe::egui::Theme::Dark {
+                ThemeMode::Dark
+            } else {
+                ThemeMode::Light
+            };
+            if view::draw_theme_bar(ui, &mut self.theme_preference, theme_mode) {
+                ui.ctx().set_theme(self.theme_preference);
+                theme_mode = if ui.ctx().theme() == eframe::egui::Theme::Dark {
+                    ThemeMode::Dark
+                } else {
+                    ThemeMode::Light
+                };
+                ui.ctx().request_repaint();
+            }
+        }
         match &mut self.state {
             BrowserState::App(app) => {
-                view::draw(ui, &app.layout, &app.formats, &mut app.runtime);
+                view::draw(ui, &app.layout, &app.formats, &mut app.runtime, theme_mode);
             }
             BrowserState::Home(home) => {
                 address_submitted =
@@ -647,7 +689,8 @@ impl eframe::App for BrowserApp {
 }
 
 fn usage() -> &'static str {
-    "Usage: apex-appbrowser [path-to.apx | file:///absolute/path.apx | https://... | app://...]\n\n\
+    "Usage: apex-appbrowser [--version] [path-to.apx | file:///absolute/path.apx | https://... | app://...]\n\n\
+     --version prints the AppBrowser host version.\n\
      With no input, opens the AppBrowser home window with the prototype address bar.\n\
      A local APX opens in App mode; https:// and app:// addresses fetch a remote APX.\n\
      In this prototype app://host/path is a visible alias for https://host/path.\n\

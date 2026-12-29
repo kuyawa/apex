@@ -125,8 +125,8 @@ and tests), with all build outputs ignored by git.
    available), compileSdk 35, minSdk 30, and internet permission. Build a
    debug APK.
 2. Implement the APX ZIP loader + manifest validator. Test against the local
-   packages `apps/hello/hello.apx`, `apps/counter/counter.apx`,
-   `apps/todo/todo.apx`, and `apps/todo2/todo2.apx`.
+   packages `apps/v2/hello/hello.apx`, `apps/v2/counter/counter.apx`,
+   `apps/v2/todo/todo.apx`, and `apps/v2/todo2/todo2.apx`.
 3. Implement the Kotlin APL/APF/APS parser and runtime for the current apps.
    Show App Review before execution.
 4. Implement the responsive host and app renderer, including the ToDo table

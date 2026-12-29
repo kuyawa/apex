@@ -1,6 +1,6 @@
 use eframe::egui::{self, Color32};
 
-use crate::apf::{Formats, Rgb};
+use crate::apf::{ControlRole, FormatDef, Formats, Palette, Rgb, ThemeMode};
 use crate::apl::{LayoutKind, LayoutNode};
 use crate::app_icon::AppIcon;
 use crate::capabilities;
@@ -29,22 +29,184 @@ const LIST_WIDTH: f32 = 504.0;
 const LIST_ROW_HEIGHT: f32 = 32.0;
 const LIST_MAX_HEIGHT: f32 = 160.0;
 const ROW_HEIGHT: f32 = 42.0;
+const THEMED_DEFAULT_SIZE: u32 = 16;
+const THEMED_CONTROL_HEIGHT: f32 = 44.0;
+/// Theme-geometry token: the corner radius shared by every themed control
+/// surface (buttons, fields, selectable rows, chips). Cards stay at 12 and the
+/// host chrome keeps its own shape.
+const THEMED_CONTROL_RADIUS: u8 = 6;
+/// Action buttons only: the 44px control baseline minus 2px on top and 2px
+/// below. Toolbar choices and task-table buttons use their own measurements.
+const THEMED_BUTTON_HEIGHT: f32 = THEMED_CONTROL_HEIGHT - 4.0;
+
+/// Everything the draw functions need to resolve semantic appearance.
+struct ViewContext<'a> {
+    formats: &'a Formats,
+    palette: Palette,
+    themed: bool,
+    mode: ThemeMode,
+}
+
+impl<'a> ViewContext<'a> {
+    fn get(&self, name: &str) -> Option<&'a FormatDef> {
+        self.formats.get(name)
+    }
+
+    fn token(&self, name: &str) -> Color32 {
+        rgb(self
+            .palette
+            .get(name)
+            .unwrap_or_else(|| panic!("built-in color token `{name}` is missing")))
+    }
+
+    fn text_color(&self, format: Option<&FormatDef>) -> Color32 {
+        format
+            .and_then(|format| format.text_color(&self.palette))
+            .map(rgb)
+            .unwrap_or_else(|| {
+                if self.themed {
+                    self.token("text")
+                } else {
+                    rgb(DEFAULT_COLOR)
+                }
+            })
+    }
+
+    fn background_color(&self, format: Option<&FormatDef>) -> Option<Color32> {
+        format
+            .and_then(|format| format.background_color(&self.palette))
+            .map(rgb)
+    }
+
+    fn size(&self, format: Option<&FormatDef>) -> f32 {
+        format
+            .and_then(|format| format.size)
+            .unwrap_or(if self.themed {
+                THEMED_DEFAULT_SIZE
+            } else {
+                DEFAULT_SIZE
+            }) as f32
+    }
+}
+
+/// egui owns a few sub-widgets we have not rebuilt yet (checkboxes and the
+/// generic selectable label). Point its palette at the same semantic tokens so
+/// those controls do not fall back to stock theme colors.
+fn themed_visuals(ctx: &ViewContext<'_>) -> egui::Visuals {
+    let mut visuals = if ctx.mode == ThemeMode::Dark {
+        egui::Visuals::dark()
+    } else {
+        egui::Visuals::light()
+    };
+    visuals.override_text_color = Some(ctx.token("text"));
+    visuals.weak_text_color = Some(ctx.token("text-muted"));
+    visuals.weak_text_alpha = 1.0;
+    visuals.hyperlink_color = ctx.token("accent-text");
+    visuals.warn_fg_color = ctx.token("warning");
+    visuals.error_fg_color = ctx.token("danger");
+    visuals.faint_bg_color = ctx.token("surface-muted");
+    visuals.extreme_bg_color = ctx.token("surface");
+    visuals.text_edit_bg_color = Some(ctx.token("surface"));
+    visuals.panel_fill = ctx.token("background");
+    visuals.window_fill = ctx.token("surface");
+    visuals.window_stroke = egui::Stroke::new(1.0, ctx.token("border"));
+    visuals.selection.bg_fill = ctx.token("selection");
+    visuals.selection.stroke = egui::Stroke::new(1.0, ctx.token("selection-text"));
+    visuals.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0, ctx.token("text-muted"));
+    visuals.widgets.noninteractive.bg_fill = ctx.token("background");
+    visuals.widgets.noninteractive.weak_bg_fill = ctx.token("background");
+    visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, ctx.token("border"));
+    visuals.widgets.inactive.bg_fill = ctx.token("surface");
+    visuals.widgets.inactive.weak_bg_fill = ctx.token("surface-muted");
+    visuals.widgets.inactive.fg_stroke = egui::Stroke::new(1.0, ctx.token("text"));
+    visuals.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, ctx.token("border-strong"));
+    visuals.widgets.hovered.bg_fill = ctx.token("surface-muted");
+    visuals.widgets.hovered.weak_bg_fill = ctx.token("surface-muted");
+    visuals.widgets.hovered.fg_stroke = egui::Stroke::new(1.0, ctx.token("text"));
+    visuals.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, ctx.token("border-strong"));
+    visuals.widgets.active.bg_fill = ctx.token("selection");
+    visuals.widgets.active.weak_bg_fill = ctx.token("selection");
+    visuals.widgets.active.fg_stroke = egui::Stroke::new(1.0, ctx.token("selection-text"));
+    visuals.widgets.active.bg_stroke = egui::Stroke::new(1.0, ctx.token("focus-ring"));
+    visuals.widgets.open = visuals.widgets.active;
+    for widget in [
+        &mut visuals.widgets.inactive,
+        &mut visuals.widgets.hovered,
+        &mut visuals.widgets.active,
+        &mut visuals.widgets.open,
+    ] {
+        widget.corner_radius = egui::CornerRadius::same(THEMED_CONTROL_RADIUS);
+    }
+    visuals
+}
+
+/// Use the platform's own sans-serif face for themed apps. egui's bundled font
+/// is Ubuntu Light; the design baseline asks for the system face instead.
+/// Weight 600 is selected per text item through the font's `wght` variation.
+pub fn install_system_fonts(ctx: &egui::Context) {
+    let candidates: &[&str] = if cfg!(target_os = "macos") {
+        &[
+            "/System/Library/Fonts/SFNS.ttf",
+            "/System/Library/Fonts/Supplemental/Arial.ttf",
+        ]
+    } else if cfg!(target_os = "windows") {
+        &["C:/Windows/Fonts/segoeui.ttf", "C:/Windows/Fonts/arial.ttf"]
+    } else {
+        &[
+            "/usr/share/fonts/truetype/inter/Inter[opsz,wght].ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        ]
+    };
+    let Some(bytes) = candidates.iter().find_map(|path| std::fs::read(path).ok()) else {
+        return;
+    };
+    ctx.add_font(egui::FontInsert::new(
+        "Apex System Sans",
+        egui::FontData::from_owned(bytes),
+        vec![egui::InsertFontFamily {
+            family: egui::FontFamily::Proportional,
+            priority: egui::FontPriority::Highest,
+        }],
+    ));
+}
 
 /// Render the prototype scene through eframe/egui.
 ///
 /// egui is only the temporary drawing backend. AppView owns the scene semantics
 /// (nodes, bindings, actions, and format references) and the egui calls sit
 /// behind this module.
-pub fn draw(ui: &mut egui::Ui, layout: &LayoutNode, formats: &Formats, runtime: &mut Runtime) {
+pub fn draw(
+    ui: &mut egui::Ui,
+    layout: &LayoutNode,
+    formats: &Formats,
+    runtime: &mut Runtime,
+    theme_mode: ThemeMode,
+) {
+    let ctx = ViewContext {
+        formats,
+        palette: formats.palette(theme_mode),
+        themed: formats.is_themed(),
+        mode: theme_mode,
+    };
+    if ctx.themed {
+        ui.style_mut().visuals = themed_visuals(&ctx);
+    }
     let background = layout
         .format
         .as_deref()
-        .and_then(|name| formats.get(name))
-        .and_then(|format| format.background)
-        .unwrap_or(DEFAULT_BACKGROUND);
+        .and_then(|name| ctx.get(name))
+        .and_then(|format| ctx.background_color(Some(format)))
+        .unwrap_or_else(|| {
+            if ctx.themed {
+                ctx.token("background")
+            } else {
+                rgb(DEFAULT_BACKGROUND)
+            }
+        });
 
     egui::CentralPanel::no_frame()
-        .frame(egui::Frame::NONE.fill(rgb(background)))
+        .frame(egui::Frame::NONE.fill(background))
         .show(ui, |ui| {
             if layout
                 .children
@@ -52,14 +214,117 @@ pub fn draw(ui: &mut egui::Ui, layout: &LayoutNode, formats: &Formats, runtime: 
                 .any(|child| child.kind == LayoutKind::Scene)
             {
                 if let Some(scene) = active_scene(layout, runtime) {
-                    draw_node(ui, scene, formats, runtime);
+                    draw_node(ui, scene, &ctx, runtime);
                 } else {
                     ui.label("No active scene");
                 }
             } else {
-                draw_children(ui, &layout.children, formats, runtime);
+                draw_children(ui, &layout.children, &ctx, runtime);
             }
         });
+}
+
+fn theme_choice(ui: &mut egui::Ui, label: &str, palette: &Palette, selected: bool) -> bool {
+    let token = |name: &str| {
+        rgb(palette
+            .get(name)
+            .unwrap_or_else(|| panic!("built-in color token `{name}` is missing")))
+    };
+    let font = egui::FontId::proportional(13.0);
+    let probe = ui
+        .painter()
+        .layout_no_wrap(label.to_owned(), font.clone(), token("text"));
+    let width = (probe.size().x + 22.0).max(68.0);
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 30.0), egui::Sense::click());
+    let hovered = response.hovered();
+    let fill = if selected {
+        token("accent-subtle")
+    } else if hovered {
+        token("surface-muted")
+    } else {
+        Color32::TRANSPARENT
+    };
+    let text_color = if selected {
+        token("accent-text")
+    } else {
+        token("text-muted")
+    };
+    let painter = ui.painter();
+    if fill != Color32::TRANSPARENT {
+        painter.rect_filled(rect, egui::CornerRadius::same(THEMED_CONTROL_RADIUS), fill);
+    }
+    let galley = painter.layout_no_wrap(label.to_owned(), font, text_color);
+    painter.galley(rect.center() - galley.size() * 0.5, galley, text_color);
+    if response.has_focus() {
+        painter.rect_stroke(
+            rect.expand(2.0),
+            egui::CornerRadius::same(THEMED_CONTROL_RADIUS + 2),
+            egui::Stroke::new(2.0, token("focus-ring")),
+            egui::StrokeKind::Outside,
+        );
+    }
+    if hovered {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    response.widget_info(|| {
+        egui::WidgetInfo::selected(egui::accesskit::Role::RadioButton, true, selected, label)
+    });
+    response.clicked()
+}
+
+/// Host-owned appearance switch for token-aware apps. It changes the active
+/// palette without touching app runtime state.
+pub fn draw_theme_bar(
+    ui: &mut egui::Ui,
+    preference: &mut egui::ThemePreference,
+    mode: ThemeMode,
+) -> bool {
+    let palette = Palette::builtin(mode);
+    let token = |name: &str| {
+        rgb(palette
+            .get(name)
+            .unwrap_or_else(|| panic!("built-in color token `{name}` is missing")))
+    };
+    let mut changed = false;
+    egui::Panel::top("apex-appearance")
+        .frame(
+            egui::Frame::NONE
+                .fill(token("surface"))
+                .inner_margin(egui::Margin::symmetric(24, 6)),
+        )
+        .show_separator_line(false)
+        .show(ui, |ui| {
+            ui.set_min_width(ui.available_width());
+            ui.horizontal_centered(|ui| {
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new("APPEARANCE")
+                            .size(12.0)
+                            .color(token("text-muted")),
+                    )
+                    .selectable(false),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    for (option, label) in [
+                        (egui::ThemePreference::Dark, "Dark"),
+                        (egui::ThemePreference::Light, "Light"),
+                        (egui::ThemePreference::System, "System"),
+                    ] {
+                        if theme_choice(ui, label, &palette, *preference == option) {
+                            *preference = option;
+                            changed = true;
+                        }
+                    }
+                });
+            });
+            let rect = ui.min_rect();
+            ui.painter().hline(
+                rect.x_range(),
+                rect.bottom(),
+                egui::Stroke::new(1.0, token("border")),
+            );
+        });
+    changed
 }
 
 /// The first named child scene whose `when` bool is true.
@@ -97,6 +362,7 @@ pub fn draw_home(
     const GO_WIDTH: f32 = 76.0;
 
     let mut submitted = false;
+    let host_version = env!("CARGO_PKG_VERSION");
     egui::CentralPanel::no_frame()
         .frame(egui::Frame::NONE.fill(BACKGROUND))
         .show(ui, |ui| {
@@ -105,7 +371,7 @@ pub fn draw_home(
                 ui.label(egui::RichText::new("AppBrowser").size(44.0).color(TEXT));
                 ui.add_space(4.0);
                 ui.label(
-                    egui::RichText::new("APEX app runtime")
+                    egui::RichText::new(format!("APEX app runtime · v{host_version}"))
                         .size(18.0)
                         .color(MUTED),
                 );
@@ -201,7 +467,9 @@ pub fn draw_home(
                 );
                 ui.add_space(18.0);
                 ui.label(
-                    egui::RichText::new("AppBrowser.app · APEX prototype")
+                    egui::RichText::new(format!(
+                        "AppBrowser.app · APEX prototype · v{host_version}"
+                    ))
                         .size(13.0)
                         .color(MUTED),
                 );
@@ -525,28 +793,29 @@ pub fn draw_permission_review(
 fn draw_children(
     ui: &mut egui::Ui,
     children: &[LayoutNode],
-    formats: &Formats,
+    ctx: &ViewContext<'_>,
     runtime: &mut Runtime,
 ) {
     for child in children {
-        draw_node(ui, child, formats, runtime);
+        draw_node(ui, child, ctx, runtime);
     }
 }
 
-fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &mut Runtime) {
+fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtime: &mut Runtime) {
     match node.kind {
-        LayoutKind::Scene => draw_children(ui, &node.children, formats, runtime),
+        LayoutKind::Scene => draw_children(ui, &node.children, ctx, runtime),
         LayoutKind::Center => {
             let id = egui::Id::unique(("apex-center", node as *const LayoutNode as usize));
             egui::Area::new(id)
                 .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
                 .fade_in(false)
                 .show(ui.ctx(), |ui| {
-                    draw_children(ui, &node.children, formats, runtime);
+                    draw_children(ui, &node.children, ctx, runtime);
                 });
         }
         LayoutKind::Screen => {
             let screen_id = node as *const LayoutNode as usize;
+            let gutter = if ctx.themed { 24.0 } else { 32.0 };
             let header = node
                 .children
                 .iter()
@@ -558,58 +827,58 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
 
             if let Some(header) = header {
                 let mut frame = egui::Frame::NONE.inner_margin(egui::Margin {
-                    left: 32,
-                    right: 32,
-                    top: 26,
-                    bottom: 14,
+                    left: gutter as i8,
+                    right: gutter as i8,
+                    top: if ctx.themed { 22 } else { 26 },
+                    bottom: if ctx.themed { 12 } else { 14 },
                 });
                 if let Some(background) = header
                     .format
                     .as_deref()
-                    .and_then(|name| formats.get(name))
-                    .and_then(|format| format.background)
+                    .and_then(|name| ctx.get(name))
+                    .and_then(|format| ctx.background_color(Some(format)))
                 {
-                    frame = frame.fill(rgb(background));
+                    frame = frame.fill(background);
                 }
                 egui::Panel::top(egui::Id::unique(("apex-screen-header", screen_id)))
                     .frame(frame)
                     .show_separator_line(false)
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing.y = 4.0;
-                        draw_children(ui, &header.children, formats, runtime);
+                        draw_children(ui, &header.children, ctx, runtime);
                     });
             }
 
             if let Some(footer) = footer {
                 let mut frame = egui::Frame::NONE.inner_margin(egui::Margin {
-                    left: 32,
-                    right: 32,
-                    top: 14,
-                    bottom: 16,
+                    left: gutter as i8,
+                    right: gutter as i8,
+                    top: if ctx.themed { 12 } else { 14 },
+                    bottom: if ctx.themed { 14 } else { 16 },
                 });
                 if let Some(background) = footer
                     .format
                     .as_deref()
-                    .and_then(|name| formats.get(name))
-                    .and_then(|format| format.background)
+                    .and_then(|name| ctx.get(name))
+                    .and_then(|format| ctx.background_color(Some(format)))
                 {
-                    frame = frame.fill(rgb(background));
+                    frame = frame.fill(background);
                 }
                 egui::Panel::bottom(egui::Id::unique(("apex-screen-footer", screen_id)))
                     .frame(frame)
                     .show_separator_line(false)
                     .show(ui, |ui| {
                         ui.spacing_mut().item_spacing.y = 4.0;
-                        draw_children(ui, &footer.children, formats, runtime);
+                        draw_children(ui, &footer.children, ctx, runtime);
                     });
             }
 
             egui::CentralPanel::no_frame()
                 .frame(egui::Frame::NONE.inner_margin(egui::Margin {
-                    left: 32,
-                    right: 32,
-                    top: 14,
-                    bottom: 18,
+                    left: gutter as i8,
+                    right: gutter as i8,
+                    top: if ctx.themed { 16 } else { 14 },
+                    bottom: if ctx.themed { 24 } else { 18 },
                 }))
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 16.0;
@@ -620,14 +889,14 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
                             ui.spacing_mut().item_spacing.y = 16.0;
                             for child in &node.children {
                                 if !matches!(child.kind, LayoutKind::Header | LayoutKind::Footer) {
-                                    draw_node(ui, child, formats, runtime);
+                                    draw_node(ui, child, ctx, runtime);
                                 }
                             }
                         });
                 });
         }
         LayoutKind::Header | LayoutKind::Footer => {
-            draw_children(ui, &node.children, formats, runtime);
+            draw_children(ui, &node.children, ctx, runtime);
         }
         LayoutKind::Sides => {
             let runtime_cell = std::cell::RefCell::new(runtime);
@@ -637,11 +906,11 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
                 ui,
                 |ui| {
                     let mut runtime = runtime_cell.borrow_mut();
-                    draw_node(ui, left, formats, &mut runtime);
+                    draw_node(ui, left, ctx, &mut runtime);
                 },
                 |ui| {
                     let mut runtime = runtime_cell.borrow_mut();
-                    draw_node(ui, right, formats, &mut runtime);
+                    draw_node(ui, right, ctx, &mut runtime);
                 },
             );
         }
@@ -649,7 +918,7 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
             ui.scope(|ui| {
                 ui.spacing_mut().item_spacing.y = STACK_GAP;
                 ui.vertical_centered(|ui| {
-                    draw_children(ui, &node.children, formats, runtime);
+                    draw_children(ui, &node.children, ctx, runtime);
                 });
             });
         }
@@ -664,7 +933,7 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
                     ui.spacing_mut().item_spacing.x = ROW_GAP;
                     ui.columns(node.children.len(), |columns| {
                         for (column, child) in columns.iter_mut().zip(&node.children) {
-                            draw_node(column, child, formats, runtime);
+                            draw_node(column, child, ctx, runtime);
                         }
                     });
                 });
@@ -690,7 +959,7 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
                 egui::Layout::left_to_right(egui::Align::Center),
                 |ui| {
                     ui.spacing_mut().item_spacing.x = ROW_GAP;
-                    draw_children(ui, &node.children, formats, runtime);
+                    draw_children(ui, &node.children, ctx, runtime);
                 },
             );
             let measured = inner.response.rect.width();
@@ -700,16 +969,12 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
                 ui.ctx().request_repaint();
             }
         }
-        LayoutKind::Image => draw_image(ui, node, formats, runtime),
-        LayoutKind::Thumbnails => draw_thumbnails(ui, node, formats, runtime),
+        LayoutKind::Image => draw_image(ui, node, ctx, runtime),
+        LayoutKind::Thumbnails => draw_thumbnails(ui, node, ctx, runtime),
         LayoutKind::Label => {
-            let format = node.format.as_deref().and_then(|name| formats.get(name));
-            let color = format
-                .and_then(|format| format.color)
-                .unwrap_or(DEFAULT_COLOR);
-            let size = format
-                .and_then(|format| format.size)
-                .unwrap_or(DEFAULT_SIZE);
+            let format = node.format.as_deref().and_then(|name| ctx.get(name));
+            let color = ctx.text_color(format);
+            let size = ctx.size(format);
             let text = if let Some(binding) = &node.bind {
                 runtime
                     .value(binding)
@@ -719,26 +984,14 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
                 node.text.clone().unwrap_or_default()
             };
 
-            ui.add(
-                egui::Label::new(
-                    egui::RichText::new(text)
-                        .size(size as f32)
-                        .color(rgb(color)),
-                )
-                .selectable(false),
-            );
+            let mut rich = egui::RichText::new(text).size(size).color(color);
+            if let Some(weight) = format.and_then(|format| format.weight) {
+                rich = rich.variation("wght", weight as f32);
+            }
+            ui.add(egui::Label::new(rich).selectable(false));
         }
         LayoutKind::Button => {
-            let format = node.format.as_deref().and_then(|name| formats.get(name));
-            let color = format
-                .and_then(|format| format.color)
-                .unwrap_or(DEFAULT_COLOR);
-            let background = format
-                .and_then(|format| format.background)
-                .unwrap_or(DEFAULT_BUTTON_BACKGROUND);
-            let size = format
-                .and_then(|format| format.size)
-                .unwrap_or(DEFAULT_SIZE);
+            let format = node.format.as_deref().and_then(|name| ctx.get(name));
             let text = if let Some(binding) = &node.bind {
                 runtime
                     .value(binding)
@@ -751,34 +1004,50 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
                 .enabled
                 .as_deref()
                 .is_none_or(|binding| matches!(runtime.value(binding), Some(Value::Bool(true))));
-            let width = if node.fill.as_deref() == Some("true") {
-                ui.available_width().max(92.0)
+            let clicked = if ctx.themed {
+                draw_themed_button(ui, node, ctx, &text, format, enabled)
             } else {
-                92.0
-            };
-            let height = if node.square.as_deref() == Some("true") {
-                width
-            } else {
-                42.0
+                let color = format
+                    .and_then(|format| format.color.as_ref())
+                    .and_then(|spec| ctx.palette.resolve(spec))
+                    .unwrap_or(DEFAULT_COLOR);
+                let background = format
+                    .and_then(|format| format.background.as_ref())
+                    .and_then(|spec| ctx.palette.resolve(spec))
+                    .unwrap_or(DEFAULT_BUTTON_BACKGROUND);
+                let size = format
+                    .and_then(|format| format.size)
+                    .unwrap_or(DEFAULT_SIZE);
+                let width = if node.fill.as_deref() == Some("true") {
+                    ui.available_width().max(92.0)
+                } else {
+                    92.0
+                };
+                let height = if node.square.as_deref() == Some("true") {
+                    width
+                } else {
+                    42.0
+                };
+
+                let button = egui::Button::new(
+                    egui::RichText::new(text.as_str())
+                        .size(size as f32)
+                        .color(rgb(color)),
+                )
+                .fill(rgb(background))
+                .min_size(egui::vec2(width, height));
+                let button = if node.square.as_deref() == Some("true") {
+                    button
+                        .left_text(egui::Atom::grow())
+                        .right_text(egui::Atom::grow())
+                } else {
+                    button
+                };
+
+                ui.add_enabled(enabled, button).clicked()
             };
 
-            let button = egui::Button::new(
-                egui::RichText::new(text.as_str())
-                    .size(size as f32)
-                    .color(rgb(color)),
-            )
-            .fill(rgb(background))
-            .min_size(egui::vec2(width, height));
-            let button = if node.square.as_deref() == Some("true") {
-                button
-                    .left_text(egui::Atom::grow())
-                    .right_text(egui::Atom::grow())
-            } else {
-                button
-            };
-
-            let response = ui.add_enabled(enabled, button);
-            if response.clicked()
+            if clicked
                 && let Some(action) = &node.action
                 && let Err(error) = runtime.perform(action)
             {
@@ -786,17 +1055,28 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
             }
         }
         LayoutKind::TextField => {
-            let format = node.format.as_deref().and_then(|name| formats.get(name));
-            let color = format
-                .and_then(|format| format.color)
-                .unwrap_or(DEFAULT_COLOR);
-            let background = format
-                .and_then(|format| format.background)
-                .unwrap_or(DEFAULT_BUTTON_BACKGROUND);
-            let size = format
-                .and_then(|format| format.size)
-                .unwrap_or(DEFAULT_SIZE);
+            let format = node.format.as_deref().and_then(|name| ctx.get(name));
+            let color = ctx.text_color(format);
+            let background = ctx.background_color(format).unwrap_or_else(|| {
+                if ctx.themed {
+                    ctx.token("surface")
+                } else {
+                    rgb(DEFAULT_BUTTON_BACKGROUND)
+                }
+            });
+            let size = ctx.size(format);
+            let enabled = node
+                .enabled
+                .as_deref()
+                .is_none_or(|binding| matches!(runtime.value(binding), Some(Value::Bool(true))));
             let hint = node.placeholder.clone().unwrap_or_default();
+            let hint: egui::WidgetText = if ctx.themed {
+                egui::RichText::new(hint)
+                    .color(ctx.token("text-muted"))
+                    .into()
+            } else {
+                hint.into()
+            };
             let desired_width = if node.fill.as_deref() == Some("true") {
                 (ui.available_width() - 104.0).max(160.0)
             } else {
@@ -810,13 +1090,51 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
                 let response = ui.add(
                     egui::TextEdit::singleline(text)
                         .hint_text(hint)
-                        .font(egui::FontId::proportional(size as f32))
-                        .text_color(rgb(color))
-                        .background_color(rgb(background))
+                        .font(egui::FontId::proportional(size))
+                        .text_color(if ctx.themed && !enabled {
+                            ctx.token("disabled-text")
+                        } else {
+                            color
+                        })
+                        .background_color(if ctx.themed && !enabled {
+                            ctx.token("disabled-surface")
+                        } else {
+                            background
+                        })
+                        .interactive(enabled)
                         .desired_width(desired_width)
-                        .min_size(egui::vec2(0.0, ROW_HEIGHT))
+                        .min_size(egui::vec2(
+                            0.0,
+                            if ctx.themed {
+                                THEMED_CONTROL_HEIGHT - 16.0
+                            } else {
+                                ROW_HEIGHT
+                            },
+                        ))
                         .margin(egui::Margin::symmetric(12, 8)),
                 );
+                if ctx.themed {
+                    let radius = egui::CornerRadius::same(THEMED_CONTROL_RADIUS);
+                    let border = if enabled {
+                        ctx.token("border-strong")
+                    } else {
+                        ctx.token("border")
+                    };
+                    ui.painter().rect_stroke(
+                        response.rect,
+                        radius,
+                        egui::Stroke::new(1.0, border),
+                        egui::StrokeKind::Inside,
+                    );
+                    if enabled && response.has_focus() {
+                        ui.painter().rect_stroke(
+                            response.rect.expand(2.0),
+                            egui::CornerRadius::same(THEMED_CONTROL_RADIUS + 2),
+                            egui::Stroke::new(2.0, ctx.token("focus-ring")),
+                            egui::StrokeKind::Outside,
+                        );
+                    }
+                }
                 if response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
                     submitted = true;
                     response.request_focus();
@@ -831,13 +1149,9 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
             }
         }
         LayoutKind::List => {
-            let format = node.format.as_deref().and_then(|name| formats.get(name));
-            let color = format
-                .and_then(|format| format.color)
-                .unwrap_or(DEFAULT_COLOR);
-            let size = format
-                .and_then(|format| format.size)
-                .unwrap_or(DEFAULT_SIZE);
+            let format = node.format.as_deref().and_then(|name| ctx.get(name));
+            let color = ctx.text_color(format);
+            let size = ctx.size(format);
 
             let items: Vec<String> = match node
                 .bind
@@ -867,18 +1181,27 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
                     ui.set_min_width(LIST_WIDTH);
                     ui.spacing_mut().item_spacing.y = 4.0;
                     egui::ScrollArea::vertical()
+                        .id_salt(("apex-list-scroll", node as *const LayoutNode as usize))
                         .max_height(LIST_MAX_HEIGHT)
                         .auto_shrink([false, true])
                         .show(ui, |ui| {
                             if items.is_empty() {
-                                let muted =
-                                    Color32::from_rgba_unmultiplied(color.r, color.g, color.b, 150);
+                                let muted = if ctx.themed {
+                                    ctx.token("text-muted")
+                                } else {
+                                    Color32::from_rgba_unmultiplied(
+                                        color.r(),
+                                        color.g(),
+                                        color.b(),
+                                        150,
+                                    )
+                                };
                                 ui.add(
                                     egui::Label::new(
                                         egui::RichText::new(
                                             node.empty.as_deref().unwrap_or("No tasks yet."),
                                         )
-                                        .size((size.saturating_sub(4)).max(12) as f32)
+                                        .size((size - 4.0).max(12.0))
                                         .color(muted),
                                     )
                                     .selectable(false),
@@ -886,11 +1209,14 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
                             } else {
                                 for (index, item) in items.iter().enumerate() {
                                     let is_selected = selected == index as i64;
+                                    let text_color = if ctx.themed && is_selected {
+                                        ctx.token("selection-text")
+                                    } else {
+                                        color
+                                    };
                                     let row = egui::Button::selectable(
                                         is_selected,
-                                        egui::RichText::new(item)
-                                            .size(size as f32)
-                                            .color(rgb(color)),
+                                        egui::RichText::new(item).size(size).color(text_color),
                                     )
                                     .min_size(egui::vec2(LIST_WIDTH, LIST_ROW_HEIGHT));
                                     if ui.add(row).clicked() {
@@ -912,13 +1238,9 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
             }
         }
         LayoutKind::Checklist => {
-            let format = node.format.as_deref().and_then(|name| formats.get(name));
-            let color = format
-                .and_then(|format| format.color)
-                .unwrap_or(DEFAULT_COLOR);
-            let size = format
-                .and_then(|format| format.size)
-                .unwrap_or(DEFAULT_SIZE);
+            let format = node.format.as_deref().and_then(|name| ctx.get(name));
+            let color = ctx.text_color(format);
+            let size = ctx.size(format);
 
             let items: Vec<String> = match node
                 .bind
@@ -1020,18 +1342,27 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
                     ui.set_min_width(LIST_WIDTH);
                     ui.spacing_mut().item_spacing.y = 4.0;
                     egui::ScrollArea::vertical()
+                        .id_salt(("apex-checklist-scroll", node as *const LayoutNode as usize))
                         .max_height(LIST_MAX_HEIGHT)
                         .auto_shrink([false, true])
                         .show(ui, |ui| {
                             if items.is_empty() {
-                                let muted =
-                                    Color32::from_rgba_unmultiplied(color.r, color.g, color.b, 150);
+                                let muted = if ctx.themed {
+                                    ctx.token("text-muted")
+                                } else {
+                                    Color32::from_rgba_unmultiplied(
+                                        color.r(),
+                                        color.g(),
+                                        color.b(),
+                                        150,
+                                    )
+                                };
                                 ui.add(
                                     egui::Label::new(
                                         egui::RichText::new(
                                             node.empty.as_deref().unwrap_or("No tasks yet."),
                                         )
-                                        .size((size.saturating_sub(4)).max(12) as f32)
+                                        .size((size - 4.0).max(12.0))
                                         .color(muted),
                                     )
                                     .selectable(false),
@@ -1049,9 +1380,15 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
                                             focus_requested = true;
                                         }
 
-                                        let mut text = egui::RichText::new(item)
-                                            .size(size as f32)
-                                            .color(rgb(color));
+                                        let text_color = if ctx.themed && is_selected {
+                                            ctx.token("selection-text")
+                                        } else if ctx.themed && checked {
+                                            ctx.token("text-muted")
+                                        } else {
+                                            color
+                                        };
+                                        let mut text =
+                                            egui::RichText::new(item).size(size).color(text_color);
                                         if checked {
                                             text = text.strikethrough();
                                         }
@@ -1104,16 +1441,163 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
                 ui.ctx().request_repaint();
             }
         }
-        LayoutKind::Table => draw_table(ui, node, formats, runtime),
-        LayoutKind::DataTable => draw_datatable(ui, node, formats, runtime),
+        LayoutKind::Table => draw_table(ui, node, ctx, runtime),
+        LayoutKind::DataTable => draw_datatable(ui, node, ctx, runtime),
     }
 }
 
-fn draw_thumbnails(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &mut Runtime) {
-    let format = node.format.as_deref().and_then(|name| formats.get(name));
-    let color = format
-        .and_then(|format| format.color)
-        .unwrap_or(DEFAULT_COLOR);
+fn themed_button_colors(
+    ctx: &ViewContext<'_>,
+    role: ControlRole,
+    enabled: bool,
+    hovered: bool,
+    pressed: bool,
+) -> (Color32, Color32, Color32) {
+    if !enabled {
+        let surface = ctx.token("disabled-surface");
+        return (surface, surface, ctx.token("disabled-text"));
+    }
+    match role {
+        ControlRole::Primary => {
+            let fill = if pressed {
+                ctx.token("accent-pressed")
+            } else if hovered {
+                ctx.token("accent-hover")
+            } else {
+                ctx.token("accent")
+            };
+            (fill, fill, ctx.token("on-accent"))
+        }
+        ControlRole::Secondary => {
+            let fill = if pressed {
+                ctx.token("selection")
+            } else if hovered {
+                ctx.token("surface-muted")
+            } else {
+                ctx.token("surface")
+            };
+            (fill, ctx.token("border-strong"), ctx.token("text"))
+        }
+        ControlRole::Quiet => {
+            let fill = if pressed {
+                ctx.token("selection")
+            } else if hovered {
+                ctx.token("accent-subtle")
+            } else {
+                Color32::TRANSPARENT
+            };
+            (fill, Color32::TRANSPARENT, ctx.token("accent-text"))
+        }
+        ControlRole::Destructive => {
+            let fill = if pressed {
+                ctx.token("danger-pressed")
+            } else if hovered {
+                ctx.token("danger-hover")
+            } else {
+                ctx.token("danger-solid")
+            };
+            (fill, fill, ctx.token("on-danger"))
+        }
+    }
+}
+
+/// A themed button owns all of its interaction states: role colors, a
+/// controlled hover/pressed recipe, explicit disabled colors, and a focus ring.
+/// It keeps the same click, keyboard activation, and accessibility semantics as
+/// the legacy egui button.
+fn draw_themed_button(
+    ui: &mut egui::Ui,
+    node: &LayoutNode,
+    ctx: &ViewContext<'_>,
+    text: &str,
+    format: Option<&FormatDef>,
+    enabled: bool,
+) -> bool {
+    let role = format
+        .and_then(|format| format.role)
+        .unwrap_or(ControlRole::Secondary);
+    let size = ctx.size(format);
+    let font = egui::FontId::proportional(size);
+    let weight = format.and_then(|format| format.weight);
+    let radius = egui::CornerRadius::same(THEMED_CONTROL_RADIUS);
+    let mut probe_job = egui::text::LayoutJob::simple(
+        text.to_owned(),
+        font.clone(),
+        ctx.token("text"),
+        f32::INFINITY,
+    );
+    if let Some(weight) = weight {
+        probe_job.sections[0]
+            .format
+            .coords
+            .push("wght", weight as f32);
+    }
+    let probe = ui.painter().layout_job(probe_job);
+    let square = node.square.as_deref() == Some("true");
+    let width = if square {
+        THEMED_BUTTON_HEIGHT
+    } else if node.fill.as_deref() == Some("true") {
+        ui.available_width().max(92.0)
+    } else {
+        (probe.size().x + 32.0).max(88.0)
+    };
+    let sense = if enabled {
+        egui::Sense::click()
+    } else {
+        egui::Sense::hover()
+    };
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, THEMED_BUTTON_HEIGHT), sense);
+    let hovered = enabled && response.hovered();
+    let pressed = enabled && response.is_pointer_button_down_on();
+    let activated = enabled && response.clicked();
+    if activated {
+        response.request_focus();
+    }
+    let (fill, border, text_color) = themed_button_colors(ctx, role, enabled, hovered, pressed);
+
+    let painter = ui.painter();
+    if fill != Color32::TRANSPARENT {
+        painter.rect_filled(rect, radius, fill);
+    }
+    if border != Color32::TRANSPARENT {
+        painter.rect_stroke(
+            rect,
+            radius,
+            egui::Stroke::new(1.0, border),
+            egui::StrokeKind::Inside,
+        );
+    }
+    let mut job = egui::text::LayoutJob::simple(text.to_owned(), font, text_color, f32::INFINITY);
+    if let Some(weight) = weight {
+        job.sections[0].format.coords.push("wght", weight as f32);
+    }
+    let galley = painter.layout_job(job);
+    let pos = rect.center() - galley.size() * 0.5;
+    painter.galley(pos, galley, text_color);
+    if enabled && (response.has_focus() || activated) {
+        painter.rect_stroke(
+            rect.expand(2.0),
+            egui::CornerRadius::same(THEMED_CONTROL_RADIUS + 2),
+            egui::Stroke::new(2.0, ctx.token("focus-ring")),
+            egui::StrokeKind::Outside,
+        );
+    }
+    if hovered {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    response
+        .widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Button, enabled, text));
+    activated
+}
+
+fn draw_thumbnails(
+    ui: &mut egui::Ui,
+    node: &LayoutNode,
+    ctx: &ViewContext<'_>,
+    runtime: &mut Runtime,
+) {
+    let format = node.format.as_deref().and_then(|name| ctx.get(name));
+    let color = ctx.text_color(format);
     let binding = node
         .bindings
         .as_deref()
@@ -1138,7 +1622,7 @@ fn draw_thumbnails(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runt
         .and_then(|name| runtime.int(name))
         .unwrap_or(-1);
     if paths.is_empty() {
-        ui.colored_label(rgb(color), node.empty.as_deref().unwrap_or("No photos."));
+        ui.colored_label(color, node.empty.as_deref().unwrap_or("No photos."));
         return;
     }
     let mut clicked: Option<usize> = None;
@@ -1172,7 +1656,7 @@ fn draw_thumbnails(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runt
                         )
                     }
                     Err(_) => {
-                        ui.colored_label(rgb(color), "Could not decode thumbnail");
+                        ui.colored_label(color, "Could not decode thumbnail");
                         ui.allocate_response(egui::vec2(160.0, 108.0), egui::Sense::click())
                     }
                 };
@@ -1180,14 +1664,21 @@ fn draw_thumbnails(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runt
                     ui.painter().rect_stroke(
                         response.rect.expand(2.0),
                         4.0,
-                        egui::Stroke::new(2.0, rgb(color)),
+                        egui::Stroke::new(
+                            2.0,
+                            if ctx.themed {
+                                ctx.token("accent")
+                            } else {
+                                color
+                            },
+                        ),
                         egui::StrokeKind::Outside,
                     );
                 }
                 if response.clicked() {
                     clicked = Some(index);
                 }
-                ui.label(egui::RichText::new(label).size(11.0).color(rgb(color)));
+                ui.label(egui::RichText::new(label).size(11.0).color(color));
             });
         }
     });
@@ -1199,21 +1690,17 @@ fn draw_thumbnails(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runt
     }
 }
 
-fn draw_image(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &Runtime) {
+fn draw_image(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtime: &Runtime) {
     let path = node
         .bind
         .as_deref()
         .and_then(|name| runtime.value(name))
         .and_then(Value::display_text)
         .unwrap_or_default();
-    let color = node
-        .format
-        .as_deref()
-        .and_then(|name| formats.get(name))
-        .and_then(|format| format.color)
-        .unwrap_or(DEFAULT_COLOR);
+    let format = node.format.as_deref().and_then(|name| ctx.get(name));
+    let color = ctx.text_color(format);
     if path.is_empty() {
-        ui.label(egui::RichText::new("No photo selected.").color(rgb(color)));
+        ui.label(egui::RichText::new("No photo selected.").color(color));
         return;
     }
     let zoom_id = ui.make_persistent_id(("gallery-image-zoom", node as *const LayoutNode as usize));
@@ -1226,7 +1713,7 @@ fn draw_image(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: 
     let decoded = match image::open(&path) {
         Ok(image) => image,
         Err(error) => {
-            ui.colored_label(rgb(color), format!("Could not decode image: {error}"));
+            ui.colored_label(color, format!("Could not decode image: {error}"));
             return;
         }
     };
@@ -1284,14 +1771,18 @@ fn draw_image(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: 
         });
 }
 
-fn draw_datatable(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &mut Runtime) {
-    let format = node.format.as_deref().and_then(|name| formats.get(name));
-    let color = format
-        .and_then(|format| format.color)
-        .unwrap_or(DEFAULT_COLOR);
-    let size = format
-        .and_then(|format| format.size)
-        .unwrap_or(DEFAULT_SIZE);
+fn draw_datatable(
+    ui: &mut egui::Ui,
+    node: &LayoutNode,
+    ctx: &ViewContext<'_>,
+    runtime: &mut Runtime,
+) {
+    let format = node.format.as_deref().and_then(|name| ctx.get(name));
+    let color = ctx.text_color(format);
+    let size = ctx.size(format);
+    if ctx.themed {
+        return draw_themed_datatable(ui, node, ctx, runtime);
+    }
     let headers: Vec<&str> = node
         .headers
         .as_deref()
@@ -1332,9 +1823,12 @@ fn draw_datatable(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runti
     if row_count == 0 {
         ui.label(
             egui::RichText::new(node.empty.as_deref().unwrap_or("No rows yet."))
-                .size((size.saturating_sub(4)).max(12) as f32)
+                .size((size - 4.0).max(12.0))
                 .color(Color32::from_rgba_unmultiplied(
-                    color.r, color.g, color.b, 150,
+                    color.r(),
+                    color.g(),
+                    color.b(),
+                    150,
                 )),
         );
         return;
@@ -1429,8 +1923,8 @@ fn draw_datatable(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runti
                                     egui::Label::new(
                                         egui::RichText::new(*header)
                                             .strong()
-                                            .size((size as f32 * 0.78).max(12.0))
-                                            .color(rgb(color)),
+                                            .size((size * 0.78).max(12.0))
+                                            .color(color),
                                     )
                                     .selectable(false),
                                 );
@@ -1459,8 +1953,8 @@ fn draw_datatable(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runti
                                             egui::RichText::new(
                                                 column.get(index).map(String::as_str).unwrap_or(""),
                                             )
-                                            .size(size as f32)
-                                            .color(rgb(color)),
+                                            .size(size)
+                                            .color(color),
                                         )
                                         .selectable(false),
                                     );
@@ -1512,9 +2006,7 @@ fn draw_datatable(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runti
                     let response = ui.add(
                         egui::Button::selectable(
                             selected == index as i64,
-                            egui::RichText::new(text)
-                                .size(size as f32)
-                                .color(rgb(color)),
+                            egui::RichText::new(text).size(size).color(color),
                         )
                         .min_size(egui::vec2(ui.available_width(), 0.0)),
                     );
@@ -1552,17 +2044,439 @@ fn draw_datatable(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runti
     }
 }
 
-fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &mut Runtime) {
-    let format = node.format.as_deref().and_then(|name| formats.get(name));
-    let color = format
-        .and_then(|format| format.color)
-        .unwrap_or(DEFAULT_COLOR);
-    let size = format
-        .and_then(|format| format.size)
-        .unwrap_or(DEFAULT_SIZE);
-    let background = format
-        .and_then(|format| format.background)
-        .unwrap_or(DEFAULT_BUTTON_BACKGROUND);
+fn draw_themed_datatable(
+    ui: &mut egui::Ui,
+    node: &LayoutNode,
+    ctx: &ViewContext<'_>,
+    runtime: &mut Runtime,
+) {
+    let format = node.format.as_deref().and_then(|name| ctx.get(name));
+    let text = ctx.text_color(format);
+    let size = ctx.size(format);
+    let headers: Vec<&str> = node
+        .headers
+        .as_deref()
+        .unwrap_or_default()
+        .split('|')
+        .map(str::trim)
+        .filter(|header| !header.is_empty())
+        .collect();
+    let bindings: Vec<&str> = node
+        .bindings
+        .as_deref()
+        .unwrap_or_default()
+        .split('|')
+        .map(str::trim)
+        .filter(|binding| !binding.is_empty())
+        .collect();
+    let columns: Vec<Vec<String>> = bindings
+        .iter()
+        .map(|binding| match runtime.value(binding) {
+            Some(Value::List(values)) => values
+                .iter()
+                .filter_map(|value| match value {
+                    Value::Text(text) => Some(text.clone()),
+                    _ => None,
+                })
+                .collect(),
+            _ => Vec::new(),
+        })
+        .collect();
+    let row_count = columns.iter().map(Vec::len).min().unwrap_or(0);
+
+    if row_count == 0 {
+        egui::Frame::NONE
+            .fill(ctx.token("surface-muted"))
+            .corner_radius(12)
+            .inner_margin(egui::Margin::symmetric(16, 14))
+            .show(ui, |ui| {
+                ui.label(
+                    egui::RichText::new(node.empty.as_deref().unwrap_or("No rows yet."))
+                        .size(size)
+                        .color(ctx.token("text-muted")),
+                );
+            });
+        return;
+    }
+
+    let mut selected = node
+        .select
+        .as_deref()
+        .and_then(|name| runtime.int(name))
+        .unwrap_or(-1);
+    let mut new_selection = None;
+    let mut activate_requested = false;
+    let mut focus_requested = false;
+    let mut moved_with_keyboard = false;
+    let wide = ui.available_width() >= 640.0;
+    let focus_id =
+        ui.make_persistent_id(("apex-datatable-themed", node as *const LayoutNode as usize));
+
+    if wide {
+        let _focus_anchor = ui.interact(
+            ui.available_rect_before_wrap(),
+            focus_id,
+            egui::Sense::focusable_noninteractive(),
+        );
+        if ui.memory(|memory| memory.has_focus(focus_id)) {
+            ui.memory_mut(|memory| {
+                memory.set_focus_lock_filter(
+                    focus_id,
+                    egui::EventFilter {
+                        vertical_arrows: true,
+                        ..Default::default()
+                    },
+                );
+            });
+            let (down, up, home, end, page_up, page_down, activate) = ui.input(|input| {
+                (
+                    input.key_pressed(egui::Key::ArrowDown),
+                    input.key_pressed(egui::Key::ArrowUp),
+                    input.key_pressed(egui::Key::Home),
+                    input.key_pressed(egui::Key::End),
+                    input.key_pressed(egui::Key::PageUp),
+                    input.key_pressed(egui::Key::PageDown),
+                    input.key_pressed(egui::Key::Enter),
+                )
+            });
+            let last = row_count as i64 - 1;
+            let page = 10i64;
+            if down || up || home || end || page_up || page_down {
+                let target = if down {
+                    if selected < 0 {
+                        0
+                    } else {
+                        (selected + 1).min(last)
+                    }
+                } else if up {
+                    if selected < 0 {
+                        last
+                    } else {
+                        (selected - 1).max(0)
+                    }
+                } else if home {
+                    0
+                } else if end {
+                    last
+                } else if page_down {
+                    if selected < 0 {
+                        0
+                    } else {
+                        (selected + page).min(last)
+                    }
+                } else if selected < 0 {
+                    last
+                } else {
+                    (selected - page).max(0)
+                };
+                if target != selected || selected < 0 {
+                    selected = target;
+                    new_selection = Some(target);
+                    moved_with_keyboard = true;
+                }
+            }
+            if activate && selected >= 0 && (selected as usize) < row_count {
+                activate_requested = true;
+            }
+        }
+    }
+
+    let focused = wide && ui.memory(|memory| memory.has_focus(focus_id));
+    let border = ctx.token("border");
+    let selection_bg = ctx.token("selection");
+    let selection_text = ctx.token("selection-text");
+    let hover_layer = if ctx.mode == ThemeMode::Dark {
+        Color32::from_white_alpha(10)
+    } else {
+        Color32::from_black_alpha(9)
+    };
+    let pressed_layer = if ctx.mode == ThemeMode::Dark {
+        Color32::from_white_alpha(22)
+    } else {
+        Color32::from_black_alpha(18)
+    };
+    let card_radius = egui::CornerRadius::same(12);
+    let card = egui::Frame::NONE
+        .fill(ctx.token("surface"))
+        .stroke(egui::Stroke::new(1.0, border))
+        .corner_radius(card_radius)
+        .inner_margin(egui::Margin::same(0))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.spacing_mut().item_spacing.y = 0.0;
+            if wide {
+                let total_width = ui.available_width();
+                let usable_width = (total_width - 32.0).max(0.0);
+                let cell_width = usable_width / headers.len().max(1) as f32;
+                let header_frame = egui::Frame::NONE
+                    .fill(ctx.token("surface-muted"))
+                    .corner_radius(egui::CornerRadius {
+                        nw: 12,
+                        ne: 12,
+                        sw: 0,
+                        se: 0,
+                    })
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.x = 0.0;
+                        let response = ui.allocate_ui_with_layout(
+                            egui::vec2(total_width, 38.0),
+                            egui::Layout::left_to_right(egui::Align::Center),
+                            |ui| {
+                                ui.set_min_width(total_width);
+                                ui.add_space(16.0);
+                                for header in &headers {
+                                    ui.allocate_ui_with_layout(
+                                        egui::vec2(cell_width, 38.0),
+                                        egui::Layout::left_to_right(egui::Align::Center),
+                                        |ui| {
+                                            ui.set_min_size(egui::vec2(cell_width, 38.0));
+                                            ui.add(
+                                                egui::Label::new(
+                                                    egui::RichText::new(*header)
+                                                        .strong()
+                                                        .size((size * 0.78).max(12.0))
+                                                        .color(ctx.token("text-muted")),
+                                                )
+                                                .truncate()
+                                                .selectable(false),
+                                            );
+                                        },
+                                    );
+                                }
+                            },
+                        );
+                        response.response
+                    });
+                ui.painter().hline(
+                    header_frame.response.rect.x_range(),
+                    header_frame.response.rect.bottom(),
+                    egui::Stroke::new(1.0, border),
+                );
+
+                egui::ScrollArea::vertical()
+                    .id_salt((
+                        "apex-datatable-themed-scroll",
+                        node as *const LayoutNode as usize,
+                    ))
+                    .max_height(336.0)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        ui.set_min_width(total_width);
+                        ui.spacing_mut().item_spacing.y = 0.0;
+                        for index in 0..row_count {
+                            let is_selected = selected == index as i64;
+                            let row_fill = if is_selected {
+                                selection_bg
+                            } else {
+                                Color32::TRANSPARENT
+                            };
+                            let row_text = if is_selected { selection_text } else { text };
+                            let row = egui::Frame::NONE.fill(row_fill).show(ui, |ui| {
+                                ui.spacing_mut().item_spacing.x = 0.0;
+                                let response = ui.allocate_ui_with_layout(
+                                    egui::vec2(total_width, 42.0),
+                                    egui::Layout::left_to_right(egui::Align::Center),
+                                    |ui| {
+                                        ui.set_min_width(total_width);
+                                        ui.add_space(16.0);
+                                        for column in &columns {
+                                            ui.allocate_ui_with_layout(
+                                                egui::vec2(cell_width, 42.0),
+                                                egui::Layout::left_to_right(egui::Align::Center),
+                                                |ui| {
+                                                    ui.set_min_size(egui::vec2(cell_width, 42.0));
+                                                    ui.add(
+                                                        egui::Label::new(
+                                                            egui::RichText::new(
+                                                                column
+                                                                    .get(index)
+                                                                    .map(String::as_str)
+                                                                    .unwrap_or(""),
+                                                            )
+                                                            .size(size)
+                                                            .color(row_text),
+                                                        )
+                                                        .truncate()
+                                                        .selectable(false),
+                                                    );
+                                                },
+                                            );
+                                        }
+                                    },
+                                );
+                                response.response
+                            });
+                            let response = row.response.interact(egui::Sense::click());
+                            let rect = response.rect;
+                            if response.is_pointer_button_down_on() {
+                                ui.painter().rect_filled(rect, 0.0, pressed_layer);
+                            } else if response.hovered() && !is_selected {
+                                ui.painter().rect_filled(rect, 0.0, hover_layer);
+                            }
+                            if is_selected {
+                                ui.painter().rect_filled(
+                                    egui::Rect::from_min_size(
+                                        rect.left_top() + egui::vec2(6.0, 9.0),
+                                        egui::vec2(3.0, (rect.height() - 18.0).max(0.0)),
+                                    ),
+                                    2.0,
+                                    ctx.token("accent"),
+                                );
+                            }
+                            ui.painter().hline(
+                                rect.x_range(),
+                                rect.bottom(),
+                                egui::Stroke::new(1.0, border),
+                            );
+                            let readable = headers
+                                .iter()
+                                .zip(&columns)
+                                .map(|(header, column)| {
+                                    format!(
+                                        "{header}: {}",
+                                        column.get(index).map(String::as_str).unwrap_or("")
+                                    )
+                                })
+                                .collect::<Vec<_>>()
+                                .join(" · ");
+                            response.widget_info(|| {
+                                egui::WidgetInfo::selected(
+                                    egui::accesskit::Role::Row,
+                                    true,
+                                    is_selected,
+                                    readable.clone(),
+                                )
+                            });
+                            if response.clicked() {
+                                new_selection = Some(index as i64);
+                                moved_with_keyboard = false;
+                                focus_requested = true;
+                            }
+                            if moved_with_keyboard && is_selected {
+                                response.scroll_to_me(Some(egui::Align::Center));
+                            }
+                        }
+                    });
+            } else {
+                egui::ScrollArea::vertical()
+                    .id_salt((
+                        "apex-datatable-themed-cards",
+                        node as *const LayoutNode as usize,
+                    ))
+                    .max_height(420.0)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 8.0;
+                        for index in 0..row_count {
+                            let is_selected = selected == index as i64;
+                            let mut frame = egui::Frame::NONE
+                                .fill(if is_selected {
+                                    selection_bg
+                                } else {
+                                    ctx.token("surface")
+                                })
+                                .corner_radius(THEMED_CONTROL_RADIUS)
+                                .stroke(egui::Stroke::new(1.0, border))
+                                .inner_margin(egui::Margin::symmetric(12, 10));
+                            if is_selected {
+                                frame = frame.stroke(egui::Stroke::new(1.0, ctx.token("accent")));
+                            }
+                            let card = frame.show(ui, |ui| {
+                                ui.set_min_width(ui.available_width());
+                                ui.vertical(|ui| {
+                                    for (header, column) in headers.iter().zip(&columns) {
+                                        ui.horizontal(|ui| {
+                                            ui.add_sized(
+                                                egui::vec2(96.0, 22.0),
+                                                egui::Label::new(
+                                                    egui::RichText::new(*header).size(12.0).color(
+                                                        if is_selected {
+                                                            selection_text
+                                                        } else {
+                                                            ctx.token("text-muted")
+                                                        },
+                                                    ),
+                                                )
+                                                .selectable(false),
+                                            );
+                                            ui.add(
+                                                egui::Label::new(
+                                                    egui::RichText::new(
+                                                        column
+                                                            .get(index)
+                                                            .map(String::as_str)
+                                                            .unwrap_or(""),
+                                                    )
+                                                    .size(size)
+                                                    .color(if is_selected {
+                                                        selection_text
+                                                    } else {
+                                                        text
+                                                    }),
+                                                )
+                                                .selectable(false),
+                                            );
+                                        });
+                                    }
+                                });
+                            });
+                            let response = card.response.interact(egui::Sense::click());
+                            if response.clicked() {
+                                new_selection = Some(index as i64);
+                                focus_requested = true;
+                            }
+                        }
+                    });
+            }
+        });
+
+    if focused {
+        ui.painter().rect_stroke(
+            card.response.rect.expand(2.0),
+            egui::CornerRadius::same(14),
+            egui::Stroke::new(2.0, ctx.token("focus-ring")),
+            egui::StrokeKind::Outside,
+        );
+    }
+
+    if let Some(index) = new_selection
+        && let Some(select) = &node.select
+    {
+        if let Err(error) = runtime.set_int(select, index) {
+            eprintln!("apex-appbrowser: cannot select datatable row: {error:#}");
+        }
+        if let Some(action) = &node.onselect
+            && let Err(error) = runtime.perform(action)
+        {
+            eprintln!("apex-appbrowser: action `{action}` failed: {error:#}");
+        }
+        ui.ctx().request_repaint();
+    }
+    if activate_requested
+        && let Some(action) = &node.action
+        && let Err(error) = runtime.perform(action)
+    {
+        eprintln!("apex-appbrowser: action `{action}` failed: {error:#}");
+    }
+    if focus_requested {
+        ui.memory_mut(|memory| memory.request_focus(focus_id));
+    }
+    if new_selection.is_some() || activate_requested || focus_requested {
+        ui.ctx().request_repaint();
+    }
+}
+
+fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtime: &mut Runtime) {
+    let format = node.format.as_deref().and_then(|name| ctx.get(name));
+    let color = ctx.text_color(format);
+    let size = ctx.size(format);
+    let background = ctx.background_color(format).unwrap_or_else(|| {
+        if ctx.themed {
+            ctx.token("surface")
+        } else {
+            rgb(DEFAULT_BUTTON_BACKGROUND)
+        }
+    });
 
     let items: Vec<String> = match node
         .bind
@@ -1669,10 +2583,14 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: 
 
     let available_width = ui.available_width();
     let available_height = ui.available_height().max(160.0);
-    let card_border = Color32::from_rgb(0x19, 0x2c, 0x43);
+    let card_border = if ctx.themed {
+        ctx.token("border")
+    } else {
+        Color32::from_rgb(0x19, 0x2c, 0x43)
+    };
     let card = egui::Frame::NONE
-        .fill(rgb(background))
-        .corner_radius(18)
+        .fill(background)
+        .corner_radius(if ctx.themed { 12 } else { 18 })
         .stroke(egui::Stroke::new(1.0, card_border))
         .inner_margin(egui::Margin {
             left: 8,
@@ -1684,7 +2602,11 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: 
     card.show(ui, |ui| {
         ui.set_min_width((available_width - 16.0).max(0.0));
         ui.set_min_height((available_height - 16.0).max(0.0));
-        let header_color = Color32::from_rgb(0x6e, 0x86, 0xa3);
+        let header_color = if ctx.themed {
+            ctx.token("text-muted")
+        } else {
+            Color32::from_rgb(0x6e, 0x86, 0xa3)
+        };
         let row_margin_x = 14.0;
         let badge_width = 104.0;
         let action_width = 124.0;
@@ -1721,7 +2643,11 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: 
             .id_salt(("apex-table-scroll", node as *const LayoutNode as usize))
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                let muted = Color32::from_rgb(0x85, 0x99, 0xb3);
+                let muted = if ctx.themed {
+                    ctx.token("text-muted")
+                } else {
+                    Color32::from_rgb(0x85, 0x99, 0xb3)
+                };
                 if items.is_empty() {
                     ui.allocate_ui_with_layout(
                         egui::vec2(ui.available_width(), ui.available_height().max(100.0)),
@@ -1732,9 +2658,13 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: 
                                 node.empty.as_deref().unwrap_or("Nothing on your list yet.");
                             ui.add(
                                 egui::Label::new(
-                                    egui::RichText::new(empty)
-                                        .size((size + 4) as f32)
-                                        .color(Color32::from_rgb(0xdb, 0xe6, 0xf4)),
+                                    egui::RichText::new(empty).size(size + 4.0).color(
+                                        if ctx.themed {
+                                            color
+                                        } else {
+                                            Color32::from_rgb(0xdb, 0xe6, 0xf4)
+                                        },
+                                    ),
                                 )
                                 .selectable(false),
                             );
@@ -1763,52 +2693,100 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: 
                         let checked = checks.get(index).copied().unwrap_or(false);
                         let is_selected = selected == index as i64;
                         let badge = badges.get(index).map(String::as_str).unwrap_or("Normal");
-                        let (badge_background, badge_color) = priority_colors(badge);
+                        let (badge_background, badge_color) = if ctx.themed {
+                            themed_priority_colors(badge, ctx)
+                        } else {
+                            priority_colors(badge)
+                        };
 
                         let (row_background, row_border) = if is_selected {
-                            (
-                                Color32::from_rgb(0x16, 0x35, 0x49),
-                                egui::Stroke::new(1.0, Color32::from_rgb(0x2c, 0x76, 0x86)),
-                            )
+                            if ctx.themed {
+                                (
+                                    ctx.token("selection"),
+                                    egui::Stroke::new(1.0, ctx.token("accent")),
+                                )
+                            } else {
+                                (
+                                    Color32::from_rgb(0x16, 0x35, 0x49),
+                                    egui::Stroke::new(1.0, Color32::from_rgb(0x2c, 0x76, 0x86)),
+                                )
+                            }
                         } else if checked {
-                            (
-                                Color32::from_rgb(0x0b, 0x18, 0x27),
-                                egui::Stroke::new(1.0, Color32::from_rgb(0x14, 0x26, 0x36)),
-                            )
+                            if ctx.themed {
+                                (
+                                    ctx.token("surface-muted"),
+                                    egui::Stroke::new(1.0, ctx.token("border")),
+                                )
+                            } else {
+                                (
+                                    Color32::from_rgb(0x0b, 0x18, 0x27),
+                                    egui::Stroke::new(1.0, Color32::from_rgb(0x14, 0x26, 0x36)),
+                                )
+                            }
                         } else {
-                            (
-                                Color32::from_rgb(0x10, 0x21, 0x35),
-                                egui::Stroke::new(1.0, Color32::from_rgb(0x16, 0x2b, 0x40)),
-                            )
+                            if ctx.themed {
+                                (
+                                    ctx.token("surface"),
+                                    egui::Stroke::new(1.0, ctx.token("border")),
+                                )
+                            } else {
+                                (
+                                    Color32::from_rgb(0x10, 0x21, 0x35),
+                                    egui::Stroke::new(1.0, Color32::from_rgb(0x16, 0x2b, 0x40)),
+                                )
+                            }
                         };
                         let title_color = if checked {
-                            Color32::from_rgb(0x7c, 0x90, 0xa8)
+                            if ctx.themed {
+                                ctx.token("text-muted")
+                            } else {
+                                Color32::from_rgb(0x7c, 0x90, 0xa8)
+                            }
                         } else {
-                            rgb(color)
+                            color
                         };
-                        let mut title_text = egui::RichText::new(item)
-                            .size(size as f32)
-                            .color(title_color);
+                        let mut title_text =
+                            egui::RichText::new(item).size(size).color(title_color);
                         if checked {
                             title_text = title_text.strikethrough();
                         }
                         let (done_label, done_background, done_color) = if checked {
                             (
                                 "Reopen",
-                                Color32::from_rgb(0x1e, 0x3a, 0x5f),
-                                Color32::from_rgb(0x60, 0xa5, 0xfa),
+                                if ctx.themed {
+                                    ctx.token("accent-subtle")
+                                } else {
+                                    Color32::from_rgb(0x1e, 0x3a, 0x5f)
+                                },
+                                if ctx.themed {
+                                    ctx.token("accent-text")
+                                } else {
+                                    Color32::from_rgb(0x60, 0xa5, 0xfa)
+                                },
                             )
                         } else {
                             (
                                 "Mark done",
-                                Color32::from_rgb(0x18, 0x2c, 0x43),
-                                Color32::from_rgb(0xd9, 0xe6, 0xf3),
+                                if ctx.themed {
+                                    ctx.token("surface-muted")
+                                } else {
+                                    Color32::from_rgb(0x18, 0x2c, 0x43)
+                                },
+                                if ctx.themed {
+                                    ctx.token("text")
+                                } else {
+                                    Color32::from_rgb(0xd9, 0xe6, 0xf3)
+                                },
                             )
                         };
 
                         let row_frame = egui::Frame::NONE
                             .fill(row_background)
-                            .corner_radius(12)
+                            .corner_radius(if ctx.themed {
+                                THEMED_CONTROL_RADIUS
+                            } else {
+                                12
+                            })
                             .stroke(row_border)
                             .inner_margin(egui::Margin {
                                 left: row_margin_x as i8,
@@ -1827,7 +2805,9 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: 
                                     )
                                     .fill(badge_background)
                                     .stroke(egui::Stroke::NONE)
-                                    .corner_radius(9),
+                                    .corner_radius(
+                                        if ctx.themed { THEMED_CONTROL_RADIUS } else { 9 },
+                                    ),
                                 );
                                 if badge_response.clicked() {
                                     next_selection = Some(index as i64);
@@ -1864,7 +2844,9 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: 
                                     )
                                     .fill(done_background)
                                     .stroke(egui::Stroke::NONE)
-                                    .corner_radius(9),
+                                    .corner_radius(
+                                        if ctx.themed { THEMED_CONTROL_RADIUS } else { 9 },
+                                    ),
                                 );
                                 if done_response.clicked() {
                                     next_selection = Some(index as i64);
@@ -1954,6 +2936,14 @@ fn priority_colors(label: &str) -> (Color32, Color32) {
             Color32::from_rgb(0x18, 0x32, 0x4a),
             Color32::from_rgb(0xba, 0xe6, 0xfd),
         ),
+    }
+}
+
+fn themed_priority_colors(label: &str, ctx: &ViewContext<'_>) -> (Color32, Color32) {
+    match label.to_ascii_lowercase().as_str() {
+        "high" => (ctx.token("danger-subtle"), ctx.token("danger")),
+        "low" => (ctx.token("success-subtle"), ctx.token("success")),
+        _ => (ctx.token("accent-subtle"), ctx.token("accent-text")),
     }
 }
 

@@ -50,11 +50,118 @@ data class LayoutNode(
     val bindings: String? = null,
 )
 
+sealed interface ColorSpec {
+    data class Hex(val argb: Long) : ColorSpec
+    data class Token(val name: String) : ColorSpec
+}
+
+enum class ThemeMode { LIGHT, DARK }
+
+enum class ControlRole(val wireName: String) {
+    PRIMARY("primary"),
+    SECONDARY("secondary"),
+    QUIET("quiet"),
+    DESTRUCTIVE("destructive");
+
+    companion object {
+        fun parse(value: String): ControlRole = when (value) {
+            "primary" -> PRIMARY
+            "secondary" -> SECONDARY
+            "quiet" -> QUIET
+            "destructive", "danger" -> DESTRUCTIVE
+            else -> throw ApexError(
+                "unknown control role '$value'; expected primary, secondary, quiet, or destructive"
+            )
+        }
+    }
+}
+
 data class FormatDef(
-    val background: Long? = null,
-    val color: Long? = null,
+    val background: ColorSpec? = null,
+    val color: ColorSpec? = null,
     val size: Float? = null,
+    val weight: Int? = null,
+    val role: ControlRole? = null,
 )
+
+val APEX_TOKEN_NAMES: Set<String> = setOf(
+    "background", "surface", "surface-raised", "surface-muted", "text", "text-muted",
+    "border", "border-strong", "accent", "accent-hover", "accent-pressed", "accent-subtle",
+    "accent-text", "on-accent", "danger", "danger-solid", "danger-hover", "danger-pressed",
+    "danger-subtle", "on-danger", "warning", "warning-subtle", "on-warning", "success",
+    "success-subtle", "on-success", "focus-ring", "selection", "selection-text",
+    "disabled-surface", "disabled-text",
+)
+
+// name -> (light ARGB, dark ARGB). Keep these values in step with src/apf.rs.
+private val BUILTIN_THEME_TOKENS: Map<String, Pair<Long, Long>> = mapOf(
+    "background" to (0xFFF4F6FAL to 0xFF0F1218L),
+    "surface" to (0xFFFFFFFFL to 0xFF171C26L),
+    "surface-raised" to (0xFFFFFFFFL to 0xFF1F2633L),
+    "surface-muted" to (0xFFEEF1F7L to 0xFF202736L),
+    "text" to (0xFF151922L to 0xFFEEF2F8L),
+    "text-muted" to (0xFF5A6478L to 0xFF98A4BAL),
+    "border" to (0xFFD5DCE8L to 0xFF2E374AL),
+    "border-strong" to (0xFF7F8CA3L to 0xFF66758EL),
+    "accent" to (0xFF2563EBL to 0xFF2563EBL),
+    "accent-hover" to (0xFF1D4ED8L to 0xFF1D4ED8L),
+    "accent-pressed" to (0xFF1E40AFL to 0xFF1E40AFL),
+    "accent-subtle" to (0xFFE0EAFFL to 0xFF172B4DL),
+    "accent-text" to (0xFF1D4ED8L to 0xFF60A5FAL),
+    "on-accent" to (0xFFFFFFFFL to 0xFFFFFFFFL),
+    "danger" to (0xFFB91C1CL to 0xFFFCA5A5L),
+    "danger-solid" to (0xFFDC2626L to 0xFFB91C1CL),
+    "danger-hover" to (0xFFB91C1CL to 0xFF991B1BL),
+    "danger-pressed" to (0xFF991B1BL to 0xFF7F1D1DL),
+    "danger-subtle" to (0xFFFDECECL to 0xFF3A1D24L),
+    "on-danger" to (0xFFFFFFFFL to 0xFFFFFFFFL),
+    "warning" to (0xFF92400EL to 0xFFFCD34DL),
+    "warning-subtle" to (0xFFFEF3C7L to 0xFF35270EL),
+    "on-warning" to (0xFF422006L to 0xFF2A1F0AL),
+    "success" to (0xFF166534L to 0xFF86EFACL),
+    "success-subtle" to (0xFFDCFCE7L to 0xFF12301FL),
+    "on-success" to (0xFFFFFFFFL to 0xFF052E16L),
+    "focus-ring" to (0xFF2563EBL to 0xFF93C5FDL),
+    "selection" to (0xFFDBEAFEL to 0xFF1E3A5FL),
+    "selection-text" to (0xFF1E3A8AL to 0xFFDBEAFEL),
+    "disabled-surface" to (0xFFE8ECF3L to 0xFF242B38L),
+    "disabled-text" to (0xFF5F687AL to 0xFF8A98ADL),
+)
+
+data class ThemePalette(
+    val mode: ThemeMode,
+    val tokens: Map<String, Long>,
+    val themed: Boolean,
+) {
+    fun argb(name: String): Long =
+        tokens[name] ?: error("missing built-in theme token '$name'")
+
+    fun resolve(spec: ColorSpec?): Long? = when (spec) {
+        null -> null
+        is ColorSpec.Hex -> spec.argb
+        is ColorSpec.Token -> tokens[spec.name]
+    }
+}
+
+data class Formats(
+    val definitions: Map<String, FormatDef>,
+    private val lightOverrides: Map<String, Long> = emptyMap(),
+    private val darkOverrides: Map<String, Long> = emptyMap(),
+    val themed: Boolean = false,
+) {
+    operator fun get(name: String): FormatDef? = definitions[name]
+
+    fun contains(name: String): Boolean = definitions.containsKey(name)
+
+    fun palette(mode: ThemeMode): ThemePalette {
+        val tokens = linkedMapOf<String, Long>()
+        for ((name, pair) in BUILTIN_THEME_TOKENS) {
+            tokens[name] = if (mode == ThemeMode.LIGHT) pair.first else pair.second
+        }
+        tokens.putAll(if (mode == ThemeMode.LIGHT) lightOverrides else darkOverrides)
+        return ThemePalette(mode, tokens, themed)
+    }
+}
 
 private enum class TokKind {
     IDENT, STRING, LBRACE, RBRACE, LPAREN, RPAREN, LBRACKET, RBRACKET, COMMA,
@@ -263,36 +370,118 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
     )
 }
 
-fun parseFormats(source: String): Map<String, FormatDef> {
+fun parseFormats(source: String): Formats {
     val p = Parser(lex(source))
     val out = linkedMapOf<String, FormatDef>()
+    val lightOverrides = linkedMapOf<String, Long>()
+    val darkOverrides = linkedMapOf<String, Long>()
+    val declaredThemes = mutableSetOf<ThemeMode>()
+    var themed = false
+
     while (!p.at(TokKind.EOF)) {
-        if (!p.atIdent("format")) throw ApexError("line ${p.peek().line}: expected format")
-        p.next()
-        val name = p.string()
-        p.expect(TokKind.LBRACE, "'{'")
-        var background: Long? = null
-        var color: Long? = null
-        var size: Float? = null
-        while (!p.at(TokKind.RBRACE)) {
-            val property = p.ident()
-            val value = p.next().text
-            when (property) {
-                "background" -> background = parseHex(value)
-                "color" -> color = parseHex(value)
-                "size" -> size = value.toFloatOrNull()
-                    ?: throw ApexError("size must be a number")
-                else -> throw ApexError("unknown format property '$property'")
+        val line = p.peek().line
+        val block = p.ident()
+        when (block) {
+            "theme" -> {
+                val name = p.string()
+                val mode = when (name) {
+                    "light" -> ThemeMode.LIGHT
+                    "dark" -> ThemeMode.DARK
+                    else -> throw ApexError(
+                        "line $line: unknown theme '$name'; built-in themes are light and dark"
+                    )
+                }
+                if (!declaredThemes.add(mode)) throw ApexError("line $line: duplicate theme '$name'")
+                p.expect(TokKind.LBRACE, "'{'")
+                val overrides = if (mode == ThemeMode.LIGHT) lightOverrides else darkOverrides
+                while (!p.at(TokKind.RBRACE)) {
+                    val propertyLine = p.peek().line
+                    val property = p.ident()
+                    if (property != "token") {
+                        throw ApexError(
+                            "line $propertyLine: expected `token` in theme '$name', found '$property'"
+                        )
+                    }
+                    val token = p.string()
+                    if (token !in APEX_TOKEN_NAMES) {
+                        throw ApexError("line $propertyLine: unknown color token '$token'")
+                    }
+                    val value = parseHex(p.string())
+                    if (overrides.put(token, value) != null) {
+                        throw ApexError("line $propertyLine: duplicate token '$token' in theme '$name'")
+                    }
+                }
+                p.expect(TokKind.RBRACE, "'}'")
+                themed = true
             }
-        }
-        p.expect(TokKind.RBRACE, "'}'")
-        if (out.put(name, FormatDef(background, color, size)) != null) {
-            throw ApexError("duplicate format '$name'")
+            "format" -> {
+                val name = p.string()
+                p.expect(TokKind.LBRACE, "'{'")
+                var background: ColorSpec? = null
+                var color: ColorSpec? = null
+                var size: Float? = null
+                var weight: Int? = null
+                var role: ControlRole? = null
+                while (!p.at(TokKind.RBRACE)) {
+                    val propertyLine = p.peek().line
+                    val property = p.ident()
+                    val value = p.next().text
+                    when (property) {
+                        "background" -> {
+                            if (background != null) throw ApexError("line $propertyLine: duplicate `background` in format '$name'")
+                            background = parseColorSpec(value)
+                            if (background is ColorSpec.Token) themed = true
+                        }
+                        "color" -> {
+                            if (color != null) throw ApexError("line $propertyLine: duplicate `color` in format '$name'")
+                            color = parseColorSpec(value)
+                            if (color is ColorSpec.Token) themed = true
+                        }
+                        "size" -> {
+                            if (size != null) throw ApexError("line $propertyLine: duplicate `size` in format '$name'")
+                            size = value.toFloatOrNull() ?: throw ApexError("size must be a number")
+                        }
+                        "weight" -> {
+                            if (weight != null) throw ApexError("line $propertyLine: duplicate `weight` in format '$name'")
+                            weight = value.toIntOrNull()
+                                ?: throw ApexError("line $propertyLine: weight must be an integer")
+                            if (weight != 400 && weight != 600) {
+                                throw ApexError("line $propertyLine: `weight` must be 400 or 600")
+                            }
+                        }
+                        "role" -> {
+                            if (role != null) throw ApexError("line $propertyLine: duplicate `role` in format '$name'")
+                            role = try {
+                                ControlRole.parse(value)
+                            } catch (e: ApexError) {
+                                throw ApexError("line $propertyLine: ${e.message}")
+                            }
+                        }
+                        else -> throw ApexError("unknown format property '$property'")
+                    }
+                }
+                p.expect(TokKind.RBRACE, "'}'")
+                if (out.put(name, FormatDef(background, color, size, weight, role)) != null) {
+                    throw ApexError("duplicate format '$name'")
+                }
+            }
+            else -> throw ApexError("line $line: expected `format` or `theme`, found '$block'")
         }
     }
     if (out.isEmpty()) throw ApexError("format file contains no formats")
-    return out
+    return Formats(out, lightOverrides, darkOverrides, themed)
 }
+
+private fun parseColorSpec(value: String): ColorSpec =
+    if (value.startsWith("#")) {
+        ColorSpec.Hex(parseHex(value))
+    } else if (value in APEX_TOKEN_NAMES) {
+        ColorSpec.Token(value)
+    } else {
+        throw ApexError(
+            "color '$value' must be a six-digit hex color or a semantic token from docs/DesignSystem.md"
+        )
+    }
 
 private fun parseHex(value: String): Long {
     if (!Regex("#[0-9a-fA-F]{6}").matches(value)) {

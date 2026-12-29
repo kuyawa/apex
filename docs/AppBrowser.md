@@ -8,6 +8,35 @@
 
 AppBrowser is the single host application for APEX and the entry point to installed and remote apps. It owns the two product modes: **Navigator**, the home surface, and **App mode**, the chrome-less window that presents a running app. It resolves `app://` addresses, loads APX packages, manages installed and temporary apps, and shows the runtime-owned identity and permission UI.
 
+## Host version
+
+The current host is **AppBrowser 0.2.0**. The version is shown on the home
+surface under the title (`APEX app runtime · v0.2.0`), in the empty window
+title (`AppBrowser 0.2.0`), and by `apex-appbrowser --version`. The Android
+home shows `APEX app runtime · v0.2.0`; the debug APK has `versionName 0.2.0`.
+
+The macOS bundle's `CFBundleShortVersionString` and Android `versionName` must
+match `Cargo.toml`; a version consistency test enforces the three sources.
+
+![AppBrowser 0.2.0 home with its version line](images/appbrowser-0.2.0-home.png)
+
+The Android home shows the same version line
+(`APEX app runtime · v0.2.0`):
+
+![AppBrowser 0.2.0 Android home](images/appbrowser-0.2.0-android-home.png)
+
+Check the installed macOS copy from a shell:
+
+```sh
+~/Applications/AppBrowser.app/Contents/MacOS/apex-appbrowser --version
+plutil -p ~/Applications/AppBrowser.app/Contents/Info.plist | grep CFBundleShortVersionString
+```
+
+**Opening Control Sheet v2 requires AppBrowser 0.2.0 or later.** AppBrowser
+0.1.0 predates semantic token parsing; its home surface has no version line
+and its window title is simply `AppBrowser`. Rebuild and install the current
+bundle with `./scripts/build_appbrowser_macos.sh --install`.
+
 ## Accepted direction
 
 ### Two modes

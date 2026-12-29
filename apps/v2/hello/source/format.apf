@@ -1,0 +1,8 @@
+format "page" {
+    background "#0b1220"
+}
+
+format "title" {
+    color "#f8fafc"
+    size 44
+}

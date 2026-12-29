@@ -1,0 +1,173 @@
+# AppScript for Expense Ledger: six records, one list scene, one form scene.
+state {
+    amounts = [400, 895, 2200, 675, 1250, 900]
+    amount_texts = ["$4.00", "$8.95", "$22.00", "$6.75", "$12.50", "$9.00"]
+    categories = ["Food", "Fun", "Bills", "Transport", "Food", "Food"]
+    dates = ["2026-12-15", "2026-12-11", "2026-12-08", "2026-12-04", "2026-12-02", "2026-11-20"]
+    notes = ["Coffee beans", "Cinema", "Electricity", "Metro card top-up", "Groceries", "November groceries"]
+    labels = ["2026-12-15  ·  Food  ·  $4.00  ·  Coffee beans", "2026-12-11  ·  Fun  ·  $8.95  ·  Cinema", "2026-12-08  ·  Bills  ·  $22.00  ·  Electricity", "2026-12-04  ·  Transport  ·  $6.75  ·  Metro card top-up", "2026-12-02  ·  Food  ·  $12.50  ·  Groceries", "2026-11-20  ·  Food  ·  $9.00  ·  November groceries"]
+    view_ids = [0, 1, 2, 3, 4, 5]
+    view_dates = ["2026-12-15", "2026-12-11", "2026-12-08", "2026-12-04", "2026-12-02", "2026-11-20"]
+    view_categories = ["Food", "Fun", "Bills", "Transport", "Food", "Food"]
+    view_notes = ["Coffee beans", "Cinema", "Electricity", "Metro card top-up", "Groceries", "November groceries"]
+    view_amounts = ["$4.00", "$8.95", "$22.00", "$6.75", "$12.50", "$9.00"]
+    selected = -1
+    has_selection = false
+    showing_list = true
+    showing_form = false
+    editing = -1
+    draft_amount = ""
+    draft_category = ""
+    draft_date = "2026-12-28"
+    draft_note = ""
+    form_title = "Add expense"
+    message = "Sample ledger loaded. In memory only — reload clears everything."
+    list_summary = "6  records  ·  $63.20  total"
+    draft_cents = 0
+    new_label = ""
+    order = []
+}
+
+action "refresh_view" {
+        order = sort_indices(dates, true)
+        view_ids = order
+        view_dates = pick(dates, order)
+        view_categories = pick(categories, order)
+        view_notes = pick(notes, order)
+        view_amounts = pick(amount_texts, order)
+        list_summary = join([len(amounts), "records", "·", format_cents(sum(amounts)), "total"], "  ")
+        selected = -1
+        has_selection = false
+}
+
+action "row_selected" {
+    has_selection = selected >= 0
+}
+
+action "begin_add" {
+    editing = -1
+    draft_amount = ""
+    draft_category = ""
+    draft_date = "2026-12-28"
+    draft_note = ""
+    form_title = "Add expense"
+    message = "Enter the expense details."
+    showing_list = false
+    showing_form = true
+}
+
+action "begin_edit" {
+    if has_selection {
+        if selected >= 0 {
+            if selected < len(view_ids) {
+                editing = get(view_ids, selected)
+                draft_amount = format_cents(get(amounts, editing))
+                draft_category = get(categories, editing)
+                draft_date = get(dates, editing)
+                draft_note = get(notes, editing)
+                form_title = "Edit expense"
+                message = "Editing selected expense."
+                showing_list = false
+                showing_form = true
+            }
+        }
+    }
+}
+
+action "back" {
+    if showing_form {
+        showing_list = true
+        showing_form = false
+        editing = -1
+        draft_amount = ""
+        draft_category = ""
+        draft_date = ""
+        draft_note = ""
+        message = "Changes discarded."
+    }
+}
+
+action "save_expense" {
+    if is_cents(draft_amount) {
+        if draft_category != "" {
+            if is_date(draft_date) {
+                draft_cents = parse_cents(draft_amount)
+                if draft_cents > 0 {
+                    new_label = join([draft_date, draft_category, format_cents(draft_cents), draft_note], "  ·  ")
+                    if editing >= 0 {
+                        if editing < len(amounts) {
+                            amounts = set(amounts, editing, draft_cents)
+                            amount_texts = set(amount_texts, editing, format_cents(draft_cents))
+                            categories = set(categories, editing, draft_category)
+                            dates = set(dates, editing, draft_date)
+                            notes = set(notes, editing, draft_note)
+                            labels = set(labels, editing, new_label)
+                            message = "Expense updated and returned to the list."
+                        }
+                    } else {
+                        amounts = append(amounts, draft_cents)
+                        amount_texts = append(amount_texts, format_cents(draft_cents))
+                        categories = append(categories, draft_category)
+                        dates = append(dates, draft_date)
+                        notes = append(notes, draft_note)
+                        labels = append(labels, new_label)
+                        message = "Expense added and returned to the list."
+                    }
+                    showing_list = true
+                    showing_form = false
+                    editing = -1
+                    draft_amount = ""
+                    draft_category = ""
+                    draft_date = ""
+                    draft_note = ""
+        order = sort_indices(dates, true)
+        view_ids = order
+        view_dates = pick(dates, order)
+        view_categories = pick(categories, order)
+        view_notes = pick(notes, order)
+        view_amounts = pick(amount_texts, order)
+        list_summary = join([len(amounts), "records", "·", format_cents(sum(amounts)), "total"], "  ")
+        selected = -1
+        has_selection = false
+                } else {
+                    message = "Enter an amount greater than zero."
+                }
+            } else {
+                message = "Date must be a real YYYY-MM-DD date."
+            }
+        } else {
+            message = "Enter a category."
+        }
+    } else {
+        message = "Enter an amount in dollars, like 12.50 or $12.50."
+    }
+}
+
+action "delete_selected" {
+    if has_selection {
+        if selected >= 0 {
+            if selected < len(view_ids) {
+                editing = get(view_ids, selected)
+                if editing < len(amounts) {
+                    amounts = remove(amounts, editing)
+                    amount_texts = remove(amount_texts, editing)
+                    categories = remove(categories, editing)
+                    dates = remove(dates, editing)
+                    notes = remove(notes, editing)
+                    labels = remove(labels, editing)
+                    message = "Expense deleted."
+                    editing = -1
+        order = sort_indices(dates, true)
+        view_ids = order
+        view_dates = pick(dates, order)
+        view_categories = pick(categories, order)
+        view_notes = pick(notes, order)
+        view_amounts = pick(amount_texts, order)
+        list_summary = join([len(amounts), "records", "·", format_cents(sum(amounts)), "total"], "  ")
+        selected = -1
+        has_selection = false
+                }
+            }
+        }
+    }
+}

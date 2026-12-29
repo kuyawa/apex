@@ -1,0 +1,159 @@
+# AppLayout for Expense Ledger: list is scene one; the add/edit form is scene two.
+scene {
+    format "page"
+
+    scene "expense-list" {
+        when "showing_list"
+        screen {
+            header {
+                label "APEX  /  UTILITY 03" {
+                    format "eyebrow"
+                }
+                label "Expense Ledger" {
+                    format "title"
+                }
+                label "Whole cents, real categories, honest totals." {
+                    format "subtitle"
+                }
+                label "IN MEMORY ONLY — RELOAD CLEARS THIS LEDGER" {
+                    format "warning"
+                }
+                label {
+                    bind "list_summary"
+                    format "meta"
+                }
+            }
+
+            datatable {
+                headers "Date|Category|Note|Amount"
+                bindings "view_dates|view_categories|view_notes|view_amounts"
+                select "selected"
+                onselect "row_selected"
+                action "begin_edit"
+                empty "No expenses yet. Use Add expense in the footer."
+                format "ledger_table"
+            }
+
+            footer {
+                format "footer"
+                label {
+                    bind "message"
+                    format "message"
+                }
+                row {
+                    button "Add expense" {
+                        action "begin_add"
+                        format "primary_button"
+                    }
+                    button "Edit selected" {
+                        action "begin_edit"
+                        enabled "has_selection"
+                        format "secondary_button"
+                    }
+                    button "Delete selected" {
+                        action "delete_selected"
+                        enabled "has_selection"
+                        format "quiet_button"
+                    }
+                }
+                sides {
+                    label "NO PERMISSIONS REQUESTED" {
+                        format "safe"
+                    }
+                    label "V0.1.0  ·  IN MEMORY  ·  NO EXPORT" {
+                        format "footer_hint"
+                    }
+                }
+            }
+        }
+    }
+
+    scene "expense-form" {
+        when "showing_form"
+        screen {
+            header {
+                label "APEX  /  UTILITY 03  /  FORM" {
+                    format "eyebrow"
+                }
+                label {
+                    bind "form_title"
+                    format "title"
+                }
+                label "Saving returns to the list." {
+                    format "subtitle"
+                }
+            }
+
+            label "AMOUNT" {
+                format "field_label"
+            }
+            textfield {
+                bind "draft_amount"
+                placeholder "e.g. 12.50"
+                submit "save_expense"
+                fill "true"
+                format "input"
+            }
+            label "DATE" {
+                format "field_label"
+            }
+            textfield {
+                bind "draft_date"
+                placeholder "YYYY-MM-DD"
+                submit "save_expense"
+                fill "true"
+                format "input"
+            }
+            label "CATEGORY" {
+                format "field_label"
+            }
+            textfield {
+                bind "draft_category"
+                placeholder "e.g. Food"
+                submit "save_expense"
+                fill "true"
+                format "input"
+            }
+            label "NOTE" {
+                format "field_label"
+            }
+            textfield {
+                bind "draft_note"
+                placeholder "optional"
+                submit "save_expense"
+                fill "true"
+                format "input"
+            }
+
+            row {
+                button "Save expense" {
+                    action "save_expense"
+                    format "primary_button"
+                }
+                button "Cancel" {
+                    action "back"
+                    format "quiet_button"
+                }
+            }
+            label "Amount in dollars; Date must be a real YYYY-MM-DD date; Category is required." {
+                format "caption"
+            }
+            label {
+                bind "message"
+                format "message"
+            }
+
+            footer {
+                format "footer"
+                sides {
+                    label "NO PERMISSIONS REQUESTED" {
+                        format "safe"
+                    }
+                    label "V0.1.0  ·  IN MEMORY  ·  NO EXPORT" {
+                        format "footer_hint"
+                    }
+                }
+            }
+        }
+    }
+}

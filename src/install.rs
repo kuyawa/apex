@@ -208,7 +208,7 @@ mod tests {
     use super::*;
 
     fn load_hello() -> LoadedApp {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/hello/hello.apx");
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/v2/hello/hello.apx");
         crate::apx::load_path(&path).unwrap()
     }
 
@@ -255,7 +255,7 @@ mod tests {
     #[test]
     fn source_directory_is_not_installable() {
         let root = TempRoot::new("directory");
-        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/hello/source");
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/v2/hello/source");
         let app = crate::apx::load_path(&source).unwrap();
         let error = install_at(&app, "local source directory", &root.0).unwrap_err();
         assert!(error.to_string().contains("packaged .apx file"));

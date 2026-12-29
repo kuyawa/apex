@@ -2,7 +2,7 @@
 
 - **Status:** SQLite-backed app implemented and verified on macOS and Android.
 - **App ID:** `net.kuyawa.expensesdb` · **Version:** 0.1.0
-- **Source:** `apps/expenses-database/` · **Package:** `apps/expenses-database/expenses-database.apx`
+- **Source:** `apps/v2/expenses-database/` · **Package:** `apps/v2/expenses-database/expenses-database.apx`
 - **Permission:** `["storage"]` (App storage; Basic, default-granted in App Review)
 - **Started:** 2026-12-28
 

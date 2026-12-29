@@ -97,6 +97,6 @@ if [ "$install" -eq 1 ]; then
 fi
 echo "Registered: $registered_app"
 echo
-echo "Try: open apps/todo/todo.apx"
+echo "Try: open apps/v2/todo/todo.apx"
 echo "Or:  open 'app://kuyawa.net/apex/todo.apx'   (prototype alias; fetches over https://)"
 echo "Quit a running AppBrowser before replacing its installed copy."

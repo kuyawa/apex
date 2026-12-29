@@ -179,13 +179,13 @@ This is the first small proof of the app-native action model: **one named Action
 ## Run and verify
 
 ```sh
-cargo run -- apps/counter/counter.apx
+cargo run -- apps/v2/counter/counter.apx
 ```
 
-Click `+1`, `−1`, and `Reset` and watch the displayed value. The readable source is in [apps/counter/source](../apps/counter/source); rebuild the package with:
+Click `+1`, `−1`, and `Reset` and watch the displayed value. The readable source is in [apps/v2/counter/source](../apps/v2/counter/source); rebuild the package with:
 
 ```sh
-python3 scripts/pack_apx.py apps/counter/source apps/counter/counter.apx
+python3 scripts/pack_apx.py apps/v2/counter/source apps/v2/counter/counter.apx
 ```
 
 Verified in the running window:

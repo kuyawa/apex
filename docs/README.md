@@ -14,7 +14,8 @@ A piece document collects its responsibilities, vocabulary, accepted boundaries,
 | [AppView](AppView.md) | AppView | Runtime UI engine, controls, focus, selection, actions, events | Seed |
 | [AppLayout](AppLayout.md) | AppLayout / APL (`.apl`) | Scene and control layout structure | Seed |
 | [AppFormat](AppFormat.md) | AppFormat / APF (`.apf`) | Themes, states, design tokens, appearance | Seed |
-| [Default design system](DesignSystem.md) | APEX design baseline | Typography, spacing, color roles, control states, theme architecture | Agreed — not implemented |
+| [Default design system](DesignSystem.md) | APEX design baseline | Typography, spacing, color roles, control states, theme architecture | Agreed — first slice in Control Sheet v2 |
+| [Semantic design tokens](DesignTokens.md) | APF token contract | Built-in light/dark palettes, roles, state recipes, data-table contract | Implemented first slice |
 | [AppScript](AppScript.md) | AppScript / APS (`.aps`) | State, logic, action handlers, AI-first language direction | Working draft |
 | [AppModules](AppModules.md) | AppModule / APM (`.apm`) | Loading, composition, module graph | Seed |
 | [AppPackage](AppPackage.md) | APX (`.apx`) | App package, identity, signature, manifest | Seed |
@@ -65,9 +66,10 @@ memo about demo and permission-testing apps. It is not a roadmap or a spec.
 
 ## App builds
 
-- [Control Sheet — APEX runtime coverage app](control-sheet.md) — verified on
-  macOS and Android; coverage, permission ledger, verification log, and
-  findings.
+- [Control Sheet v2 — APEX design-system reference](control-sheet.md) — the
+  themed first slice, verified on macOS and Android; coverage, permission
+  ledger, verification log, and findings. The frozen
+  [v1 record](control-sheet-v1.md) is kept for comparison.
 - [Tic-Tac-Toe — APEX game app](tic-tac-toe.md) — a zero-permission two-player
   game; responsive square board, bound captions, enabled cells, win/draw
   detection, and the new APL fields it introduced.

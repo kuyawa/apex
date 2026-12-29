@@ -6,6 +6,8 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.ui.draw.clipToBounds
@@ -15,6 +17,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
@@ -43,6 +50,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -52,8 +60,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -69,6 +81,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -95,6 +108,55 @@ private val ErrorColor = Color(0xFFFDA4AF)
 private val Basic = Color(0xFFFDE68A)
 private val BasicBg = Color(0xFF3A3218)
 
+/** Matches Rust's THEMED_CONTROL_RADIUS: buttons, fields, row surfaces, chips. */
+private val ControlCornerRadius = 6.dp
+
+private enum class ThemePreference(val label: String) {
+    SYSTEM("System"),
+    LIGHT("Light"),
+    DARK("Dark"),
+}
+
+private val LocalApexTheme = compositionLocalOf<ThemePalette> {
+    error("ApexTheme is only available inside a themed AppSurface")
+}
+
+private fun ThemePalette.color(name: String): Color = Color(argb(name))
+
+private fun ThemePalette.resolveColor(spec: ColorSpec?): Color? =
+    resolve(spec)?.let(::Color)
+
+private fun ThemePalette.orLegacy(token: String, legacy: Color): Color =
+    if (themed) color(token) else legacy
+
+private fun FormatDef?.textColor(palette: ThemePalette): Color =
+    palette.resolveColor(this?.color)
+        ?: if (palette.themed) palette.color("text") else TextLight
+
+private fun FormatDef?.backgroundColor(palette: ThemePalette): Color? =
+    palette.resolveColor(this?.background)
+
+private fun FormatDef?.fontSize(palette: ThemePalette, legacy: Float = 18f): Float =
+    this?.size ?: if (palette.themed) 16f else legacy
+
+private fun FormatDef?.fontWeight(): FontWeight =
+    if (this?.weight == 600) FontWeight.SemiBold else FontWeight.Normal
+
+private fun apexColorScheme(palette: ThemePalette) =
+    (if (palette.mode == ThemeMode.DARK) darkColorScheme() else lightColorScheme()).copy(
+        primary = palette.color("accent"),
+        onPrimary = palette.color("on-accent"),
+        background = palette.color("background"),
+        onBackground = palette.color("text"),
+        surface = palette.color("surface"),
+        onSurface = palette.color("text"),
+        surfaceVariant = palette.color("surface-muted"),
+        onSurfaceVariant = palette.color("text-muted"),
+        outline = palette.color("border-strong"),
+        outlineVariant = palette.color("border"),
+        error = palette.color("danger"),
+    )
+
 private sealed interface Screen {
     data object Home : Screen
     data class Review(
@@ -120,6 +182,38 @@ fun ApexBrowserApp(initialAddress: String? = null) {
     var address by remember { mutableStateOf(initialAddress.orEmpty()) }
     var loading by remember { mutableStateOf(false) }
     var homeError by remember { mutableStateOf<String?>(null) }
+    var themePreference by remember { mutableStateOf(ThemePreference.SYSTEM) }
+    val systemDark = isSystemInDarkTheme()
+    val effectiveDark = when (val currentScreen = screen) {
+        is Screen.Run -> !currentScreen.app.formats.themed || when (themePreference) {
+            ThemePreference.SYSTEM -> systemDark
+            ThemePreference.LIGHT -> false
+            ThemePreference.DARK -> true
+        }
+        else -> true
+    }
+    SideEffect {
+        val window = context as? androidx.activity.ComponentActivity
+        if (window != null) {
+            if (effectiveDark) {
+                window.enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+                    navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+                )
+            } else {
+                window.enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.light(
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT,
+                    ),
+                    navigationBarStyle = SystemBarStyle.light(
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT,
+                    ),
+                )
+            }
+        }
+    }
 
     fun returnHome() {
         when (val s = screen) {
@@ -248,7 +342,38 @@ fun ApexBrowserApp(initialAddress: String? = null) {
                     )
                 },
             )
-            is Screen.Run -> RunScreen(current)
+            is Screen.Run -> {
+                val themed = current.app.formats.themed
+                val dark = if (!themed) {
+                    true
+                } else {
+                    when (themePreference) {
+                        ThemePreference.SYSTEM -> systemDark
+                        ThemePreference.LIGHT -> false
+                        ThemePreference.DARK -> true
+                    }
+                }
+                val palette = current.app.formats.palette(
+                    if (dark) ThemeMode.DARK else ThemeMode.LIGHT
+                )
+                if (themed) {
+                    MaterialTheme(colorScheme = apexColorScheme(palette)) {
+                        RunScreen(
+                            run = current,
+                            palette = palette,
+                            themePreference = themePreference,
+                            onThemePreferenceChange = { themePreference = it },
+                        )
+                    }
+                } else {
+                    RunScreen(
+                        run = current,
+                        palette = current.app.formats.palette(ThemeMode.DARK),
+                        themePreference = themePreference,
+                        onThemePreferenceChange = {},
+                    )
+                }
+            }
         }
     }
 }
@@ -283,7 +408,7 @@ private fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("AppBrowser", color = TextLight, fontSize = 38.sp, fontWeight = FontWeight.SemiBold)
-            Text("APEX app runtime", color = Muted, fontSize = 16.sp)
+            Text("APEX app runtime · v${BuildConfig.VERSION_NAME}", color = Muted, fontSize = 16.sp)
             Spacer(Modifier.heightIn(min = 4.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -299,7 +424,7 @@ private fun HomeScreen(
                     placeholder = { Text("kuyawa.net/apex/todo", color = Muted) },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { if (!loading) onSubmit() }),
-                    colors = fieldColors(),
+                    colors = fieldColors(ThemePalette(ThemeMode.DARK, emptyMap(), false)),
                 )
                 Button(
                     onClick = onSubmit,
@@ -350,19 +475,20 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun fieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = TextLight,
-    unfocusedTextColor = TextLight,
-    disabledTextColor = TextLight,
-    cursorColor = Accent,
-    focusedContainerColor = Panel,
-    unfocusedContainerColor = Panel,
-    disabledContainerColor = Panel,
-    focusedBorderColor = Accent,
-    unfocusedBorderColor = Color(0xFF334155),
-    disabledBorderColor = Color(0xFF334155),
-    focusedPlaceholderColor = Muted,
-    unfocusedPlaceholderColor = Muted,
+private fun fieldColors(palette: ThemePalette) = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = palette.orLegacy("text", TextLight),
+    unfocusedTextColor = palette.orLegacy("text", TextLight),
+    disabledTextColor = palette.orLegacy("disabled-text", TextLight),
+    cursorColor = palette.orLegacy("accent", Accent),
+    focusedContainerColor = palette.orLegacy("surface", Panel),
+    unfocusedContainerColor = palette.orLegacy("surface", Panel),
+    disabledContainerColor = palette.orLegacy("disabled-surface", Panel),
+    focusedBorderColor = palette.orLegacy("focus-ring", Accent),
+    unfocusedBorderColor = palette.orLegacy("border-strong", Color(0xFF334155)),
+    disabledBorderColor = palette.orLegacy("border", Color(0xFF334155)),
+    focusedPlaceholderColor = palette.orLegacy("text-muted", Muted),
+    unfocusedPlaceholderColor = palette.orLegacy("text-muted", Muted),
+    disabledPlaceholderColor = palette.orLegacy("disabled-text", Muted),
 )
 
 @Composable
@@ -497,7 +623,12 @@ private fun AppReviewScreen(
 }
 
 @Composable
-private fun RunScreen(run: Screen.Run) {
+private fun RunScreen(
+    run: Screen.Run,
+    palette: ThemePalette,
+    themePreference: ThemePreference,
+    onThemePreferenceChange: (ThemePreference) -> Unit,
+) {
     val context = LocalContext.current
     var error by remember(run) { mutableStateOf(run.initialError) }
     val file = remember(run.app.manifest.id) { todoFile(context, run.app.manifest.id) }
@@ -510,22 +641,26 @@ private fun RunScreen(run: Screen.Run) {
             }
         }
     }
-    AppSurface(
-        app = run.app,
-        runtime = run.runtime,
-        filesGranted = run.filesGranted,
-        onChanged = ::afterChange,
-        onError = { error = it },
-    )
-    if (error != null) {
-        AlertDialog(
-            onDismissRequest = { error = null },
-            title = { Text("APEX") },
-            text = { Text(error ?: "") },
-            confirmButton = {
-                TextButton(onClick = { error = null }) { Text("OK") }
-            },
+    CompositionLocalProvider(LocalApexTheme provides palette) {
+        AppSurface(
+            app = run.app,
+            runtime = run.runtime,
+            filesGranted = run.filesGranted,
+            onChanged = ::afterChange,
+            onError = { error = it },
+            themePreference = themePreference,
+            onThemePreferenceChange = onThemePreferenceChange,
         )
+        if (error != null) {
+            AlertDialog(
+                onDismissRequest = { error = null },
+                title = { Text("APEX") },
+                text = { Text(error ?: "") },
+                confirmButton = {
+                    TextButton(onClick = { error = null }) { Text("OK") }
+                },
+            )
+        }
     }
 }
 
@@ -539,8 +674,11 @@ private fun AppSurface(
     filesGranted: Boolean,
     onChanged: () -> Unit,
     onError: (String) -> Unit,
+    themePreference: ThemePreference,
+    onThemePreferenceChange: (ThemePreference) -> Unit,
 ) {
     val context = LocalContext.current
+    val palette = LocalApexTheme.current
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try {
@@ -570,7 +708,8 @@ private fun AppSurface(
             else onError("Files permission not granted")
         }
     }
-    val rootBg = app.formats[app.root.format]?.background?.let(::Color) ?: AppBg
+    val rootBg = app.root.format?.let { app.formats[it] }?.backgroundColor(palette)
+        ?: if (app.formats.themed) palette.color("background") else AppBg
     val childScenes = app.root.children.filter { it.kind == LayoutKind.SCENE }
     val activeScene = childScenes.firstOrNull { it.showWhen == null || runtime.bool(it.showWhen) }
     val activeChildren = if (childScenes.isNotEmpty()) {
@@ -580,40 +719,90 @@ private fun AppSurface(
     }
     val sceneKey = activeScene?.text ?: "root"
     val hasScreen = activeChildren.any { it.kind == LayoutKind.SCREEN }
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(rootBg)
             .safeDrawingPadding()
             .imePadding()
     ) {
-        key(sceneKey) {
-            if (hasScreen) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    activeChildren.forEach { child ->
-                        RenderNode(child, app, runtime, onChanged, onError)
-                    }
-                }
-            } else {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
+        if (app.formats.themed) {
+            AppearanceBar(palette, themePreference, onThemePreferenceChange)
+        }
+        Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+            key(sceneKey) {
+                if (hasScreen) {
                     Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
                     ) {
                         activeChildren.forEach { child ->
-                            RenderNode(child, app, runtime, onChanged, onError)
+                            RenderNode(child, app, runtime, onChanged, onError, palette)
+                        }
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(18.dp),
+                        ) {
+                            activeChildren.forEach { child ->
+                                RenderNode(child, app, runtime, onChanged, onError, palette)
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AppearanceBar(
+    palette: ThemePalette,
+    current: ThemePreference,
+    onChange: (ThemePreference) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().background(palette.color("surface"))) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "THEME",
+                color = palette.color("text-muted"),
+                fontSize = 12.sp,
+                modifier = Modifier.weight(1f),
+            )
+            for (option in ThemePreference.entries) {
+                val selected = option == current
+                Box(
+                    modifier = Modifier
+                        .padding(horizontal = 2.dp)
+                        .clip(RoundedCornerShape(ControlCornerRadius))
+                        .background(
+                            if (selected) palette.color("accent-subtle") else Color.Transparent
+                        )
+                        .clickable(role = Role.RadioButton) { onChange(option) }
+                        .heightIn(min = 44.dp)
+                        .widthIn(min = 68.dp)
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        option.label,
+                        color = if (selected) palette.color("accent-text") else palette.color("text-muted"),
+                        fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
+            }
+        }
+        HorizontalDivider(color = palette.color("border"))
     }
 }
 
@@ -638,49 +827,56 @@ private fun RenderNode(
     runtime: ScriptRuntime,
     onChanged: () -> Unit,
     onError: (String) -> Unit,
+    palette: ThemePalette,
     modifier: Modifier = Modifier,
 ) {
     val fmt = node.format?.let { app.formats[it] }
     when (node.kind) {
         LayoutKind.SCENE -> Column(modifier) {
-            node.children.forEach { RenderNode(it, app, runtime, onChanged, onError) }
+            node.children.forEach { RenderNode(it, app, runtime, onChanged, onError, palette) }
         }
         LayoutKind.CENTER -> Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                node.children.forEach { RenderNode(it, app, runtime, onChanged, onError) }
+                node.children.forEach { RenderNode(it, app, runtime, onChanged, onError, palette) }
             }
         }
         LayoutKind.SCREEN -> Column(
-            modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = modifier.fillMaxWidth().padding(
+                horizontal = 16.dp,
+                vertical = if (palette.themed) 14.dp else 10.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(if (palette.themed) 16.dp else 12.dp),
         ) {
             node.children.filter { it.kind == LayoutKind.HEADER }.forEach {
-                RenderNode(it, app, runtime, onChanged, onError)
+                RenderNode(it, app, runtime, onChanged, onError, palette)
             }
             node.children.filter { it.kind != LayoutKind.HEADER && it.kind != LayoutKind.FOOTER }.forEach {
-                RenderNode(it, app, runtime, onChanged, onError)
+                RenderNode(it, app, runtime, onChanged, onError, palette)
             }
             node.children.filter { it.kind == LayoutKind.FOOTER }.forEach {
-                RenderNode(it, app, runtime, onChanged, onError)
+                RenderNode(it, app, runtime, onChanged, onError, palette)
             }
         }
         LayoutKind.HEADER -> Column(
             modifier = modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            node.children.forEach { RenderNode(it, app, runtime, onChanged, onError) }
+            node.children.forEach { RenderNode(it, app, runtime, onChanged, onError, palette) }
         }
-        LayoutKind.FOOTER -> Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .then(if (fmt?.background != null) Modifier.background(Color(fmt.background), RoundedCornerShape(12.dp)) else Modifier)
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            node.children.forEach { RenderNode(it, app, runtime, onChanged, onError) }
+        LayoutKind.FOOTER -> {
+            val footerBg = fmt.backgroundColor(palette)
+            Column(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .then(if (footerBg != null) Modifier.background(footerBg, RoundedCornerShape(12.dp)) else Modifier)
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                node.children.forEach { RenderNode(it, app, runtime, onChanged, onError, palette) }
+            }
         }
         LayoutKind.SIDES -> BoxWithConstraints(modifier.fillMaxWidth()) {
             val wide = maxWidth >= 600.dp
@@ -691,21 +887,21 @@ private fun RenderNode(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     node.children.forEach { child ->
-                        Box(Modifier.weight(1f)) { RenderNode(child, app, runtime, onChanged, onError) }
+                        Box(Modifier.weight(1f)) { RenderNode(child, app, runtime, onChanged, onError, palette) }
                     }
                 }
             } else {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    node.children.forEach { RenderNode(it, app, runtime, onChanged, onError) }
+                    node.children.forEach { RenderNode(it, app, runtime, onChanged, onError, palette) }
                 }
             }
         }
         LayoutKind.STACK -> Column(
             modifier = modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(if (palette.themed) 16.dp else 18.dp),
         ) {
-            node.children.forEach { RenderNode(it, app, runtime, onChanged, onError) }
+            node.children.forEach { RenderNode(it, app, runtime, onChanged, onError, palette) }
         }
         LayoutKind.ROW -> BoxWithConstraints(modifier.fillMaxWidth()) {
             val wide = maxWidth >= 600.dp || node.nowrap
@@ -722,7 +918,7 @@ private fun RenderNode(
                 ) {
                     node.children.forEach { child ->
                         val childModifier = if (child.fill) Modifier.weight(1f) else Modifier
-                        RenderNode(child, app, runtime, onChanged, onError, childModifier)
+                        RenderNode(child, app, runtime, onChanged, onError, palette, childModifier)
                     }
                 }
             } else {
@@ -737,7 +933,7 @@ private fun RenderNode(
                 ) {
                     node.children.forEach { child ->
                         val childModifier = if (child.fill) Modifier.fillMaxWidth() else Modifier
-                        RenderNode(child, app, runtime, onChanged, onError, childModifier)
+                        RenderNode(child, app, runtime, onChanged, onError, palette, childModifier)
                     }
                 }
             }
@@ -745,11 +941,13 @@ private fun RenderNode(
         LayoutKind.LABEL -> {
             val value = node.bind?.let { runtime.state[it]?.displayText() } ?: node.text.orEmpty()
             if (value.isNotEmpty()) {
+                val labelColor = fmt.textColor(palette)
                 Text(
                     value,
                     modifier = modifier,
-                    color = fmt?.color?.let(::Color) ?: TextLight,
-                    fontSize = (fmt?.size ?: 18f).sp,
+                    color = labelColor,
+                    fontSize = fmt.fontSize(palette).sp,
+                    fontWeight = fmt.fontWeight(),
                 )
             }
         }
@@ -760,48 +958,155 @@ private fun RenderNode(
             val isEnabled = node.enabled?.let {
                 (runtime.state[it] as? Value.BoolValue)?.value ?: true
             } ?: true
-            Button(
-                onClick = { node.action?.let { runAction(runtime, it, onChanged, onError) } },
-                enabled = isEnabled,
-                modifier = modifier.heightIn(min = 48.dp).then(
-                    if (node.square) Modifier.aspectRatio(1f) else Modifier
-                ),
-                shape = if (node.square) RoundedCornerShape(18.dp) else ButtonDefaults.shape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = fmt?.background?.let(::Color) ?: Color(0xFF1E293B),
-                    contentColor = fmt?.color?.let(::Color) ?: TextLight,
-                    disabledContainerColor = (fmt?.background?.let(::Color) ?: Color(0xFF1E293B)).copy(alpha = 0.25f),
-                    disabledContentColor = (fmt?.color?.let(::Color) ?: TextLight).copy(alpha = 0.45f),
-                ),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            ) {
-                Text(label, fontSize = (fmt?.size ?: 18f).sp)
+            val onClick: () -> Unit = {
+                node.action?.let { runAction(runtime, it, onChanged, onError) }
+            }
+            if (palette.themed) {
+                ThemedButton(node, label, isEnabled, palette, fmt, modifier, onClick)
+            } else {
+                Button(
+                    onClick = onClick,
+                    enabled = isEnabled,
+                    modifier = modifier.heightIn(min = 48.dp).then(
+                        if (node.square) Modifier.aspectRatio(1f) else Modifier
+                    ),
+                    shape = if (node.square) RoundedCornerShape(18.dp) else ButtonDefaults.shape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = fmt.backgroundColor(palette) ?: Color(0xFF1E293B),
+                        contentColor = fmt.textColor(palette),
+                        disabledContainerColor = (fmt.backgroundColor(palette) ?: Color(0xFF1E293B)).copy(alpha = 0.25f),
+                        disabledContentColor = fmt.textColor(palette).copy(alpha = 0.45f),
+                    ),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                ) {
+                    Text(label, fontSize = fmt.fontSize(palette).sp)
+                }
             }
         }
         LayoutKind.TEXTFIELD -> {
             val binding = node.bind
+            val isEnabled = node.enabled?.let {
+                (runtime.state[it] as? Value.BoolValue)?.value ?: true
+            } ?: true
+            val placeholderColor = palette.orLegacy("text-muted", Muted)
             OutlinedTextField(
                 value = binding?.let(runtime::text).orEmpty(),
                 onValueChange = { if (binding != null) runtime.setText(binding, it) },
+                enabled = isEnabled,
                 modifier = modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = { Text(node.placeholder.orEmpty(), color = Muted) },
+                placeholder = { Text(node.placeholder.orEmpty(), color = placeholderColor) },
                 textStyle = TextStyle(
-                    color = fmt?.color?.let(::Color) ?: TextLight,
-                    fontSize = (fmt?.size ?: 18f).sp,
+                    color = if (palette.themed && !isEnabled) palette.color("disabled-text") else fmt.textColor(palette),
+                    fontSize = fmt.fontSize(palette).sp,
+                    fontWeight = fmt.fontWeight(),
                 ),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(if (palette.themed) ControlCornerRadius else 10.dp),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = {
                     node.submit?.let { runAction(runtime, it, onChanged, onError) }
                 }),
-                colors = fieldColors(),
+                colors = fieldColors(palette),
             )
         }
         LayoutKind.LIST -> ListNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.CHECKLIST -> ChecklistNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.TABLE -> TableNode(node, app, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.DATATABLE -> DataTableNode(node, runtime, onChanged, onError, fmt, modifier)
+    }
+}
+
+private fun themedButtonColors(
+    palette: ThemePalette,
+    role: ControlRole,
+    enabled: Boolean,
+    hovered: Boolean,
+    pressed: Boolean,
+): Triple<Color, Color, Color> {
+    if (!enabled) {
+        val surface = palette.color("disabled-surface")
+        return Triple(surface, surface, palette.color("disabled-text"))
+    }
+    return when (role) {
+        ControlRole.PRIMARY -> {
+            val fill = when {
+                pressed -> palette.color("accent-pressed")
+                hovered -> palette.color("accent-hover")
+                else -> palette.color("accent")
+            }
+            Triple(fill, fill, palette.color("on-accent"))
+        }
+        ControlRole.SECONDARY -> {
+            val fill = when {
+                pressed -> palette.color("selection")
+                hovered -> palette.color("surface-muted")
+                else -> palette.color("surface")
+            }
+            Triple(fill, palette.color("border-strong"), palette.color("text"))
+        }
+        ControlRole.QUIET -> {
+            val fill = when {
+                pressed -> palette.color("selection")
+                hovered -> palette.color("accent-subtle")
+                else -> Color.Transparent
+            }
+            Triple(fill, Color.Transparent, palette.color("accent-text"))
+        }
+        ControlRole.DESTRUCTIVE -> {
+            val fill = when {
+                pressed -> palette.color("danger-pressed")
+                hovered -> palette.color("danger-hover")
+                else -> palette.color("danger-solid")
+            }
+            Triple(fill, fill, palette.color("on-danger"))
+        }
+    }
+}
+
+@Composable
+private fun ThemedButton(
+    node: LayoutNode,
+    label: String,
+    enabled: Boolean,
+    palette: ThemePalette,
+    fmt: FormatDef?,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val role = fmt?.role ?: ControlRole.SECONDARY
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val (fill, border, content) = themedButtonColors(palette, role, enabled, hovered, pressed)
+    val shape = RoundedCornerShape(ControlCornerRadius)
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .then(if (node.square) Modifier.aspectRatio(1f) else Modifier)
+            .clip(shape)
+            .background(fill)
+            .border(
+                width = if (enabled && focused) 2.dp else 1.dp,
+                color = if (enabled && focused) palette.color("focus-ring") else border,
+                shape = shape,
+            )
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            color = content,
+            fontSize = fmt.fontSize(palette).sp,
+            fontWeight = fmt.fontWeight(),
+        )
     }
 }
 
@@ -817,25 +1122,31 @@ private fun ListNode(
     val items = ((node.bind?.let { runtime.state[it] } as? Value.ListValue)?.items ?: emptyList())
         .mapNotNull { (it as? Value.TextValue)?.value }
     val selected = node.select?.let { runtime.int(it) } ?: -1L
-    val textColor = fmt?.color?.let(::Color) ?: TextLight
-    val textSize = (fmt?.size ?: 18f).sp
+    val palette = LocalApexTheme.current
+    val textColor = fmt.textColor(palette)
+    val textSize = fmt.fontSize(palette).sp
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (items.isEmpty()) {
             Text(
                 node.empty ?: "No tasks yet.",
-                color = textColor.copy(alpha = 0.6f),
-                fontSize = maxOf((fmt?.size ?: 18f) - 4f, 12f).sp,
+                color = if (palette.themed) palette.color("text-muted") else textColor.copy(alpha = 0.6f),
+                fontSize = maxOf(fmt.fontSize(palette) - 4f, 12f).sp,
             )
         } else {
             items.forEachIndexed { index, item ->
                 val isSelected = selected == index.toLong()
                 Surface(
-                    color = if (isSelected) Color(0xFF163549) else Color(0xFF102135),
-                    shape = RoundedCornerShape(8.dp),
+                    color = if (isSelected) {
+                        palette.orLegacy("selection", Color(0xFF163549))
+                    } else {
+                        palette.orLegacy("surface", Color(0xFF102135))
+                    },
+                    shape = RoundedCornerShape(if (palette.themed) ControlCornerRadius else 8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, rowBorderColor(isSelected), RoundedCornerShape(8.dp))
+                        .then(if (palette.themed) Modifier.heightIn(min = 48.dp) else Modifier)
+                        .border(1.dp, rowBorderColor(isSelected, palette), RoundedCornerShape(if (palette.themed) ControlCornerRadius else 8.dp))
                         .clickable {
                             try {
                                 node.select?.let { runtime.setInt(it, index.toLong()) }
@@ -847,8 +1158,9 @@ private fun ListNode(
                 ) {
                     Text(
                         item,
-                        color = textColor,
+                        color = if (palette.themed && isSelected) palette.color("selection-text") else textColor,
                         fontSize = textSize,
+                        fontWeight = fmt.fontWeight(),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
                     )
                 }
@@ -871,8 +1183,9 @@ private fun ChecklistNode(
     val checks = ((node.checked?.let { runtime.state[it] } as? Value.ListValue)?.items ?: emptyList())
         .map { (it as? Value.BoolValue)?.value == true }
     val selected = node.select?.let { runtime.int(it) } ?: -1L
-    val textColor = fmt?.color?.let(::Color) ?: TextLight
-    val textSize = (fmt?.size ?: 18f).sp
+    val palette = LocalApexTheme.current
+    val textColor = fmt.textColor(palette)
+    val textSize = fmt.fontSize(palette).sp
 
     fun selectAndToggle(index: Int) {
         try {
@@ -890,19 +1203,24 @@ private fun ChecklistNode(
         if (items.isEmpty()) {
             Text(
                 node.empty ?: "No tasks yet.",
-                color = textColor.copy(alpha = 0.6f),
-                fontSize = maxOf((fmt?.size ?: 18f) - 4f, 12f).sp,
+                color = if (palette.themed) palette.color("text-muted") else textColor.copy(alpha = 0.6f),
+                fontSize = maxOf(fmt.fontSize(palette) - 4f, 12f).sp,
             )
         } else {
             items.forEachIndexed { index, item ->
                 val checked = checks.getOrElse(index) { false }
                 val isSelected = selected == index.toLong()
                 Surface(
-                    color = if (isSelected) Color(0xFF163549) else Color(0xFF102135),
-                    shape = RoundedCornerShape(8.dp),
+                    color = if (isSelected) {
+                        palette.orLegacy("selection", Color(0xFF163549))
+                    } else {
+                        palette.orLegacy("surface", Color(0xFF102135))
+                    },
+                    shape = RoundedCornerShape(if (palette.themed) ControlCornerRadius else 8.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, rowBorderColor(isSelected), RoundedCornerShape(8.dp))
+                        .then(if (palette.themed) Modifier.heightIn(min = 48.dp) else Modifier)
+                        .border(1.dp, rowBorderColor(isSelected, palette), RoundedCornerShape(if (palette.themed) ControlCornerRadius else 8.dp))
                         .clickable {
                             try {
                                 node.select?.let { runtime.setInt(it, index.toLong()) }
@@ -923,8 +1241,14 @@ private fun ChecklistNode(
                         )
                         Text(
                             item,
-                            color = if (checked) Color(0xFF7C90A8) else textColor,
+                            color = when {
+                                palette.themed && isSelected -> palette.color("selection-text")
+                                palette.themed && checked -> palette.color("text-muted")
+                                checked -> Color(0xFF7C90A8)
+                                else -> textColor
+                            },
                             fontSize = textSize,
+                            fontWeight = fmt.fontWeight(),
                             textDecoration = if (checked) TextDecoration.LineThrough else null,
                             modifier = Modifier.weight(1f),
                         )
@@ -948,7 +1272,8 @@ private fun ThumbnailsNode(
     val paths = ((runtime.state[binding] as? Value.ListValue)?.items ?: emptyList())
         .mapNotNull { (it as? Value.TextValue)?.value }
     val selected = node.select?.let { runtime.int(it) } ?: -1L
-    val textColor = fmt?.color?.let(::Color) ?: TextLight
+    val palette = LocalApexTheme.current
+    val textColor = fmt.textColor(palette)
     if (paths.isEmpty()) {
         Text(node.empty ?: "No photos.", color = textColor)
         return
@@ -965,10 +1290,10 @@ private fun ThumbnailsNode(
                     Image(
                         bitmap = bitmap,
                         contentDescription = label,
-                        modifier = Modifier.size(92.dp).clip(RoundedCornerShape(8.dp))
+                        modifier = Modifier.size(92.dp).clip(RoundedCornerShape(if (palette.themed) ControlCornerRadius else 8.dp))
                             .border(if (selected == index.toLong()) 2.dp else 1.dp,
                                 if (selected == index.toLong()) textColor else Muted,
-                                RoundedCornerShape(8.dp))
+                                RoundedCornerShape(if (palette.themed) ControlCornerRadius else 8.dp))
                             .clickable {
                                 node.select?.let { runtime.setInt(it, index.toLong()) }
                                 node.onselect?.let { runAction(runtime, it, onChanged, onError) }
@@ -999,7 +1324,8 @@ private fun ImageNode(
         path.takeIf { it.isNotEmpty() }
             ?.let { BitmapFactory.decodeFile(it)?.asImageBitmap() }
     }
-    val textColor = fmt?.color?.let(::Color) ?: TextLight
+    val palette = LocalApexTheme.current
+    val textColor = fmt.textColor(palette)
     if (path.isEmpty()) {
         Text("No photo selected.", color = textColor)
     } else if (bitmap == null) {
@@ -1049,6 +1375,7 @@ private fun DataTableNode(
     fmt: FormatDef?,
     modifier: Modifier,
 ) {
+    val palette = LocalApexTheme.current
     val headers = node.headers.orEmpty().split("|").map { it.trim() }.filter { it.isNotEmpty() }
     val bindings = node.bindings.orEmpty().split("|").map { it.trim() }.filter { it.isNotEmpty() }
     val columns = bindings.map { binding ->
@@ -1057,8 +1384,13 @@ private fun DataTableNode(
     }
     val rowCount = columns.minOfOrNull { it.size } ?: 0
     val selected = node.select?.let { runtime.int(it) } ?: -1L
-    val textColor = fmt?.color?.let(::Color) ?: TextLight
-    val textSize = (fmt?.size ?: 18f).sp
+    val textColor = fmt.textColor(palette)
+    val textSize = fmt.fontSize(palette, 18f).sp
+    val headerColor = if (palette.themed) palette.color("text-muted") else textColor.copy(alpha = 0.65f)
+    val selectionColor = palette.orLegacy("selection", Color(0xFF1E3A5F))
+    val borderColor = if (palette.themed) palette.color("border") else textColor.copy(alpha = 0.18f)
+    val selectedBorder = if (palette.themed) palette.color("accent") else textColor.copy(alpha = 0.35f)
+    val rowShape = RoundedCornerShape(if (palette.themed) ControlCornerRadius else 8.dp)
 
     fun select(index: Int) {
         try {
@@ -1075,71 +1407,118 @@ private fun DataTableNode(
     if (rowCount == 0) {
         Text(
             node.empty ?: "No rows yet.",
-            color = textColor.copy(alpha = 0.6f),
-            fontSize = maxOf((fmt?.size ?: 18f) - 4f, 12f).sp,
+            color = if (palette.themed) palette.color("text-muted") else textColor.copy(alpha = 0.6f),
+            fontSize = maxOf(fmt.fontSize(palette, 18f) - 4f, 12f).sp,
         )
         return
     }
 
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val wide = maxWidth >= 640.dp
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        val horizontalPad = if (palette.themed) 12.dp else 6.dp
+        val verticalPad = if (palette.themed) 8.dp else 4.dp
+        val tableModifier = if (palette.themed) {
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.color("surface"))
+                .border(1.dp, palette.color("border"), RoundedCornerShape(12.dp))
+                .padding(vertical = 4.dp)
+        } else {
+            Modifier.fillMaxWidth()
+        }
+        Column(tableModifier, verticalArrangement = Arrangement.spacedBy(if (palette.themed) 6.dp else 4.dp)) {
             if (wide) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(
+                        horizontal = horizontalPad,
+                        vertical = if (palette.themed) 6.dp else verticalPad,
+                    )
+                ) {
                     headers.forEachIndexed { col, header ->
                         Text(
                             header,
-                            color = textColor.copy(alpha = 0.65f),
-                            fontSize = maxOf((fmt?.size ?: 18f) * 0.78f, 12f).sp,
-                            modifier = Modifier.weight(if (col == 2) 2.2f else 1f),
+                            color = headerColor,
+                            fontSize = maxOf(fmt.fontSize(palette, 18f) * 0.78f, 12f).sp,
+                            fontWeight = if (palette.themed) FontWeight.SemiBold else FontWeight.Normal,
+                            modifier = Modifier.weight(if (palette.themed) 1f else if (col == 2) 2.2f else 1f),
                         )
                     }
                 }
                 for (row in 0 until rowCount) {
-                    Row(
+                    val isSelected = selected == row.toLong()
+                    val fill = if (isSelected) selectionColor else Color.Transparent
+                    val border = if (isSelected) selectedBorder else borderColor
+                    val rowModifier = if (palette.themed) {
                         Modifier
                             .fillMaxWidth()
-                            .background(if (selected == row.toLong()) Color(0xFF1E3A5F) else Color.Transparent)
+                            .padding(horizontal = 4.dp)
+                            .clip(rowShape)
+                            .background(fill)
+                            .border(1.dp, border, rowShape)
                             .clickable { select(row) }
-                            .padding(horizontal = 6.dp, vertical = 5.dp),
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = horizontalPad, vertical = verticalPad)
+                    } else {
+                        Modifier
+                            .fillMaxWidth()
+                            .background(fill)
+                            .clickable { select(row) }
+                            .padding(horizontal = horizontalPad, vertical = verticalPad)
+                    }
+                    Row(
+                        modifier = rowModifier,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         headers.indices.forEach { col ->
                             Text(
                                 columns.getOrNull(col)?.getOrNull(row).orEmpty(),
-                                color = textColor,
+                                color = if (palette.themed && isSelected) palette.color("selection-text") else textColor,
                                 fontSize = textSize,
-                                modifier = Modifier.weight(if (col == 2) 2.2f else 1f),
+                                fontWeight = fmt.fontWeight(),
+                                modifier = Modifier.weight(if (palette.themed) 1f else if (col == 2) 2.2f else 1f),
                             )
                         }
                     }
                 }
             } else {
                 for (row in 0 until rowCount) {
-                    Column(
+                    val isSelected = selected == row.toLong()
+                    val fill = if (isSelected) selectionColor else if (palette.themed) palette.color("surface") else Color.Transparent
+                    val border = if (isSelected) selectedBorder else borderColor
+                    val cardModifier = if (palette.themed) {
                         Modifier
                             .fillMaxWidth()
-                            .background(if (selected == row.toLong()) Color(0xFF1E3A5F) else Color.Transparent)
-                            .border(
-                                1.dp,
-                                textColor.copy(alpha = 0.18f),
-                                RoundedCornerShape(8.dp),
-                            )
+                            .padding(horizontal = 4.dp)
+                            .clip(rowShape)
+                            .background(fill)
+                            .border(1.dp, border, rowShape)
                             .clickable { select(row) }
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    } else {
+                        Modifier
+                            .fillMaxWidth()
+                            .background(fill)
+                            .border(1.dp, border, rowShape)
+                            .clickable { select(row) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    }
+                    Column(cardModifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         headers.indices.forEach { col ->
                             Row(Modifier.fillMaxWidth()) {
                                 Text(
                                     headers[col],
-                                    color = textColor.copy(alpha = 0.65f),
+                                    color = if (palette.themed && isSelected) palette.color("selection-text") else headerColor,
                                     fontSize = 12.sp,
+                                    fontWeight = if (palette.themed) FontWeight.SemiBold else FontWeight.Normal,
                                     modifier = Modifier.width(88.dp),
                                 )
                                 Text(
                                     columns.getOrNull(col)?.getOrNull(row).orEmpty(),
-                                    color = textColor,
+                                    color = if (palette.themed && isSelected) palette.color("selection-text") else textColor,
                                     fontSize = textSize,
+                                    fontWeight = fmt.fontWeight(),
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -1161,6 +1540,7 @@ private fun TableNode(
     fmt: FormatDef?,
     modifier: Modifier,
 ) {
+    val palette = LocalApexTheme.current
     val items = ((node.bind?.let { runtime.state[it] } as? Value.ListValue)?.items ?: emptyList())
         .mapNotNull { (it as? Value.TextValue)?.value }
     val checks = ((node.checked?.let { runtime.state[it] } as? Value.ListValue)?.items ?: emptyList())
@@ -1168,9 +1548,10 @@ private fun TableNode(
     val badges = ((node.badge?.let { runtime.state[it] } as? Value.ListValue)?.items ?: emptyList())
         .map { (it as? Value.TextValue)?.value ?: "Normal" }
     val selected = node.select?.let { runtime.int(it) } ?: -1L
-    val bg = fmt?.background?.let(::Color) ?: Color(0xFF0C192B)
-    val textColor = fmt?.color?.let(::Color) ?: TextLight
-    val textSize = (fmt?.size ?: 20f).sp
+    val bg = fmt.backgroundColor(palette) ?: if (palette.themed) palette.color("surface") else Color(0xFF0C192B)
+    val textColor = fmt.textColor(palette)
+    val textSize = fmt.fontSize(palette, 20f).sp
+    val outerShape = RoundedCornerShape(if (palette.themed) 12.dp else 16.dp)
 
     fun selectRow(index: Int, action: String?) {
         try {
@@ -1189,8 +1570,12 @@ private fun TableNode(
 
     Surface(
         color = bg,
-        shape = RoundedCornerShape(16.dp),
-        modifier = modifier.fillMaxWidth().border(1.dp, Color(0xFF192C43), RoundedCornerShape(16.dp)),
+        shape = outerShape,
+        modifier = modifier.fillMaxWidth().border(
+            1.dp,
+            if (palette.themed) palette.color("border") else Color(0xFF192C43),
+            outerShape,
+        ),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(8.dp),
@@ -1204,10 +1589,12 @@ private fun TableNode(
                 ) {
                     Text(
                         node.empty ?: "Nothing on your list yet.",
-                        color = Color(0xFFDBE6F4),
-                        fontSize = ((fmt?.size ?: 20f) + 4f).sp,
+                        color = if (palette.themed) textColor else Color(0xFFDBE6F4),
+                        fontSize = (fmt.fontSize(palette, 20f) + 4f).sp,
                     )
-                    Text("Add a task above to get started.", color = Muted, fontSize = 15.sp)
+                    if (!palette.themed) {
+                        Text("Add a task above to get started.", color = Muted, fontSize = 15.sp)
+                    }
                 }
             } else {
                 for (index in items.indices) {
@@ -1215,21 +1602,36 @@ private fun TableNode(
                     val isSelected = selected == index.toLong()
                     val badge = badges.getOrElse(index) { "Normal" }
                     val rowBg = when {
-                        isSelected -> Color(0xFF163549)
-                        checked -> Color(0xFF0B1827)
-                        else -> Color(0xFF102135)
+                        isSelected -> palette.orLegacy("selection", Color(0xFF163549))
+                        checked -> palette.orLegacy("surface-muted", Color(0xFF0B1827))
+                        else -> palette.orLegacy("surface", Color(0xFF102135))
                     }
-                    val border = rowBorderColor(isSelected)
-                    val titleColor = if (checked) Color(0xFF7C90A8) else textColor
+                    val border = rowBorderColor(isSelected, palette)
+                    val titleColor = if (checked) {
+                        palette.orLegacy("text-muted", Color(0xFF7C90A8))
+                    } else {
+                        textColor
+                    }
                     val (badgeBg, badgeColor) = when (badge.lowercase()) {
-                        "high" -> Color(0xFF4B2031) to Color(0xFFFECDD3)
-                        "low" -> Color(0xFF133B38) to Color(0xFF99F6E4)
-                        else -> Color(0xFF18324A) to Color(0xFFBAE6FD)
+                        "high" -> palette.orLegacy("danger-subtle", Color(0xFF4B2031)) to
+                            palette.orLegacy("danger", Color(0xFFFECDD3))
+                        "low" -> palette.orLegacy("success-subtle", Color(0xFF133B38)) to
+                            palette.orLegacy("success", Color(0xFF99F6E4))
+                        else -> palette.orLegacy("accent-subtle", Color(0xFF18324A)) to
+                            palette.orLegacy("accent-text", Color(0xFFBAE6FD))
                     }
                     Surface(
                         color = rowBg,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().border(1.dp, border, RoundedCornerShape(12.dp)),
+                        shape = RoundedCornerShape(
+                            if (palette.themed) ControlCornerRadius else 12.dp
+                        ),
+                        modifier = Modifier.fillMaxWidth().border(
+                            1.dp,
+                            border,
+                            RoundedCornerShape(
+                                if (palette.themed) ControlCornerRadius else 12.dp
+                            ),
+                        ),
                     ) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(10.dp),
@@ -1242,7 +1644,11 @@ private fun TableNode(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(9.dp))
+                                        .clip(
+                                            RoundedCornerShape(
+                                                if (palette.themed) ControlCornerRadius else 9.dp
+                                            )
+                                        )
                                         .background(badgeBg)
                                         .clickable { selectRow(index, node.cycle) }
                                         .padding(horizontal = 12.dp, vertical = 9.dp),
@@ -1251,6 +1657,7 @@ private fun TableNode(
                                     items[index],
                                     color = titleColor,
                                     fontSize = textSize,
+                                    fontWeight = fmt.fontWeight(),
                                     textDecoration = if (checked) TextDecoration.LineThrough else null,
                                     modifier = Modifier.weight(1f).clickable { selectRow(index, null) },
                                 )
@@ -1263,12 +1670,29 @@ private fun TableNode(
                                     onClick = { selectRow(index, node.toggle) },
                                     modifier = Modifier.heightIn(min = 44.dp),
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                    shape = if (palette.themed) {
+                                        RoundedCornerShape(ControlCornerRadius)
+                                    } else {
+                                        ButtonDefaults.shape
+                                    },
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (checked) Color(0xFF1E3A5F) else Color(0xFF182C43),
-                                        contentColor = if (checked) Accent else Color(0xFFD9E6F3),
+                                        containerColor = if (checked) {
+                                            palette.orLegacy("accent-subtle", Color(0xFF1E3A5F))
+                                        } else {
+                                            palette.orLegacy("surface-muted", Color(0xFF182C43))
+                                        },
+                                        contentColor = if (checked) {
+                                            palette.orLegacy("accent-text", Accent)
+                                        } else {
+                                            palette.orLegacy("text", Color(0xFFD9E6F3))
+                                        },
                                     ),
                                 ) {
-                                    Text(if (checked) "Reopen" else "Mark done", fontSize = 14.sp)
+                                    Text(
+                                        if (checked) "Reopen" else "Mark done",
+                                        fontSize = 14.sp,
+                                        fontWeight = if (palette.themed) FontWeight.SemiBold else FontWeight.Normal,
+                                    )
                                 }
                             }
                         }
@@ -1279,5 +1703,5 @@ private fun TableNode(
     }
 }
 
-private fun rowBorderColor(selected: Boolean): Color =
-    if (selected) Color(0xFF2C7686) else Color(0xFF162B40)
+private fun rowBorderColor(selected: Boolean, palette: ThemePalette): Color =
+    if (selected) palette.orLegacy("accent", Color(0xFF2C7686)) else palette.orLegacy("border", Color(0xFF162B40))

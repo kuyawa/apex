@@ -4,7 +4,7 @@ use apex_appbrowser::apx;
 
 #[test]
 fn counter_package_loads_and_actions_change_state() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/counter/counter.apx");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/v2/counter/counter.apx");
     let mut app = apx::load_path(&path).expect("counter.apx should load");
 
     assert_eq!(app.manifest.id, "net.kuyawa.counter");
@@ -23,7 +23,7 @@ fn counter_package_loads_and_actions_change_state() {
 
 #[test]
 fn counter_layout_references_known_actions() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/counter/counter.apx");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/v2/counter/counter.apx");
     let app = apx::load_path(&path).unwrap();
 
     assert_eq!(app.layout.referenced_bindings(), vec!["count"]);

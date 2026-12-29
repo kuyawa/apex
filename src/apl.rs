@@ -468,8 +468,8 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
     {
         bail!("`fill` must be `\"true\"` or `\"false\"`");
     }
-    if node.enabled.is_some() && node.kind != LayoutKind::Button {
-        bail!("`enabled` is only valid on `button` nodes");
+    if node.enabled.is_some() && !matches!(node.kind, LayoutKind::Button | LayoutKind::TextField) {
+        bail!("`enabled` is only valid on `button` and `textfield` nodes");
     }
     if node.nowrap.is_some() && node.kind != LayoutKind::Row {
         bail!("`nowrap` is only valid on `row` nodes");

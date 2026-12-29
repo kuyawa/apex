@@ -5,7 +5,7 @@ use apex_appbrowser::script::{Runtime, Value};
 use apex_appbrowser::sqlite_storage;
 
 fn package_path() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/expenses-database/expenses-database.apx")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/v2/expenses-database/expenses-database.apx")
 }
 
 fn text(runtime: &Runtime, name: &str) -> String {

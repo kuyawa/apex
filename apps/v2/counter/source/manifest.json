@@ -1,0 +1,18 @@
+{
+  "schema": "apx-proto-1",
+  "id": "net.kuyawa.counter",
+  "name": "Counter",
+  "version": "0.1.0",
+  "window": {
+    "title": "Counter — APEX",
+    "width": 520,
+    "height": 400
+  },
+  "entry": {
+    "layout": "layout.apl",
+    "format": "format.apf",
+    "script": "script.aps"
+  },
+  "permissions": [],
+  "icon": "icon.png"
+}

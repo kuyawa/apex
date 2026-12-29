@@ -2,7 +2,7 @@
 
 **Status:** Implemented and verified — thumbnail Gallery verified on macOS, an Android API 35 arm64 emulator, and the physical Android phone.
 **App ID:** `net.kuyawa.gallery` · **Version:** 0.1.0 · **Permission:** `["files"]`
-**Source:** `apps/gallery/` · **Package:** `apps/gallery/gallery.apx`
+**Source:** `apps/v2/gallery/` · **Package:** `apps/v2/gallery/gallery.apx`
 **Idea:** [#4 — Gallery](app-ideas.md#4-gallery--pictures-first-video-later)
 
 ![Gallery thumbnail strip and preview on macOS](images/gallery-thumbnails-mac.png)
@@ -13,7 +13,7 @@
 
 The Gallery is now a thumbnail gallery, not a single-photo viewer.
 
-- The APX bundles four sample screenshots in `apps/gallery/source/support/`
+- The APX bundles four sample screenshots in `apps/v2/gallery/source/support/`
   (`01-hello.png`, `02-expense-ledger.png`, `03-expenses-database.png`,
   `04-tic-tac-toe.png`) and packs them under `support/`.
 - On app load the host reads only `support/*.{png,jpg,jpeg,webp}` from the APX:

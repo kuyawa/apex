@@ -1,0 +1,67 @@
+format "page" {
+    background "#07101d"
+}
+
+format "eyebrow" {
+    color "#60a5fa"
+    size 13
+}
+
+format "title" {
+    color "#f8fafc"
+    size 54
+}
+
+format "subtitle" {
+    color "#93a6bd"
+    size 19
+}
+
+format "input" {
+    background "#13243a"
+    color "#f8fafc"
+    size 20
+}
+
+format "add" {
+    background "#2563eb"
+    color "#ffffff"
+    size 18
+}
+
+format "table" {
+    background "#0c192b"
+    color "#e8f0fb"
+    size 20
+}
+
+format "footer" {
+    background "#0b1626"
+}
+
+format "count" {
+    color "#60a5fa"
+    size 32
+}
+
+format "footer_label" {
+    color "#8fa4bd"
+    size 13
+}
+
+format "selection" {
+    color "#dbe7f6"
+    size 18
+}
+
+format "clear" {
+    background "#182b40"
+    color "#dbe7f6"
+    size 15
+}
+
+format "danger" {
+    background "#3b2030"
+    color "#fecdd3"
+    size 15
+}

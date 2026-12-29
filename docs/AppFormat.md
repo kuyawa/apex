@@ -1,11 +1,13 @@
 # AppFormat — APF
 
-**Status:** Seed  
-**Artifact:** AppFormat (`.apf`)  
-**General record:** [ARCHITECTURE.md](../ARCHITECTURE.md) — ADR-001, ADR-003, ADR-005  
+**Status:** Seed — first semantic color/role slice implemented
+**Artifact:** AppFormat (`.apf`)
+**General record:** [ARCHITECTURE.md](../ARCHITECTURE.md) — ADR-001, ADR-003, ADR-005
 **Related:** [AppView](AppView.md) · [AppLayout](AppLayout.md) · [AppScript](AppScript.md) · [AppModules](AppModules.md)
 
 **Default baseline:** [Default design system](DesignSystem.md)
+
+**First slice:** [Token contract](DesignTokens.md)
 
 **Prototypes:** [0](prototype-0.md) · [0 design notes](prototype-0-design.md) · [1](prototype-1.md) · [2](prototype-2.md)
 
@@ -19,6 +21,51 @@ AppFormat describes the **appearance** of an app: themes, control states, design
 - APF supplies themes, tokens, and state variants rather than a document styling cascade.
 - Control behavior and semantic roles belong to AppView. APF changes appearance without changing what a control does.
 - APF is part of the APX and travels with its module.
+
+## Implemented APF — first slice
+
+Both hosts parse the same format and theme vocabulary.
+
+```text
+theme "dark" {
+    token "accent-text" "#93c5fd"
+}
+
+format "page" {
+    background "background"
+    color "text"
+    size 16
+    weight 400
+}
+
+format "primary_button" {
+    role "primary"
+    size 16
+    weight 600
+}
+```
+
+- `background` and `color` take a `#rrggbb` literal or a semantic token name
+  (`background`, `surface`, `text`, `accent`, `focus-ring`, …). The complete
+  built-in set, with light/dark values, is in [DesignTokens](DesignTokens.md).
+- `theme "light" | "dark"` overrides individual built-in tokens with
+  `token "<name>" "#rrggbb"`. Only built-in token names are accepted for now.
+  One block per mode; duplicate tokens are rejected.
+- `size` is unchanged. `weight` is new and accepts only 400 or 600.
+- `role` accepts `primary`, `secondary`, `quiet`, or `destructive` (with
+  `danger` as an alias). In this slice the runtime consumes roles on buttons;
+  the role chooses the built-in rest, hover, pressed, focus, and disabled
+  colors. Explicit literal colors stay available for apps that are not
+  migrating yet.
+- Any token reference or theme block marks the app as token-aware. Literal-only
+  formats retain the v1 default rendering, font, and interaction colors.
+  Control Sheet v2 is the first app to opt in.
+- Theme switching is host-owned and currently per window/session. The app
+  selects from System/Light/Dark through the host Appearance bar; app
+  preference hints and persistence are not implemented yet.
+
+Errors are reported at load time: unknown token names, unknown roles, duplicate
+tokens/properties, and weights other than 400/600 all fail before the app opens.
 
 ## Working notes
 

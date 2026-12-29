@@ -102,8 +102,8 @@ it is.
    `LOCALAPPDATA`, `XDG_DATA_HOME`, and `/Applications`. Send the contributor
    a short plan and the risky assumptions.
 2. **Build and launch.** Get your implementation to start on a real Linux
-   desktop. Open `apps/hello/hello.apx` by path and reach App Review. If you
-   adapt the Rust host, `cargo run --release -- apps/hello/hello.apx` is the
+   desktop. Open `apps/v2/hello/hello.apx` by path and reach App Review. If you
+   adapt the Rust host, `cargo run --release -- apps/v2/hello/hello.apx` is the
    baseline command. Record any required development packages
    (X11/Wayland, xkbcommon, graphics/Vulkan or GL libraries) for the distro
    you actually tested. A headless or WSL build does not prove the UI works.
@@ -148,7 +148,7 @@ Run these on a real Linux desktop and report what actually passed:
 - The build and test commands for your implementation succeed. If you adapt
   the Rust host, also run `cargo fmt --check`, `cargo test`,
   `cargo clippy --all-targets -- -D warnings`, and `cargo build --release`.
-- Open `apps/hello/hello.apx` by path: App Review shows the Hello icon,
+- Open `apps/v2/hello/hello.apx` by path: App Review shows the Hello icon,
   `net.kuyawa.hello`, no permissions, and Install/Open/Cancel.
 - Open Counter and interact with its buttons. Open ToDo/ToDo 2.
 - With no arguments, open Navigator, type `kuyawa.net/apex/todo2`, and confirm

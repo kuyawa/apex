@@ -1,11 +1,12 @@
 use std::path::Path;
 
+use apex_appbrowser::apf::{ColorSpec, ControlRole, ThemeMode};
 use apex_appbrowser::apl::{LayoutKind, LayoutNode};
 use apex_appbrowser::apx;
 use apex_appbrowser::script::Value;
 
 fn package_path() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/control-sheet/control-sheet.apx")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/v2/control-sheet/control-sheet.apx")
 }
 
 fn collect_kinds(node: &LayoutNode, kinds: &mut Vec<LayoutKind>) {
@@ -68,6 +69,7 @@ fn control_sheet_loads_with_no_permissions_and_every_portable_node() {
         LayoutKind::List,
         LayoutKind::Checklist,
         LayoutKind::Table,
+        LayoutKind::DataTable,
     ] {
         assert!(
             kinds.contains(&expected),
@@ -82,6 +84,61 @@ fn control_sheet_loads_with_no_permissions_and_every_portable_node() {
     for format in app.layout.referenced_formats() {
         assert!(app.formats.contains(format), "unknown format `{format}`");
     }
+
+    assert!(
+        app.formats.is_themed(),
+        "Control Sheet v2 opts into semantic themes"
+    );
+    assert_eq!(
+        app.formats.get("page").unwrap().background,
+        Some(ColorSpec::Token("background".to_owned()))
+    );
+    assert_eq!(app.formats.get("title").unwrap().weight, Some(600));
+    assert_eq!(
+        app.formats.get("primary_button").unwrap().role,
+        Some(ControlRole::Primary)
+    );
+    assert_eq!(
+        app.formats.get("danger_button").unwrap().role,
+        Some(ControlRole::Destructive)
+    );
+    assert_eq!(
+        app.formats.palette(ThemeMode::Light).get("accent-text"),
+        Some(apex_appbrowser::apf::Rgb::from_u24(0x1D4ED8))
+    );
+    assert_eq!(
+        app.formats.palette(ThemeMode::Dark).get("accent-text"),
+        Some(apex_appbrowser::apf::Rgb::from_u24(0x60A5FA))
+    );
+}
+
+#[test]
+fn control_sheet_data_table_reads_real_rows_and_selects_with_detail() {
+    let mut app = apx::load_path(&package_path()).unwrap();
+    assert_eq!(text_list(&app.runtime, "data_workstreams").len(), 8);
+    assert_eq!(text_list(&app.runtime, "data_platforms").len(), 8);
+    assert_eq!(text_list(&app.runtime, "data_owners").len(), 8);
+    assert_eq!(text_list(&app.runtime, "data_statuses").len(), 8);
+    assert_eq!(app.runtime.int("data_selected"), Some(-1));
+
+    app.runtime.set_int("data_selected", 3).unwrap();
+    app.runtime.perform("select_data").unwrap();
+    assert_eq!(
+        app.runtime.value("data_notice"),
+        Some(&Value::Text("Buttons".to_owned()))
+    );
+    assert_eq!(
+        app.runtime.value("data_platform_notice"),
+        Some(&Value::Text("Both hosts".to_owned()))
+    );
+    assert_eq!(
+        app.runtime.value("data_owner_notice"),
+        Some(&Value::Text("Runtime".to_owned()))
+    );
+    assert_eq!(
+        app.runtime.value("data_status_notice"),
+        Some(&Value::Text("Ready".to_owned()))
+    );
 }
 
 #[test]

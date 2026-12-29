@@ -11,7 +11,7 @@ fn all_four_apps_have_net_kuyawa_ids_and_icons() {
         ("todo", "net.kuyawa.todo"),
         ("todo2", "net.kuyawa.todo2"),
     ] {
-        let loaded = apx::load_path(&root.join(format!("apps/{app}/{app}.apx"))).unwrap();
+        let loaded = apx::load_path(&root.join(format!("apps/v2/{app}/{app}.apx"))).unwrap();
         assert_eq!(loaded.manifest.id, expected_id);
         let icon = loaded.icon.as_ref().expect("manifest icon should load");
         assert_eq!((icon.width(), icon.height()), (1024, 1024));

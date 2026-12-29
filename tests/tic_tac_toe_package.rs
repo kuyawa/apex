@@ -5,7 +5,7 @@ use apex_appbrowser::apx;
 use apex_appbrowser::script::{Runtime, Value};
 
 fn package_path() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/tic-tac-toe/tic-tac-toe.apx")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/v2/tic-tac-toe/tic-tac-toe.apx")
 }
 
 fn text(runtime: &Runtime, name: &str) -> String {

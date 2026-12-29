@@ -37,8 +37,8 @@ the ToDo apps include one; their state and action handlers are text too.
 To see for yourself, from the repository root:
 
 ```sh
-unzip -l apps/hello/hello.apx
-unzip -p apps/hello/hello.apx manifest.json
+unzip -l apps/v2/hello/hello.apx
+unzip -p apps/v2/hello/hello.apx manifest.json
 ```
 
 ## The trip from address to pixels

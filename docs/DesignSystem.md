@@ -1,8 +1,9 @@
 # APEX default design system
 
-**Status:** Agreed direction; not implemented.
+**Status:** Agreed direction; first vertical slice implemented in Control Sheet
+v2 (2026-12-29). The rest of the app suite is still unchanged v1.
 **Started:** 2026-12-29
-**Related:** [AppFormat](AppFormat.md) · [AppView](AppView.md) · [AppLayout](AppLayout.md) · [Control Sheet](control-sheet.md)
+**Related:** [AppFormat](AppFormat.md) · [AppView](AppView.md) · [AppLayout](AppLayout.md) · [Control Sheet](control-sheet.md) · [Token contract](DesignTokens.md)
 
 ## Why this exists
 
@@ -41,8 +42,10 @@ These are starting values to validate in a Theme Lab, not final constants.
 
 - 4px base grid: 8 / 12 / 16 / 24 / 32 / 48.
 - 24px desktop gutter, 16px phone gutter.
-- Minimum control height 44; touch targets 48.
-- Radius: 8 controls, 12 cards, 16 sheets.
+- Control height 44 baseline; the current action-button trial trims 2px from
+  top and bottom (40pt desktop). Touch targets stay 48dp.
+- Radius: **6 controls** (current, 2026-12-29; tried 8 → 4 → 6), 12 cards,
+  16 sheets. Control radius is a host-side default, not an APF property yet.
 - Dark surfaces separate by tone and 1px border. Subtle shadows belong to light
   surfaces; avoid glow and arbitrary elevation.
 
@@ -93,13 +96,17 @@ color alone, and respect reduced motion.
    not remount it.
 5. Both Rust and Kotlin AppView implementations must share the same behavior.
 
-No syntax is chosen for tokens, theme selection, roles, or state recipes yet.
-Design the vocabulary first; then implement a narrow vertical slice.
+The first slice chose the syntax and component roles in
+[DesignTokens](DesignTokens.md): token names for semantic colors, a `role` on
+button formats, `weight` 400/600, and theme blocks for token overrides. It is a
+contract, not a full component catalogue; validation states, images, and
+per-app theme preferences are still open.
 
 ## Theme Lab and coverage
 
-Create a dedicated **Theme Lab / Style Guide** app and make **Control Sheet** a
-visual reference. Both themes must show all states for every control type:
+A dedicated **Theme Lab / Style Guide** app is not created yet. In the first
+slice, Control Sheet v2 is the live visual reference. The full matrix should
+eventually show both themes and all states for every control type:
 
 - buttons: primary, secondary, quiet, destructive, disabled, focused, pressed
 - text field: empty, filled, focused, invalid/error, disabled
@@ -108,20 +115,27 @@ visual reference. Both themes must show all states for every control type:
 - image and thumbnail selection
 - light and dark versions on macOS and Android
 
-Control Sheet does not currently cover every specialized node (for example
-`center`, `datatable`, image and thumbnails); Theme Lab must fill the matrix.
+Control Sheet v2 now covers the generic `datatable`, button roles, disabled
+fields, selection, and focus. It still does not cover every specialized node
+(for example `center`, image, and thumbnails), and validation/error and
+disabled-row states are not wired yet. Theme Lab must fill the matrix.
 
 ## Delivery sequence
 
-1. Turn this direction into a short token/component contract and a Theme Lab
-   screen matrix.
-2. Build Theme Lab using the current hosts where possible to settle visual values.
-3. Implement built-in light/dark themes and semantic roles; extend APF for tokens
-   and states; add Host theme switching.
-4. Restyle Control Sheet across both themes and all states.
-5. Migrate apps off repeated per-app palettes, starting with Control Sheet.
-6. Add automated contrast checks and screenshot state matrices for macOS and
-   Android.
+1. **Done for the first slice:** token/component contract in
+   [DesignTokens](DesignTokens.md).
+2. **Partial:** Control Sheet v2 is the first rendered matrix; a separate Theme
+   Lab is still to do.
+3. **Partial:** built-in light/dark palettes, token references, roles, button
+   and focus recipes, and host System/Light/Dark switching exist. Validation
+   states and app preference/persistence are open.
+4. **Partial:** Control Sheet v2 is restyled on both hosts; not every state is
+   covered.
+5. **Done for Control Sheet only:** it uses tokens with no literal palette.
+   The other apps remain v1 literals in `apps/v2/` until review.
+6. **Partial:** Rust contrast tests and parser/action tests exist. Android
+   has parser/contract tests. Screenshot matrices are being added with the
+   first slice, not yet automated.
 
 ## Open questions
 

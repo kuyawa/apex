@@ -1,8 +1,8 @@
 # Prototype 4 — Checklist and a full ToDo app
 
-**Status:** Prototype implementation — not an APEX standard  
-**Recorded:** 2026-12-27  
-**Implementation:** root crate `apex-appbrowser`, `apps/todo/source`  
+**Status:** Prototype implementation — not an APEX standard
+**Recorded:** 2026-12-27
+**Implementation:** root crate `apex-appbrowser`, `apps/v2/todo/source`
 **Related:** [Prototype 2 — ToDo demo](prototype-2.md) · [Prototype 3 — AppBrowser.app](prototype-3.md) · [AppView](AppView.md) · [AppScript](AppScript.md) · [AppLayout](AppLayout.md) · [AppFormat](AppFormat.md)
 
 **Next:** [Prototype 5 — The ToDo workspace](prototype-5.md)
@@ -119,7 +119,7 @@ state {
 remaining count. `toggle` uses `get`/`set` on `done`. `delete` removes the same
 index from both lists. `clear_completed` uses `where` with both lists and a
 `false` wanted flag, then resets selection. The full source is
-[apps/todo/source/script.aps](../apps/todo/source/script.aps).
+[apps/v2/todo/source/script.aps](../apps/v2/todo/source/script.aps).
 
 ## Layout and manifest
 

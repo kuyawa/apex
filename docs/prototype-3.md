@@ -17,7 +17,7 @@ The registered `app://` scheme is accepted and explained, but not yet fetched:
 
 ![AppBrowser showing the local-only app:// notice](images/prototype-3-app-url.png)
 
-After double-clicking `apps/todo/todo.apx` in Finder:
+After double-clicking `apps/v2/todo/todo.apx` in Finder:
 
 ![ToDo opened directly from a .apx file association](images/prototype-3-todo.png)
 
@@ -27,7 +27,7 @@ After double-clicking `apps/todo/todo.apx` in Finder:
 - Launching it with no input opens the AppBrowser home window.
 - Finder shows `.apx` files as **APEX App Package** documents. Double-clicking one starts or reuses AppBrowser and opens the package in App mode.
 - The bundle declares `app` as a URL scheme. `open 'app://…'` launches AppBrowser (or reaches the running instance) and displays a clearly labeled local-only notice; it does not fetch anything.
-- Existing command-line use still works: `cargo run -- apps/todo/todo.apx`, or the built executable with a path / `file://` URL.
+- Existing command-line use still works: `cargo run -- apps/v2/todo/todo.apx`, or the built executable with a path / `file://` URL.
 - Opening another local `.apx` while an app window is active opens it in a **new AppBrowser window**. The original window and its state stay intact. If the current window is the AppBrowser home, it is used for the first app instead.
 - Activating AppBrowser from the Dock or Applications while app windows are open creates a **new empty AppBrowser window**. Existing app windows are not raised or replaced.
 - App windows are independent: there are no Cmd+T / Cmd+N shortcuts inside them. Creating a window is an AppBrowser/Dock/Applications action, not an app command.
@@ -102,8 +102,8 @@ This is prototype glue around the current eframe/winit hosting. When AppBrowser 
 ## Verified in the real application
 
 - `NSWorkspace.urlForApplication(toOpen:)` resolves both the `dev.apex.apx` UTI and `app://todo.apx` to `~/Applications/AppBrowser.app`.
-- Cold `open -g apps/todo/todo.apx`: the launcher started the worker with the file URL and the **ToDo — APEX** window opened directly.
-- Hot `open apps/counter/counter.apx` after `open apps/hello/hello.apx`: Hello stayed in its own window and Counter opened in a second AppBrowser window at 520 × 432. The new Counter worker was frontmost.
+- Cold `open -g apps/v2/todo/todo.apx`: the launcher started the worker with the file URL and the **ToDo — APEX** window opened directly.
+- Hot `open apps/v2/counter/counter.apx` after `open apps/v2/hello/hello.apx`: Hello stayed in its own window and Counter opened in a second AppBrowser window at 520 × 432. The new Counter worker was frontmost.
 - While ToDo held the task `Keep me`, opening Counter through the file association created a second window and left `Keep me` in the ToDo window.
 - Cold and hot `open -g 'app://todo.apx'` / `app://example.com/todo.apx`: the AppBrowser home shows the local-only notice with the received URL.
 - Launching the bundle directly (no input): the AppBrowser home window opens.

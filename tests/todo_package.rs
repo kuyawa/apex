@@ -24,7 +24,7 @@ fn clear_tasks(app: &mut apx::LoadedApp) {
 
 #[test]
 fn todo_first_release_starts_with_the_showcase_tasks_baked_in() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/todo/todo.apx");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/v2/todo/todo.apx");
     let app = apx::load_path(&path).expect("todo.apx should load");
 
     assert_eq!(app.manifest.id, "net.kuyawa.todo");
@@ -76,7 +76,7 @@ fn todo_first_release_starts_with_the_showcase_tasks_baked_in() {
 
 #[test]
 fn todo_package_loads_and_actions_change_todos() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/todo/todo.apx");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/v2/todo/todo.apx");
     let mut app = apx::load_path(&path).expect("todo.apx should load");
 
     assert_eq!(app.manifest.id, "net.kuyawa.todo");
@@ -124,7 +124,7 @@ fn todo_package_loads_and_actions_change_todos() {
 
 #[test]
 fn todo_layout_references_expected_state_and_actions() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/todo/todo.apx");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/v2/todo/todo.apx");
     let app = apx::load_path(&path).unwrap();
 
     assert_eq!(
@@ -156,7 +156,7 @@ fn todo_layout_references_expected_state_and_actions() {
 
 #[test]
 fn todo_can_complete_undo_remove_and_clear_completed_tasks() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/todo/todo.apx");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/v2/todo/todo.apx");
     let mut app = apx::load_path(&path).unwrap();
     clear_tasks(&mut app);
 
@@ -231,7 +231,7 @@ fn todo_can_complete_undo_remove_and_clear_completed_tasks() {
 
 #[test]
 fn todo_priorities_cycle_and_selection_message_tracks_the_selected_task() {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/todo/todo.apx");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/v2/todo/todo.apx");
     let mut app = apx::load_path(&path).unwrap();
     clear_tasks(&mut app);
 
