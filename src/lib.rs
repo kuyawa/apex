@@ -4,6 +4,7 @@ pub mod app_icon;
 pub mod apx;
 pub mod capabilities;
 pub mod file_picker;
+pub mod geometry;
 pub mod install;
 pub mod lexer;
 pub mod manifest;

@@ -178,6 +178,11 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
   `screencapture -l`, or Android via `adb exec-out screencap -p`
   (`ANDROID_SERIAL` optional). `scripts/macos_window.swift` does CGWindow
   lookup. Docs: `docs/ScreenshotHarness.md`. Smoke-tested both paths.
+- **Shared geometry contract (2026-12-29):** `design/geometry.json` is the
+  canonical host geometry file (control radius 6, card 12, control height 44,
+  compact action height 40, touch target 48, table row 42). Rust
+  `src/geometry.rs` and Kotlin `HostGeometry` have matching-constant tests.
+  Host control-radius constants now reference the shared geometry modules.
 - **Host implementation**:
   - Rust `src/apf.rs`: ColorSpec (hex or token), 31 built-in color tokens in
     light/dark, theme blocks, `role`, `weight` (400/600), `Formats::palette`,
@@ -196,9 +201,9 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
     ApexBrowserApp, system-bar style follow-through, theme-aware Material
     color scheme for themed Run screens.
 - **Verification passed** (see docs/control-sheet.md for dated evidence):
-  - `cargo test --quiet` — **71 passed**
+  - `cargo test --quiet` — **72 passed**
   - `cargo clippy --all-targets -- -D warnings` clean; `cargo fmt --check` clean
-  - `cd android && ./gradlew testDebugUnitTest` — **23 passed**
+  - `cd android && ./gradlew testDebugUnitTest` — **24 passed**
     (set `ANDROID_HOME=$HOME/Library/Android/sdk` and SDK_ROOT if Gradle cannot
     find SDK; no android/local.properties is committed)
   - Android `assembleDebug` success. Verified on a temporary API 35 emulator
@@ -264,11 +269,11 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
 
 ## Next steps (in order)
 
-1. Remaining design-level gaps: shared geometry/density/elevation tokens,
-   custom token scopes/component extensions, shared themes, and validation
-   helper components. Theme persistence, hints, high contrast, disabled rows,
-   invalid fields, thumbnail states, Theme Lab, and the capture harness are
-   done.
+1. Remaining design-level gaps: general spacing/elevation tokens, custom
+   token scopes/component extensions, shared themes, and validation helper
+   components. Theme persistence, hints, high contrast, disabled rows, invalid
+   fields, thumbnail states, Theme Lab, capture harness, and shared base
+   geometry are done.
 2. All six remaining v2 apps are migrated at 0.2.0. Android smoke verified all
    six; macOS has package-load coverage and Theme Lab visual coverage—repeat a
    final macOS per-app visual/sign-off pass if required.

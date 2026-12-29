@@ -1,0 +1,8 @@
+{
+  "controlRadius": 6,
+  "cardRadius": 12,
+  "desktopControlHeight": 44,
+  "desktopActionButtonHeight": 40,
+  "androidTouchTarget": 48,
+  "desktopTableRowHeight": 42
+}

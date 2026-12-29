@@ -183,7 +183,7 @@ private fun clearRecentApps(context: Context, apps: List<RecentApp>) {
 }
 
 /** Matches Rust's THEMED_CONTROL_RADIUS: buttons, fields, row surfaces, chips. */
-private val ControlCornerRadius = 6.dp
+private val ControlCornerRadius = HostGeometry.CONTROL_RADIUS.dp
 
 private enum class ThemePreference(val label: String) {
     SYSTEM("System"),

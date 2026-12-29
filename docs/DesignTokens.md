@@ -274,6 +274,16 @@ node. It keeps its priority badge/cycle, mark-done/toggle, and delete actions.
   and parse-time rejection of unknown tokens/roles/weights. Kotlin tests cover
   token parsing, overrides, roles, weights, and Control Sheet's opt-in.
 
+## Shared geometry contract
+
+`design/geometry.json` is the canonical host geometry file. It defines the
+control radius (6), card radius (12), desktop control height (44), compact
+desktop action height (40), Android touch target (48), and desktop table row
+height (42). Rust `src/geometry.rs` and Kotlin `HostGeometry` both have tests
+that compare their constants with this file. The hosts use the shared
+control-radius constant for themed controls. A general spacing scale,
+elevation system, and per-component geometry overrides remain follow-up work.
+
 ## Still open
 
 - Validation/error and warning treatment of actual controls (messages use
@@ -282,5 +292,6 @@ node. It keeps its priority badge/cycle, mark-done/toggle, and delete actions.
 - Shared themes and future motion-aware features.
 - Token scoping beyond one app, custom non-built-in tokens, and component
   token extensions.
-- Spacing, density, elevation, and an APF-visible shape token are not in this
-  slice; the control radius is a host-default constant only.
+- A general spacing/elevation scale and per-component geometry overrides are
+  not in this slice; shared base geometry is now canonical in
+  `design/geometry.json`.

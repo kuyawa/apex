@@ -31,14 +31,14 @@ const LIST_ROW_HEIGHT: f32 = 32.0;
 const LIST_MAX_HEIGHT: f32 = 160.0;
 const ROW_HEIGHT: f32 = 42.0;
 const THEMED_DEFAULT_SIZE: u32 = 16;
-const THEMED_CONTROL_HEIGHT: f32 = 44.0;
+const THEMED_CONTROL_HEIGHT: f32 = crate::geometry::DESKTOP_CONTROL_HEIGHT;
 /// Theme-geometry token: the corner radius shared by every themed control
 /// surface (buttons, fields, selectable rows, chips). Cards stay at 12 and the
 /// host chrome keeps its own shape.
-const THEMED_CONTROL_RADIUS: u8 = 6;
+const THEMED_CONTROL_RADIUS: u8 = crate::geometry::CONTROL_RADIUS;
 /// Action buttons only: the 44px control baseline minus 2px on top and 2px
 /// below. Toolbar choices and task-table buttons use their own measurements.
-const THEMED_BUTTON_HEIGHT: f32 = THEMED_CONTROL_HEIGHT - 4.0;
+const THEMED_BUTTON_HEIGHT: f32 = crate::geometry::DESKTOP_ACTION_BUTTON_HEIGHT;
 
 /// Everything the draw functions need to resolve semantic appearance.
 struct ViewContext<'a> {

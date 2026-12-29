@@ -139,8 +139,8 @@ class ApexCoreTest {
             assertTrue("dark token $name", dark.tokens.containsKey(name))
         }
 
-        // The unthemed app at v1 must keep its literal palette.
-        assertFalse(load("hello").formats.themed)
+        // Hello migrated to semantic tokens in the full v2 pass.
+        assertTrue(load("hello").formats.themed)
     }
 
     @Test
@@ -440,5 +440,16 @@ class ApexCoreTest {
         assertEquals("dark", app.manifest.themeHint)
         assertEquals(4, app.supportImages.size)
         assertTrue(app.formats.themed)
+    }
+
+    @Test
+    fun geometryConstantsMatchTheSharedJsonContract() {
+        val json = org.json.JSONObject(File(repoRoot, "design/geometry.json").readText())
+        assertEquals(json.getInt("controlRadius"), HostGeometry.CONTROL_RADIUS)
+        assertEquals(json.getInt("cardRadius"), HostGeometry.CARD_RADIUS)
+        assertEquals(json.getInt("desktopControlHeight"), HostGeometry.DESKTOP_CONTROL_HEIGHT)
+        assertEquals(json.getInt("desktopActionButtonHeight"), HostGeometry.DESKTOP_ACTION_BUTTON_HEIGHT)
+        assertEquals(json.getInt("androidTouchTarget"), HostGeometry.ANDROID_TOUCH_TARGET)
+        assertEquals(json.getInt("desktopTableRowHeight"), HostGeometry.DESKTOP_TABLE_ROW_HEIGHT)
     }
 }
