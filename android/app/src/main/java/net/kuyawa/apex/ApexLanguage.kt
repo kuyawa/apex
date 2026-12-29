@@ -21,7 +21,7 @@ fun Value.displayText(): String? = when (this) {
 
 enum class LayoutKind {
     SCENE, CENTER, SCREEN, HEADER, FOOTER, SIDES, LABEL, STACK, ROW,
-    BUTTON, TEXTFIELD, LIST, CHECKLIST, TABLE, DATATABLE, IMAGE, THUMBNAILS, CAMERA
+    BUTTON, TEXTFIELD, LIST, CHECKLIST, TABLE, DATATABLE, IMAGE, THUMBNAILS, CAMERA, LAN
 }
 
 data class LayoutNode(
@@ -337,6 +337,7 @@ fun parseLayout(source: String): LayoutNode {
     if (root.kind != LayoutKind.SCENE) throw ApexError("layout must start with scene")
     if (!p.at(TokKind.EOF)) throw ApexError("unexpected content after scene")
     validateCameraNodes(root)
+    validateLanNodes(root)
     return root
 }
 
@@ -358,6 +359,17 @@ private fun validateCameraNodes(node: LayoutNode) {
         }
     }
     for (child in node.children) validateCameraNodes(child)
+}
+
+private fun validateLanNodes(node: LayoutNode) {
+    if (node.kind == LayoutKind.LAN) {
+        if (node.text.isNullOrBlank()) throw ApexError("`lan` requires a room name")
+        val bindings = node.bindings.orEmpty().split('|').map { it.trim() }.filter { it.isNotEmpty() }
+        if (bindings.size != 2) throw ApexError("`lan` needs exactly two list bindings in `bindings`: messages|peers")
+        if (node.action == null) throw ApexError("`lan` needs an `action`")
+        if (node.children.isNotEmpty()) throw ApexError("`lan` cannot contain child nodes")
+    }
+    for (child in node.children) validateLanNodes(child)
 }
 
 private fun parseLayoutNode(p: Parser): LayoutNode {
@@ -1009,6 +1021,10 @@ private fun evalCall(name: String, args: List<Value>): Value {
                 ""
             }
             Value.TextValue(text)
+        }
+        "__lan_send" -> {
+            arity(1)
+            Value.BoolValue(HostLan.send(expectText(args[0])))
         }
         "__open_url" -> {
             arity(1)

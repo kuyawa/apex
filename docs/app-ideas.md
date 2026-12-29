@@ -155,6 +155,9 @@ needs no API key and is easier to test offline.
 
 ### 6. Messenger — realtime text over WebSockets
 
+**Built as v0.1.0 — see [Messenger](messenger.md).**
+
+
 A small one-room chat: a handful of participants or a local echo/bot, text
 messages, timestamps, a connection indicator, and a send button. No account
 system is needed for the first version. Use two devices or clients if

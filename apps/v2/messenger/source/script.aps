@@ -1,0 +1,32 @@
+# Messenger: every Mac and Android running this app joins Home automatically.
+state {
+    messages = []
+    peers = []
+    draft = ""
+    presence = "Opening Home on this Wi-Fi…"
+    notice = ""
+}
+
+# The host writes `messages` and `peers`, then runs this after each change.
+action "lan_changed" {
+    if len(peers) <= 1 {
+        presence = "Just you in Home so far. Open Messenger on another Mac or Android on this Wi-Fi."
+    } else {
+        presence = join(["In Home ·", len(peers), "online —", join(peers, " · ")], " ")
+    }
+}
+
+action "send_message" {
+    if draft != "" {
+        if len(draft) > 1000 {
+            notice = "Messages are limited to 1,000 characters."
+        } else {
+            if __lan_send(draft) {
+                draft = ""
+                notice = ""
+            } else {
+                notice = "Could not send. Make sure you are on the same Wi-Fi and Local network is on."
+            }
+        }
+    }
+}

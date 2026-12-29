@@ -5,6 +5,7 @@ use anyhow::{Result, bail};
 pub const STORAGE: &str = "storage";
 pub const FILES: &str = "files";
 pub const CAMERA: &str = "camera";
+pub const LOCAL_NETWORK: &str = "local_network";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RiskBand {
@@ -47,6 +48,13 @@ pub const CAPABILITIES: &[CapabilityDefinition] = &[
         description: "Read only files you pick with the system file picker. No folder or photo library access.",
         risk: RiskBand::Basic,
         default_granted: true,
+    },
+    CapabilityDefinition {
+        id: LOCAL_NETWORK,
+        title: "Local network",
+        description: "Send and receive messages with other APEX apps on this Wi-Fi network. No internet access.",
+        risk: RiskBand::Basic,
+        default_granted: false,
     },
     CapabilityDefinition {
         id: CAMERA,

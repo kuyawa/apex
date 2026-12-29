@@ -645,6 +645,19 @@ fn eval_call(name: &str, args: &[Value]) -> Result<Value> {
                 crate::camera::decode_qr_file(path).unwrap_or_default(),
             ))
         }
+        "__lan_send" => {
+            if args.len() != 1 {
+                bail!("`__lan_send` expects 1 argument, got {}", args.len());
+            }
+            let text = match &args[0] {
+                Value::Text(text) => text,
+                other => bail!(
+                    "`__lan_send` message must be text, got {}",
+                    other.type_name()
+                ),
+            };
+            Ok(Value::Bool(crate::lan::send_message(text)))
+        }
         "__open_url" => {
             if args.len() != 1 {
                 bail!("`__open_url` expects 1 argument, got {}", args.len());

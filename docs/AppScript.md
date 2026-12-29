@@ -239,3 +239,14 @@ QR is found. It backs both the picker fallback and the bundled sample.
 `__open_url(text)` returns whether it opened the system browser; only explicit
 `http` and `https` URLs are accepted. See [Selfie Booth](selfie-booth.md) and
 [QR Scanner](qr-scanner.md).
+
+
+## Local Messenger LAN node (2026-12-29)
+
+`lan "Home" { bindings "messages|peers" action "lan_changed" }` joins a
+host-owned LAN room while the node is present. There is no account or URL;
+deleting the node (closing the app) leaves the room. The host writes the two
+text lists and calls the action when either changes. `__lan_send(text)` returns
+whether a message was queued; the host uses multicast plus unicast to known
+peers, deduped by message id, and never queues messages for offline devices.
+See [Messenger](messenger.md).

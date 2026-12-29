@@ -7,6 +7,7 @@ pub mod capabilities;
 pub mod file_picker;
 pub mod geometry;
 pub mod install;
+pub mod lan;
 pub mod lexer;
 pub mod manifest;
 pub mod permission_grants;

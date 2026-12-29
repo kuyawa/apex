@@ -437,6 +437,32 @@ fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
                 bail!("checklist selection `{selection}` must be an integer state variable");
             }
         }
+        LayoutKind::Lan => {
+            let bindings: Vec<&str> = node
+                .bindings
+                .as_deref()
+                .unwrap_or_default()
+                .split('|')
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+                .collect();
+            for binding in bindings {
+                match runtime.value(binding) {
+                    Some(Value::List(items))
+                        if items.iter().all(|item| matches!(item, Value::Text(_))) => {}
+                    Some(Value::List(_)) => {
+                        bail!("`lan` binding `{binding}` must contain only text items");
+                    }
+                    Some(other) => {
+                        bail!(
+                            "`lan` binding `{binding}` must be a text list, got {}",
+                            other.type_name()
+                        );
+                    }
+                    None => {}
+                }
+            }
+        }
         LayoutKind::Table => {
             let mut item_count = None;
             if let Some(binding) = &node.bind {

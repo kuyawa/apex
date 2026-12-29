@@ -1526,6 +1526,7 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
         LayoutKind::Table => draw_table(ui, node, ctx, runtime),
         LayoutKind::DataTable => draw_datatable(ui, node, ctx, runtime),
         LayoutKind::Camera => draw_camera(ui, node, ctx, runtime),
+        LayoutKind::Lan => {}
     }
 }
 

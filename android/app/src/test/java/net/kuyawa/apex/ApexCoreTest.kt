@@ -108,7 +108,7 @@ class ApexCoreTest {
             node.children.fold(setOf(node.kind)) { found, child -> found + kinds(child) }
 
         assertEquals(
-            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.IMAGE, LayoutKind.THUMBNAILS, LayoutKind.CAMERA),
+            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.IMAGE, LayoutKind.THUMBNAILS, LayoutKind.CAMERA, LayoutKind.LAN),
             kinds(app.root),
         )
     }
@@ -582,6 +582,21 @@ class ApexCoreTest {
         val rotated270 = ByteArray(data.size)
         for (y in 0 until 600) for (x in 0 until 600) rotated270[(599 - x) * 600 + y] = data[y * 600 + x]
         assertEquals("https://example.com", QrDecoder.decode(rotated270, 600, 600))
+    }
+
+
+    @Test
+    fun messengerLoadsWithLocalNetworkAndLanNode() {
+        val app = load("messenger")
+        assertEquals("net.kuyawa.messenger", app.manifest.id)
+        assertEquals(listOf("local_network"), app.manifest.permissions)
+        val bad = try {
+            parseLayout("scene { lan \"Home\" { bindings \"messages\" action \"x\" } }")
+            ""
+        } catch (e: ApexError) {
+            e.message.orEmpty()
+        }
+        assertTrue(bad, bad.contains("bindings"))
     }
 
 }

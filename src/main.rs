@@ -9,10 +9,12 @@ use apex_appbrowser::apx::{self, LoadedApp};
 use apex_appbrowser::capabilities;
 use apex_appbrowser::file_picker;
 use apex_appbrowser::install;
+use apex_appbrowser::lan;
 use apex_appbrowser::manifest::{Manifest, ThemeHint};
 use apex_appbrowser::permission_grants;
 use apex_appbrowser::recents;
 use apex_appbrowser::remote_app::{self, RemoteAppUrl};
+use apex_appbrowser::script::Value;
 use apex_appbrowser::sqlite_storage;
 use apex_appbrowser::theme_prefs;
 use apex_appbrowser::todo_store::{self, TodoStore};
@@ -341,6 +343,7 @@ struct RemoteJob {
 impl BrowserApp {
     fn apply_state(&mut self, state: BrowserState, ctx: &eframe::egui::Context) {
         self.remote_job = None;
+        lan::stop();
         let viewport = viewport_for(&state);
         ctx.send_viewport_cmd(eframe::egui::ViewportCommand::Title(viewport.title));
         ctx.send_viewport_cmd(eframe::egui::ViewportCommand::InnerSize(
@@ -362,6 +365,7 @@ impl BrowserApp {
                     .iter()
                     .any(|permission| permission == capabilities::FILES),
         );
+        self.attach_lan_service();
         self.initial_repaints = 2;
         ctx.request_repaint();
     }
@@ -569,6 +573,39 @@ impl BrowserApp {
         let state = BrowserState::from_input(&source.to_string_lossy());
         self.apply_state(state, ctx);
         self.maybe_resume_remembered(ctx);
+    }
+
+    fn attach_lan_service(&mut self) {
+        let BrowserState::App(app) = &mut self.state else {
+            return;
+        };
+        let Some(config) = lan::config_from_layout(&app.layout) else {
+            return;
+        };
+        if !self
+            .granted
+            .iter()
+            .any(|permission| permission == capabilities::LOCAL_NETWORK)
+        {
+            if let Some(Value::List(items)) = app.runtime.value_mut(&config.messages) {
+                items.clear();
+                items.push(apex_appbrowser::script::Value::Text(
+                    "Local network is off for this run. Reopen Messenger and turn on Local network in App Review.".to_owned(),
+                ));
+            }
+            let _ = app.runtime.perform(&config.action);
+            return;
+        }
+        if let Err(error) = lan::start(config.clone()) {
+            eprintln!("apex-appbrowser: could not start the Local Messenger service: {error:#}");
+            if let Some(Value::List(items)) = app.runtime.value_mut(&config.messages) {
+                items.clear();
+                items.push(apex_appbrowser::script::Value::Text(format!(
+                    "Local network unavailable: {error:#}"
+                )));
+            }
+            let _ = app.runtime.perform(&config.action);
+        }
     }
 
     fn attach_sqlite_store(&mut self) {
@@ -789,6 +826,11 @@ impl eframe::App for BrowserApp {
                     && let Err(error) = app.runtime.perform("back")
                 {
                     eprintln!("apex-appbrowser: could not run back action: {error:#}");
+                }
+                match lan::sync(&mut app.runtime) {
+                    Ok(true) => ui.ctx().request_repaint(),
+                    Ok(false) => {}
+                    Err(error) => eprintln!("apex-appbrowser: LAN state sync failed: {error:#}"),
                 }
                 view::draw(
                     ui,

@@ -66,6 +66,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -238,6 +239,7 @@ private fun saveHighContrastPreference(context: Context, enabled: Boolean) {
 }
 
 private val LocalCameraGranted = compositionLocalOf { false }
+private val LocalNetworkGranted = compositionLocalOf { false }
 
 private val LocalApexTheme = compositionLocalOf<ThemePalette> {
     error("ApexTheme is only available inside a themed AppSurface")
@@ -292,6 +294,7 @@ private sealed interface Screen {
         val storageGranted: Boolean,
         val filesGranted: Boolean,
         val cameraGranted: Boolean,
+        val localNetworkGranted: Boolean,
         val returnAddress: String?,
         val initialError: String?,
     ) : Screen
@@ -414,6 +417,7 @@ fun ApexBrowserApp(
             storageGranted,
             choices["files"] == true,
             choices["camera"] == true,
+            choices["local_network"] == true,
             returnAddress,
             initialError,
         )
@@ -874,6 +878,7 @@ private fun AppReviewScreen(
                                     when (id) {
                                         "files" -> "Files you choose"
                                         "camera" -> "Camera while in use"
+                                        "local_network" -> "Local network"
                                         else -> "App storage"
                                     },
                                     color = TextLight,
@@ -889,6 +894,7 @@ private fun AppReviewScreen(
                                 when (id) {
                                     "files" -> "Read only files you pick with the system file picker. No folder or photo library access."
                                     "camera" -> "Use the camera only while this app is open. No microphone or photo library access."
+                                    "local_network" -> "Send and receive messages with other APEX apps on this Wi-Fi. No internet access."
                                     else -> "Read and write its own app data."
                                 },
                                 color = Muted,
@@ -941,7 +947,11 @@ private fun RunScreen(
             }
         }
     }
-    CompositionLocalProvider(LocalApexTheme provides palette, LocalCameraGranted provides run.cameraGranted) {
+    CompositionLocalProvider(
+        LocalApexTheme provides palette,
+        LocalCameraGranted provides run.cameraGranted,
+        LocalNetworkGranted provides run.localNetworkGranted,
+    ) {
         AppSurface(
             app = run.app,
             runtime = run.runtime,
@@ -1365,6 +1375,7 @@ private fun RenderNode(
             )
         }
         LayoutKind.CAMERA -> CameraNode(node, runtime, onChanged, onError, fmt, modifier)
+        LayoutKind.LAN -> LanNode(node, runtime, onChanged, onError, modifier)
         LayoutKind.LIST -> ListNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.CHECKLIST -> ChecklistNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.TABLE -> TableNode(node, app, runtime, onChanged, onError, fmt, modifier)
@@ -2333,5 +2344,47 @@ private fun CameraNode(
             factory = { previewView },
             modifier = Modifier.fillMaxSize(),
         )
+    }
+}
+
+
+@Composable
+private fun LanNode(
+    node: LayoutNode,
+    runtime: ScriptRuntime,
+    onChanged: () -> Unit,
+    onError: (String) -> Unit,
+    modifier: Modifier,
+) {
+    val palette = LocalApexTheme.current
+    val context = LocalContext.current
+    if (!LocalNetworkGranted.current) {
+        Text(
+            "Local network is off for this run. Reopen Messenger and turn on Local network in App Review.",
+            color = palette.color("text-muted"),
+            fontSize = 14.sp,
+            modifier = modifier.fillMaxWidth(),
+        )
+        return
+    }
+    val room = node.text.orEmpty().trim()
+    val bindings = node.bindings.orEmpty().split('|').map { it.trim() }.filter { it.isNotEmpty() }
+    if (room.isEmpty() || bindings.size != 2) {
+        Text("Local network binding is invalid.", color = palette.color("warning"), fontSize = 14.sp, modifier = modifier.fillMaxWidth())
+        return
+    }
+    DisposableEffect(room) {
+        HostLan.start(context, room)
+        onDispose { HostLan.stop() }
+    }
+    val version = HostLan.version
+    LaunchedEffect(version) {
+        if (version == 0L) return@LaunchedEffect
+        runtime.state[bindings[0]] = Value.ListValue(HostLan.messages.map { Value.TextValue(it) })
+        runtime.state[bindings[1]] = Value.ListValue(HostLan.peers.map { Value.TextValue(it) })
+        node.action?.let { runAction(runtime, it, onChanged, onError) }
+    }
+    HostLan.notice?.let { notice ->
+        Text(notice, color = palette.color("warning"), fontSize = 14.sp, modifier = modifier.fillMaxWidth())
     }
 }

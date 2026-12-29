@@ -22,6 +22,7 @@ pub enum LayoutKind {
     Table,
     DataTable,
     Camera,
+    Lan,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -200,6 +201,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         "table" => LayoutKind::Table,
         "datatable" => LayoutKind::DataTable,
         "camera" => LayoutKind::Camera,
+        "lan" => LayoutKind::Lan,
         _ => bail!("line {line}: unknown layout node `{word}`"),
     };
 
@@ -697,6 +699,59 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
                 bail!(
                     "`thumbnails` accepts only `bindings`, `select`, `onselect`, `empty` and `format`"
                 );
+            }
+        }
+        LayoutKind::Lan => {
+            if node
+                .text
+                .as_deref()
+                .is_none_or(|room| room.trim().is_empty())
+            {
+                bail!("`lan` requires a room name");
+            }
+            let bindings: Vec<&str> = node
+                .bindings
+                .as_deref()
+                .unwrap_or_default()
+                .split('|')
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+                .collect();
+            if bindings.len() != 2 {
+                bail!("`lan` needs exactly two list bindings in `bindings`: messages|peers");
+            }
+            if node.action.is_none() {
+                bail!("`lan` needs an `action`");
+            }
+            if node.format.is_some()
+                || node.bind.is_some()
+                || node.submit.is_some()
+                || node.placeholder.is_some()
+                || node.select.is_some()
+                || node.checked.is_some()
+                || node.toggle.is_some()
+                || node.delete.is_some()
+                || node.badge.is_some()
+                || node.cycle.is_some()
+                || node.onselect.is_some()
+                || node.empty.is_some()
+                || node.fill.is_some()
+                || node.enabled.is_some()
+                || node.invalid.is_some()
+                || node.helper.is_some()
+                || node.warning.is_some()
+                || node.disabled.is_some()
+                || node.nowrap.is_some()
+                || node.square.is_some()
+                || node.when.is_some()
+                || node.headers.is_some()
+                || node.facing.is_some()
+                || node.mode.is_some()
+            {
+                bail!("`lan` accepts only its room name, `bindings`, and `action`");
+            }
+            if !node.children.is_empty() {
+                bail!("`lan` cannot contain child nodes");
             }
         }
         LayoutKind::Camera => {

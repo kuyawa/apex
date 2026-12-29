@@ -1,0 +1,56 @@
+# Messenger v2 — a LAN-only group room.
+format "page" {
+    background "background"
+}
+
+format "eyebrow" {
+    color "accent-text"
+    size 12
+    weight 600
+}
+
+format "title" {
+    color "text"
+    size 32
+    weight 600
+}
+
+format "subtitle" {
+    color "text-muted"
+    size 16
+}
+
+format "caption" {
+    color "text-muted"
+    size 12
+}
+
+format "message" {
+    color "accent-text"
+    size 14
+}
+
+format "notice" {
+    color "warning"
+    size 14
+}
+
+format "feed" {
+    background "surface"
+}
+
+format "input" {
+    color "text"
+    size 16
+}
+
+format "primary_button" {
+    role "primary"
+    weight 600
+}
+
+format "quiet_button" {
+    role "quiet"
+    size 16
+    weight 600
+}
