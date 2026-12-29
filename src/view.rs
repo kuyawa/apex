@@ -1525,6 +1525,7 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
         }
         LayoutKind::Table => draw_table(ui, node, ctx, runtime),
         LayoutKind::DataTable => draw_datatable(ui, node, ctx, runtime),
+        LayoutKind::Camera => draw_camera(ui, node, ctx, runtime),
     }
 }
 
@@ -1840,6 +1841,15 @@ fn draw_text_field(
         }
         ui.ctx().request_repaint();
     }
+}
+
+fn draw_camera(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, _runtime: &Runtime) {
+    let message = if node.mode.as_deref() == Some("qr") {
+        "Live camera preview is not available in this macOS host. Use Choose QR image below."
+    } else {
+        "Live camera capture is not available in this macOS host."
+    };
+    ui.colored_label(ctx.token("text-muted"), message);
 }
 
 fn draw_thumbnails(

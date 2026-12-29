@@ -21,6 +21,7 @@ pub enum LayoutKind {
     Checklist,
     Table,
     DataTable,
+    Camera,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -51,6 +52,8 @@ pub struct LayoutNode {
     pub when: Option<String>,
     pub headers: Option<String>,
     pub bindings: Option<String>,
+    pub facing: Option<String>,
+    pub mode: Option<String>,
     pub children: Vec<LayoutNode>,
 }
 
@@ -196,6 +199,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         "checklist" => LayoutKind::Checklist,
         "table" => LayoutKind::Table,
         "datatable" => LayoutKind::DataTable,
+        "camera" => LayoutKind::Camera,
         _ => bail!("line {line}: unknown layout node `{word}`"),
     };
 
@@ -229,6 +233,8 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
     let mut when = None;
     let mut headers = None;
     let mut bindings = None;
+    let mut facing = None;
+    let mut mode = None;
     let mut children = Vec::new();
     let has_block = cursor.eat_lbrace();
 
@@ -245,7 +251,8 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                         "format" | "bind" | "action" | "submit" | "placeholder" | "select"
                         | "checked" | "toggle" | "delete" | "badge" | "cycle" | "onselect"
                         | "empty" | "fill" | "enabled" | "invalid" | "helper" | "warning"
-                        | "disabled" | "nowrap" | "square" | "when" | "headers" | "bindings" => {
+                        | "disabled" | "nowrap" | "square" | "when" | "headers" | "bindings"
+                        | "facing" | "mode" => {
                             let (_, property_line) = cursor.expect_ident("a node property")?;
                             let (value, _) =
                                 cursor.expect_string("a string value for the property")?;
@@ -436,6 +443,20 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                                     }
                                     bindings = Some(value);
                                 }
+                                "facing" => {
+                                    if facing.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `facing` on `{word}`"
+                                        );
+                                    }
+                                    facing = Some(value);
+                                }
+                                "mode" => {
+                                    if mode.is_some() {
+                                        bail!("line {property_line}: duplicate `mode` on `{word}`");
+                                    }
+                                    mode = Some(value);
+                                }
                                 _ => unreachable!(),
                             }
                         }
@@ -482,6 +503,8 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         when,
         headers,
         bindings,
+        facing,
+        mode,
         children,
     })
 }
@@ -529,6 +552,24 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
     }
     if node.invalid.is_some() && node.kind != LayoutKind::TextField {
         bail!("`invalid` is only valid on `textfield` nodes");
+    }
+    if node.facing.is_some() && node.kind != LayoutKind::Camera {
+        bail!("`facing` is only valid on `camera` nodes");
+    }
+    if node.mode.is_some() && node.kind != LayoutKind::Camera {
+        bail!("`mode` is only valid on `camera` nodes");
+    }
+    if node.kind == LayoutKind::Camera {
+        if !matches!(node.facing.as_deref(), None | Some("front") | Some("back")) {
+            bail!("`facing` must be `front` or `back`");
+        }
+        let mode = node.mode.as_deref().unwrap_or("photo");
+        if !matches!(mode, "photo" | "qr") {
+            bail!("`mode` must be `photo` or `qr`");
+        }
+        if mode == "qr" && node.bind.is_none() {
+            bail!("a `camera` in `qr` mode needs a `bind` text state variable");
+        }
     }
     if node.helper.is_some() && node.kind != LayoutKind::TextField {
         bail!("`helper` is only valid on `textfield` nodes");
@@ -656,6 +697,29 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
                 bail!(
                     "`thumbnails` accepts only `bindings`, `select`, `onselect`, `empty` and `format`"
                 );
+            }
+        }
+        LayoutKind::Camera => {
+            if node.text.is_some() {
+                bail!("`camera` does not take a text literal");
+            }
+            if node.submit.is_some()
+                || node.placeholder.is_some()
+                || node.select.is_some()
+                || node.checked.is_some()
+                || node.toggle.is_some()
+                || node.delete.is_some()
+                || node.badge.is_some()
+                || node.cycle.is_some()
+                || node.onselect.is_some()
+                || node.enabled.is_some()
+            {
+                bail!(
+                    "`camera` accepts only `facing`, `mode`, `bind`, `action`, `format`, and `when`"
+                );
+            }
+            if !node.children.is_empty() {
+                bail!("`camera` cannot contain child nodes");
             }
         }
         LayoutKind::Image => {
@@ -1274,5 +1338,19 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("warning"), "{error}");
+    }
+
+    #[test]
+    fn camera_node_requires_valid_facing_mode_and_binding() {
+        let ok = parse(r##"scene { camera { facing "front" mode "photo" } }"##).unwrap();
+        assert_eq!(ok.children[0].facing.as_deref(), Some("front"));
+        let bad = parse(r##"scene { camera { facing "side" } }"##)
+            .unwrap_err()
+            .to_string();
+        assert!(bad.contains("facing"), "{bad}");
+        let missing = parse(r##"scene { camera { mode "qr" } }"##)
+            .unwrap_err()
+            .to_string();
+        assert!(missing.contains("bind"), "{missing}");
     }
 }

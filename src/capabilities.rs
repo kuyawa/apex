@@ -4,6 +4,7 @@ use anyhow::{Result, bail};
 
 pub const STORAGE: &str = "storage";
 pub const FILES: &str = "files";
+pub const CAMERA: &str = "camera";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RiskBand {
@@ -47,6 +48,13 @@ pub const CAPABILITIES: &[CapabilityDefinition] = &[
         risk: RiskBand::Basic,
         default_granted: true,
     },
+    CapabilityDefinition {
+        id: CAMERA,
+        title: "Camera while in use",
+        description: "Use the camera only while this app is open. No microphone or photo library access.",
+        risk: RiskBand::Basic,
+        default_granted: false,
+    },
 ];
 
 pub fn definition(id: &str) -> Option<&'static CapabilityDefinition> {
@@ -78,7 +86,8 @@ mod tests {
         assert!(validate_manifest(&["storage".to_owned()]).is_ok());
         assert!(validate_manifest(&[]).is_ok());
 
-        let unknown = validate_manifest(&["camera".to_owned()]).unwrap_err();
+        assert!(validate_manifest(&["camera".to_owned()]).is_ok());
+        let unknown = validate_manifest(&["microphone".to_owned()]).unwrap_err();
         assert!(unknown.to_string().contains("unknown permission"));
 
         let duplicate =

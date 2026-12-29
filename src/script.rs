@@ -627,6 +627,35 @@ fn eval_call(name: &str, args: &[Value]) -> Result<Value> {
                 crate::file_picker::pick_image().context("opening the system image picker")?;
             Ok(Value::Text(selected.unwrap_or_default()))
         }
+        "__camera_capture" => {
+            if !args.is_empty() {
+                bail!("`__camera_capture` expects 0 arguments, got {}", args.len());
+            }
+            Ok(Value::Bool(crate::camera::capture_still()?.is_some()))
+        }
+        "__decode_qr_image" => {
+            if args.len() != 1 {
+                bail!("`__decode_qr_image` expects 1 argument, got {}", args.len());
+            }
+            let path = match &args[0] {
+                Value::Text(path) if !path.is_empty() => path,
+                _ => bail!("`__decode_qr_image` needs a non-empty image path"),
+            };
+            Ok(Value::Text(
+                crate::camera::decode_qr_file(path).unwrap_or_default(),
+            ))
+        }
+        "__open_url" => {
+            if args.len() != 1 {
+                bail!("`__open_url` expects 1 argument, got {}", args.len());
+            }
+            let text = match &args[0] {
+                Value::Text(text) => text,
+                other => bail!("`__open_url` expects text, got {}", other.type_name()),
+            };
+            Ok(Value::Bool(crate::camera::open_browser(text)?))
+        }
+
         "__image_info" => {
             if args.len() != 1 {
                 bail!("`__image_info` expects 1 argument, got {}", args.len());

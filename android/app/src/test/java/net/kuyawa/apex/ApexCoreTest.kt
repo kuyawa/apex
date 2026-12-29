@@ -108,7 +108,7 @@ class ApexCoreTest {
             node.children.fold(setOf(node.kind)) { found, child -> found + kinds(child) }
 
         assertEquals(
-            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.IMAGE, LayoutKind.THUMBNAILS),
+            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.IMAGE, LayoutKind.THUMBNAILS, LayoutKind.CAMERA),
             kinds(app.root),
         )
     }
@@ -544,4 +544,44 @@ class ApexCoreTest {
         assertEquals(json.getInt("elevationRaised"), HostGeometry.ELEVATION_RAISED)
         assertEquals(json.getInt("elevationOverlay"), HostGeometry.ELEVATION_OVERLAY)
     }
+
+    @Test
+    fun cameraIsKnownAndCameraNodeValidatesItsFacingAndMode() {
+        assertTrue(load("selfie-booth").manifest.permissions == listOf("camera"))
+        assertTrue(load("qr-scanner").manifest.permissions == listOf("camera", "files"))
+        assertEquals("front", load("selfie-booth").let(::cameraNode)?.facing)
+        assertEquals("qr", load("qr-scanner").let(::cameraNode)?.mode)
+        val badFacing = try {
+            parseLayout("scene { camera { facing \"side\" } }")
+            ""
+        } catch (e: ApexError) {
+            e.message.orEmpty()
+        }
+        assertTrue(badFacing, badFacing.contains("facing"))
+    }
+
+    private fun cameraNode(app: ApxApp): LayoutNode? {
+        fun find(node: LayoutNode): LayoutNode? {
+            if (node.kind == LayoutKind.CAMERA) return node
+            return node.children.firstNotNullOfOrNull(::find)
+        }
+        return find(app.root)
+    }
+
+
+    @Test
+    fun qrLumaDecodesTheBundledFixtureInAllRotations() {
+        val data = javaClass.classLoader!!.getResourceAsStream("test-qr-luma.raw")!!.use { it.readBytes() }
+        assertEquals(600 * 600, data.size)
+        assertEquals("https://example.com", QrDecoder.decode(data, 600, 600))
+        val rotated90 = ByteArray(data.size)
+        for (y in 0 until 600) for (x in 0 until 600) rotated90[x * 600 + (599 - y)] = data[y * 600 + x]
+        assertEquals("https://example.com", QrDecoder.decode(rotated90, 600, 600))
+        val rotated180 = data.reversedArray()
+        assertEquals("https://example.com", QrDecoder.decode(rotated180, 600, 600))
+        val rotated270 = ByteArray(data.size)
+        for (y in 0 until 600) for (x in 0 until 600) rotated270[(599 - x) * 600 + y] = data[y * 600 + x]
+        assertEquals("https://example.com", QrDecoder.decode(rotated270, 600, 600))
+    }
+
 }

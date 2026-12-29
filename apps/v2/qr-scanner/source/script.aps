@@ -1,0 +1,74 @@
+# QR Scanner: live camera or chosen image → result; never auto-open a code.
+state {
+    showing_scanner = true
+    showing_result = false
+    qr_text = ""
+    picked = ""
+    message = "Point the back camera at a QR code. It scans automatically; nothing is uploaded."
+}
+
+action "qr_found" {
+    if qr_text != "" {
+        showing_scanner = false
+        showing_result = true
+        message = "QR code found. Review the content before opening it."
+    }
+}
+
+action "scan_again" {
+    qr_text = ""
+    showing_result = false
+    showing_scanner = true
+    message = "Point the back camera at a QR code. It scans automatically; nothing is uploaded."
+}
+
+action "open_result" {
+    if qr_text != "" {
+        if __open_url(qr_text) {
+            message = "Handed to your browser."
+        } else {
+            message = "This is not an http(s) link, so it was not opened."
+        }
+    }
+}
+
+action "scan_sample" {
+    picked = get(__support_images(), 0)
+    qr_text = __decode_qr_image(picked)
+    if qr_text != "" {
+        showing_scanner = false
+        showing_result = true
+        message = "Sample QR decoded on device."
+    } else {
+        message = "The bundled sample could not be decoded."
+    }
+}
+
+action "pick_qr_image" {
+    picked = __pick_image()
+    if picked != "" {
+        qr_text = __decode_qr_image(picked)
+        if qr_text != "" {
+            showing_scanner = false
+            showing_result = true
+            message = "QR code decoded from the chosen image."
+        } else {
+            message = "No QR code found in that image."
+        }
+    }
+}
+
+# Android's file picker is asynchronous; the host invokes this after selection.
+action "image_picked" {
+    picked = __picked_image_path()
+    if picked != "" {
+        qr_text = __decode_qr_image(picked)
+        if qr_text != "" {
+            showing_scanner = false
+            showing_result = true
+            message = "QR code decoded from the chosen image."
+        } else {
+            message = "No QR code found in that image."
+        }
+    }
+}

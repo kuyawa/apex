@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -236,6 +237,8 @@ private fun saveHighContrastPreference(context: Context, enabled: Boolean) {
         .edit().putBoolean(HIGH_CONTRAST_KEY, enabled).apply()
 }
 
+private val LocalCameraGranted = compositionLocalOf { false }
+
 private val LocalApexTheme = compositionLocalOf<ThemePalette> {
     error("ApexTheme is only available inside a themed AppSurface")
 }
@@ -288,6 +291,7 @@ private sealed interface Screen {
         val runtime: ScriptRuntime,
         val storageGranted: Boolean,
         val filesGranted: Boolean,
+        val cameraGranted: Boolean,
         val returnAddress: String?,
         val initialError: String?,
     ) : Screen
@@ -409,6 +413,7 @@ fun ApexBrowserApp(
             runtime,
             storageGranted,
             choices["files"] == true,
+            choices["camera"] == true,
             returnAddress,
             initialError,
         )
@@ -866,7 +871,11 @@ private fun AppReviewScreen(
                                 ) { Text("BASIC", color = Basic, fontSize = 11.sp) }
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    if (id == "files") "Files you choose" else "App storage",
+                                    when (id) {
+                                        "files" -> "Files you choose"
+                                        "camera" -> "Camera while in use"
+                                        else -> "App storage"
+                                    },
                                     color = TextLight,
                                     fontSize = 20.sp,
                                     modifier = Modifier.weight(1f),
@@ -877,9 +886,11 @@ private fun AppReviewScreen(
                                 )
                             }
                             Text(
-                                if (id == "files")
-                                    "Read only files you pick with the system file picker. No folder or photo library access."
-                                else "Read and write its own app data.",
+                                when (id) {
+                                    "files" -> "Read only files you pick with the system file picker. No folder or photo library access."
+                                    "camera" -> "Use the camera only while this app is open. No microphone or photo library access."
+                                    else -> "Read and write its own app data."
+                                },
                                 color = Muted,
                                 fontSize = 14.sp,
                             )
@@ -930,7 +941,7 @@ private fun RunScreen(
             }
         }
     }
-    CompositionLocalProvider(LocalApexTheme provides palette) {
+    CompositionLocalProvider(LocalApexTheme provides palette, LocalCameraGranted provides run.cameraGranted) {
         AppSurface(
             app = run.app,
             runtime = run.runtime,
@@ -971,6 +982,7 @@ private fun AppSurface(
     onHighContrastChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
+    HostUrlOpener.context = context.applicationContext
     val palette = LocalApexTheme.current
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -1352,6 +1364,7 @@ private fun RenderNode(
                 colors = fieldColors(palette, isInvalid, isWarning),
             )
         }
+        LayoutKind.CAMERA -> CameraNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.LIST -> ListNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.CHECKLIST -> ChecklistNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.TABLE -> TableNode(node, app, runtime, onChanged, onError, fmt, modifier)
@@ -2184,3 +2197,141 @@ private fun rowBorderColor(selected: Boolean, palette: ThemePalette): Color =
 private fun disabledRowMask(node: LayoutNode, runtime: ScriptRuntime): List<Boolean> =
     ((node.disabled?.let { runtime.state[it] } as? Value.ListValue)?.items ?: emptyList())
         .map { (it as? Value.BoolValue)?.value == true }
+
+@Composable
+private fun CameraNode(
+    node: LayoutNode,
+    runtime: ScriptRuntime,
+    onChanged: () -> Unit,
+    onError: (String) -> Unit,
+    fmt: FormatDef?,
+    modifier: Modifier,
+) {
+    val context = LocalContext.current
+    val palette = LocalApexTheme.current
+    val captionColor = fmt?.textColor(palette) ?: palette.color("text-muted")
+    if (!LocalCameraGranted.current) {
+        Text(
+            "Camera is off for this run. Reopen the app and turn on Camera in App Review.",
+            color = captionColor,
+            fontSize = 15.sp,
+            modifier = modifier.fillMaxWidth(),
+        )
+        return
+    }
+    var osGranted by remember {
+        mutableStateOf(
+            context.checkSelfPermission(android.Manifest.permission.CAMERA) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        osGranted = it
+    }
+    LaunchedEffect(osGranted) {
+        if (!osGranted) permissionLauncher.launch(android.Manifest.permission.CAMERA)
+    }
+    if (!osGranted) {
+        Text(
+            "Allow camera access to continue.",
+            color = captionColor,
+            fontSize = 15.sp,
+            modifier = modifier.fillMaxWidth(),
+        )
+        return
+    }
+    val facing = node.facing ?: "back"
+    val mode = node.mode ?: "photo"
+    val previewView = remember {
+        androidx.camera.view.PreviewView(context).apply {
+            implementationMode = androidx.camera.view.PreviewView.ImplementationMode.COMPATIBLE
+        }
+    }
+    val executor = remember { java.util.concurrent.Executors.newSingleThreadExecutor() }
+    val scanned = remember(facing, mode) { java.util.concurrent.atomic.AtomicBoolean(false) }
+    val startToken = remember { HostCamera.resultToken }
+    val resultToken = HostCamera.resultToken
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(resultToken) {
+        if (mode == "photo" && resultToken != startToken) {
+            node.bind?.let { runtime.setText(it, HostCamera.lastResult) }
+            node.action?.let { runAction(runtime, it, onChanged, onError) }
+        }
+    }
+    var previewError by remember(facing, mode) { mutableStateOf<String?>(null) }
+    var provider by remember { mutableStateOf<androidx.camera.lifecycle.ProcessCameraProvider?>(null) }
+    var capture by remember { mutableStateOf<androidx.camera.core.ImageCapture?>(null) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            provider?.unbindAll()
+            capture?.let(HostCamera::release)
+            executor.shutdown()
+        }
+    }
+    LaunchedEffect(facing, mode, osGranted) {
+        if (!osGranted) return@LaunchedEffect
+        previewError = null
+        try {
+            val cameraProvider = withContext(Dispatchers.IO) {
+                androidx.camera.lifecycle.ProcessCameraProvider.getInstance(context).get()
+            }
+            val preview = androidx.camera.core.Preview.Builder().build().also {
+                it.setSurfaceProvider(previewView.surfaceProvider)
+            }
+            val imageCapture = androidx.camera.core.ImageCapture.Builder()
+                .setCaptureMode(androidx.camera.core.ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                .build()
+            val useCases = mutableListOf<androidx.camera.core.UseCase>(preview, imageCapture)
+            if (mode == "qr") {
+                val analysis = androidx.camera.core.ImageAnalysis.Builder()
+                    .setBackpressureStrategy(androidx.camera.core.ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .build()
+                analysis.setAnalyzer(executor) { image ->
+                    try {
+                        val text = HostCamera.decodeQr(image)
+                        if (text != null && scanned.compareAndSet(false, true)) {
+                            scope.launch {
+                                node.bind?.let { runtime.setText(it, text) }
+                                node.action?.let { runAction(runtime, it, onChanged, onError) }
+                            }
+                        }
+                    } finally {
+                        image.close()
+                    }
+                }
+                useCases.add(analysis)
+            }
+            cameraProvider.unbindAll()
+            val selector = if (facing == "front") {
+                androidx.camera.core.CameraSelector.DEFAULT_FRONT_CAMERA
+            } else {
+                androidx.camera.core.CameraSelector.DEFAULT_BACK_CAMERA
+            }
+            cameraProvider.bindToLifecycle(
+                context as androidx.lifecycle.LifecycleOwner,
+                selector,
+                *useCases.toTypedArray(),
+            )
+            provider = cameraProvider
+            capture = imageCapture
+            HostCamera.install(context, imageCapture)
+        } catch (e: Exception) {
+            previewError = "Camera unavailable: ${e.message ?: "Unknown error"}"
+        }
+    }
+    previewError?.let { message ->
+        Text(message, color = captionColor, fontSize = 15.sp, modifier = modifier.fillMaxWidth())
+        return
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(if (mode == "qr") 360.dp else 340.dp)
+            .clipToBounds(),
+    ) {
+        androidx.compose.ui.viewinterop.AndroidView(
+            factory = { previewView },
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}

@@ -21,7 +21,7 @@ fun Value.displayText(): String? = when (this) {
 
 enum class LayoutKind {
     SCENE, CENTER, SCREEN, HEADER, FOOTER, SIDES, LABEL, STACK, ROW,
-    BUTTON, TEXTFIELD, LIST, CHECKLIST, TABLE, DATATABLE, IMAGE, THUMBNAILS
+    BUTTON, TEXTFIELD, LIST, CHECKLIST, TABLE, DATATABLE, IMAGE, THUMBNAILS, CAMERA
 }
 
 data class LayoutNode(
@@ -52,6 +52,8 @@ data class LayoutNode(
     val showWhen: String? = null,
     val headers: String? = null,
     val bindings: String? = null,
+    val facing: String? = null,
+    val mode: String? = null,
 )
 
 sealed interface ColorSpec {
@@ -325,7 +327,8 @@ private class Parser(private val tokens: List<Tok>) {
 private val layoutProperties = setOf(
     "format", "bind", "action", "submit", "placeholder", "select", "checked",
     "toggle", "delete", "badge", "cycle", "onselect", "empty", "fill",
-    "enabled", "invalid", "helper", "warning", "disabled", "nowrap", "square", "when", "headers", "bindings"
+    "enabled", "invalid", "helper", "warning", "disabled", "nowrap", "square", "when", "headers",
+    "bindings", "facing", "mode"
 )
 
 fun parseLayout(source: String): LayoutNode {
@@ -333,7 +336,28 @@ fun parseLayout(source: String): LayoutNode {
     val root = parseLayoutNode(p)
     if (root.kind != LayoutKind.SCENE) throw ApexError("layout must start with scene")
     if (!p.at(TokKind.EOF)) throw ApexError("unexpected content after scene")
+    validateCameraNodes(root)
     return root
+}
+
+private fun validateCameraNodes(node: LayoutNode) {
+    if (node.facing != null && node.kind != LayoutKind.CAMERA) {
+        throw ApexError("`facing` is only valid on `camera` nodes")
+    }
+    if (node.mode != null && node.kind != LayoutKind.CAMERA) {
+        throw ApexError("`mode` is only valid on `camera` nodes")
+    }
+    if (node.kind == LayoutKind.CAMERA) {
+        if (node.facing != null && node.facing !in setOf("front", "back")) {
+            throw ApexError("`facing` must be `front` or `back`")
+        }
+        val mode = node.mode ?: "photo"
+        if (mode !in setOf("photo", "qr")) throw ApexError("`mode` must be `photo` or `qr`")
+        if (mode == "qr" && node.bind == null) {
+            throw ApexError("a `camera` in `qr` mode needs a `bind` text state variable")
+        }
+    }
+    for (child in node.children) validateCameraNodes(child)
 }
 
 private fun parseLayoutNode(p: Parser): LayoutNode {
@@ -369,6 +393,8 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
     var showWhen: String? = null
     var headers: String? = null
     var bindings: String? = null
+    var facing: String? = null
+    var mode: String? = null
     val children = mutableListOf<LayoutNode>()
     while (!p.at(TokKind.RBRACE)) {
         if (!p.at(TokKind.IDENT)) throw ApexError("line ${p.peek().line}: expected a property or node")
@@ -401,6 +427,8 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
                 "when" -> showWhen = v
                 "headers" -> headers = v
                 "bindings" -> bindings = v
+                "facing" -> facing = v
+                "mode" -> mode = v
             }
         } else {
             children += parseLayoutNode(p)
@@ -410,7 +438,7 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
     return LayoutNode(
         kind, text, format, bind, action, submit, placeholder, select, checked,
         toggle, delete, badge, cycle, onselect, empty, fill, enabled, invalid, helper, warning,
-        disabled, nowrap, square, children, showWhen, headers, bindings
+        disabled, nowrap, square, children, showWhen, headers, bindings, facing, mode
     )
 }
 
@@ -959,9 +987,32 @@ private fun evalCall(name: String, args: List<Value>): Value {
             HostFilePicker.request += 1
             Value.TextValue("")
         }
-        "__picked_image_path" -> {
+        "__camera_capture" -> {
             arity(0)
-            Value.TextValue(HostFilePicker.pickedPath)
+            Value.BoolValue(HostCamera.captureStill())
+        }
+        "__decode_qr_image" -> {
+            arity(1)
+            val path = expectText(args[0])
+            if (path.isEmpty()) throw ApexError("__decode_qr_image needs a non-empty image path")
+            val bitmap = android.graphics.BitmapFactory.decodeFile(path)
+                ?: throw ApexError("Could not read image: $path")
+            val width = bitmap.width
+            val height = bitmap.height
+            val pixels = IntArray(width * height)
+            bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+            val source = com.google.zxing.RGBLuminanceSource(width, height, pixels)
+            val binary = com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(source))
+            val text = try {
+                com.google.zxing.MultiFormatReader().decode(binary).text
+            } catch (_: Exception) {
+                ""
+            }
+            Value.TextValue(text)
+        }
+        "__open_url" -> {
+            arity(1)
+            Value.BoolValue(HostUrlOpener.open(expectText(args[0])))
         }
         "__image_info" -> {
             arity(1)

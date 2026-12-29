@@ -1,0 +1,18 @@
+{
+  "schema": "apx-proto-1",
+  "id": "net.kuyawa.selfiebooth",
+  "name": "Selfie Booth",
+  "version": "0.1.0",
+  "window": {
+    "title": "Selfie Booth — APEX",
+    "width": 720,
+    "height": 900
+  },
+  "entry": {
+    "layout": "layout.apl",
+    "format": "format.apf",
+    "script": "script.aps"
+  },
+  "permissions": ["camera"],
+  "icon": "icon.png"
+}

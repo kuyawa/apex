@@ -2,6 +2,7 @@ pub mod apf;
 pub mod apl;
 pub mod app_icon;
 pub mod apx;
+pub mod camera;
 pub mod capabilities;
 pub mod file_picker;
 pub mod geometry;

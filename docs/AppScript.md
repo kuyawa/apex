@@ -223,3 +223,19 @@ only those app-owned images to a scoped cache and exposes sorted paths/labels vi
 `files` grant. A new `thumbnails` layout node binds the path list
 (`bindings`), an integer `select` index, and an `onselect` action. The Gallery
 app uses these for its bundled sample strip; see [Gallery](gallery.md).
+
+
+## Camera and QR builtins (2026-12-29)
+
+A `camera` layout node has `facing` (`front` / `back`), `mode` (`photo` /
+`qr`), optional `bind` text and `action`. In QR mode the host writes the
+decoded text to `bind` and calls `action`. In photo mode `__camera_capture()`
+returns whether an asynchronous capture started; on completion the host writes
+the JPEG path to the node's `bind` and calls its `action`. `__camera_capture`
+returns false on a host without capture support (today the macOS host).
+
+`__decode_qr_image(path)` returns the text payload or an empty string when no
+QR is found. It backs both the picker fallback and the bundled sample.
+`__open_url(text)` returns whether it opened the system browser; only explicit
+`http` and `https` URLs are accepted. See [Selfie Booth](selfie-booth.md) and
+[QR Scanner](qr-scanner.md).
