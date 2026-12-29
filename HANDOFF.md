@@ -256,9 +256,9 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
   secondary surface→surface-muted→selection; quiet transparent→accent-subtle→
   selection with accent-text; destructive danger-solid→danger-hover→
   danger-pressed; disabled-surface/disabled-text for all roles; 2px focus-ring.
-- Desktop tables: datatable viewport is 504px (12 rows at 42px); task-table
-  minimum viewport is also 504px. Android cards stay under 640dp with ≥48dp
-  touch rows.
+- Desktop tables: datatable viewport is 168px (4 rows at 42px); task-table
+  viewport is 205px (4 rows at 46px plus three 7px gaps). Android cards stay
+  under 640dp with ≥48dp touch rows.
 - Host persists the user's per-app Light/Dark choice across launches (System
   default; System removes the override). An optional manifest `themeHint`
   supplies the default when no user choice exists. A boolean `invalid` binding

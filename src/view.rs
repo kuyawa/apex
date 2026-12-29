@@ -39,10 +39,10 @@ const THEMED_CONTROL_RADIUS: u8 = crate::geometry::CONTROL_RADIUS;
 /// Action buttons only: the 44px control baseline minus 2px on top and 2px
 /// below. Toolbar choices and task-table buttons use their own measurements.
 const THEMED_BUTTON_HEIGHT: f32 = crate::geometry::DESKTOP_ACTION_BUTTON_HEIGHT;
-/// Desktop viewport for the generic datatable (12 rows of 42pt).
-const DESKTOP_DATATABLE_VIEWPORT_HEIGHT: f32 = 504.0;
-/// Keep the task table useful even when the outer page has already scrolled.
-const DESKTOP_TASK_TABLE_MIN_HEIGHT: f32 = 504.0;
+/// Desktop viewport for the generic datatable (4 rows of 42pt).
+const DESKTOP_DATATABLE_VIEWPORT_HEIGHT: f32 = 168.0;
+/// Desktop task-table viewport: four 46pt rows plus three 7pt gaps.
+const DESKTOP_TASK_TABLE_VIEWPORT_HEIGHT: f32 = 205.0;
 
 /// Everything the draw functions need to resolve semantic appearance.
 struct ViewContext<'a> {
@@ -2895,7 +2895,6 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
     }
 
     let available_width = ui.available_width();
-    let available_height = ui.available_height().max(DESKTOP_TASK_TABLE_MIN_HEIGHT);
     let card_border = if ctx.themed {
         ctx.token("border")
     } else {
@@ -2914,7 +2913,6 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
 
     card.show(ui, |ui| {
         ui.set_min_width((available_width - 16.0).max(0.0));
-        ui.set_min_height((available_height - 16.0).max(0.0));
         let header_color = if ctx.themed {
             ctx.token("text-muted")
         } else {
@@ -2954,7 +2952,8 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
         ui.add_space(6.0);
         egui::ScrollArea::vertical()
             .id_salt(("apex-table-scroll", node as *const LayoutNode as usize))
-            .min_scrolled_height(DESKTOP_TASK_TABLE_MIN_HEIGHT)
+            .max_height(DESKTOP_TASK_TABLE_VIEWPORT_HEIGHT)
+            .min_scrolled_height(DESKTOP_TASK_TABLE_VIEWPORT_HEIGHT)
             .auto_shrink([false, false])
             .show(ui, |ui| {
                 let muted = if ctx.themed {
