@@ -173,6 +173,16 @@ data class Formats(
 
     fun contains(name: String): Boolean = definitions.containsKey(name)
 
+    fun withSharedTheme(name: String): Formats {
+        val library = sharedThemeLibrary(name)
+            ?: throw ApexError("Unknown themeLibrary '$name'")
+        return copy(
+            lightOverrides = library.light + lightOverrides,
+            darkOverrides = library.dark + darkOverrides,
+            themed = true,
+        )
+    }
+
     fun palette(mode: ThemeMode, highContrast: Boolean = false): ThemePalette {
         val tokens = linkedMapOf<String, Long>()
         for ((name, pair) in BUILTIN_THEME_TOKENS) {

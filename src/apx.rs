@@ -64,8 +64,13 @@ pub fn load_path(path: &Path) -> Result<LoadedApp> {
 
     let layout =
         apl::parse(layout_text).with_context(|| format!("parsing {}", manifest.entry.layout))?;
-    let formats =
+    let mut formats =
         apf::parse(format_text).with_context(|| format!("parsing {}", manifest.entry.format))?;
+    if let Some(library) = &manifest.theme_library {
+        formats
+            .apply_shared_theme(library)
+            .with_context(|| format!("applying themeLibrary `{library}`"))?;
+    }
 
     let mut script = match &manifest.entry.script {
         Some(path) => {

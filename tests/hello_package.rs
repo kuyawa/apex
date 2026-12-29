@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use apex_appbrowser::apf::ColorSpec;
+use apex_appbrowser::apf::{ColorSpec, ThemeMode};
 use apex_appbrowser::apl::LayoutKind;
 use apex_appbrowser::apx;
 
@@ -27,9 +27,14 @@ fn hello_archive_loads() {
     );
     assert_eq!(
         app.formats.get("title").unwrap().color,
-        Some(ColorSpec::Token("text".to_owned()))
+        Some(ColorSpec::Token("accent-text".to_owned()))
     );
     assert_eq!(app.formats.get("title").unwrap().weight, Some(600));
+    assert_eq!(app.manifest.theme_library.as_deref(), Some("violet"));
+    assert_eq!(
+        app.formats.palette(ThemeMode::Light).get("accent-text"),
+        Some(apex_appbrowser::apf::Rgb::from_u24(0x5B21B6))
+    );
 }
 
 #[test]

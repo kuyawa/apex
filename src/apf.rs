@@ -316,6 +316,22 @@ impl Formats {
         }
         palette
     }
+
+    /// Layer a host-shipped theme library below the app's own overrides.
+    /// An app token override always wins over the shared library value.
+    pub fn apply_shared_theme(&mut self, name: &str) -> Result<()> {
+        let library = crate::theme_libraries::get(name)
+            .with_context(|| format!("unknown shared theme library `{name}`"))?;
+        for mode in [ThemeMode::Light, ThemeMode::Dark] {
+            for &(token, color) in library.tokens(mode) {
+                self.overrides[mode.index()]
+                    .entry(token.to_owned())
+                    .or_insert(Rgb::from_u24(color));
+            }
+        }
+        self.theme_declared = true;
+        Ok(())
+    }
 }
 
 /// Parse prototype-0 AppFormat definitions.
@@ -676,6 +692,31 @@ mod tests {
             format!("{error:#}").contains("must be defined in both light and dark"),
             "{error:#}"
         );
+    }
+
+    #[test]
+    fn shared_theme_library_layers_below_app_overrides() {
+        let mut formats = parse(
+            r##"
+                theme "dark" { token "accent" "#010203" }
+                format "page" { background "background" color "accent-text" }
+            "##,
+        )
+        .unwrap();
+        formats.apply_shared_theme("violet").unwrap();
+        assert_eq!(
+            formats.palette(ThemeMode::Light).get("accent"),
+            Some(Rgb::from_u24(0x6D28D9))
+        );
+        assert_eq!(
+            formats.palette(ThemeMode::Light).get("accent-text"),
+            Some(Rgb::from_u24(0x5B21B6))
+        );
+        assert_eq!(
+            formats.palette(ThemeMode::Dark).get("accent"),
+            Some(Rgb::from_u24(0x010203))
+        );
+        assert!(formats.apply_shared_theme("missing").is_err());
     }
 
     #[test]

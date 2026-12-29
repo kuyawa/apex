@@ -23,6 +23,8 @@ pub struct Manifest {
     pub modules: Vec<ModuleSpec>,
     #[serde(default, rename = "themeHint")]
     pub theme_hint: Option<ThemeHint>,
+    #[serde(default, rename = "themeLibrary")]
+    pub theme_library: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -114,6 +116,14 @@ impl Manifest {
         }
         if self.theme_hint.is_some() && self.schema == SCHEMA_0 {
             bail!("`themeHint` requires manifest schema `{SCHEMA_1}`");
+        }
+        if let Some(library) = &self.theme_library {
+            if self.schema == SCHEMA_0 {
+                bail!("`themeLibrary` requires manifest schema `{SCHEMA_1}`");
+            }
+            if crate::theme_libraries::get(library).is_none() {
+                bail!("unknown themeLibrary `{library}`");
+            }
         }
         let mut module_names = std::collections::HashSet::new();
         for module in &self.modules {

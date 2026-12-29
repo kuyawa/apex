@@ -1,10 +1,10 @@
 {
-  "schema": "apx-proto-0",
+  "schema": "apx-proto-1",
   "id": "net.kuyawa.hello",
   "name": "Hello",
   "version": "0.2.0",
   "window": {
-    "title": "Hello \u2014 APEX",
+    "title": "Hello — APEX",
     "width": 640,
     "height": 360
   },
@@ -13,5 +13,6 @@
     "format": "format.apf"
   },
   "permissions": [],
-  "icon": "icon.png"
+  "icon": "icon.png",
+  "themeLibrary": "violet"
 }

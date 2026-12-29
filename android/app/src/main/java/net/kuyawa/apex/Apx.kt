@@ -43,6 +43,7 @@ data class ManifestInfo(
     val iconPath: String?,
     val modules: List<ModuleInfo> = emptyList(),
     val themeHint: String? = null,
+    val themeLibrary: String? = null,
 )
 
 data class ApxApp(
@@ -206,6 +207,17 @@ private fun parseManifest(text: String): ManifestInfo {
     if (themeHint != null && schema == "apx-proto-0") {
         throw ApexError("themeHint requires manifest schema apx-proto-1")
     }
+    val themeLibrary = if (obj.has("themeLibrary") && !obj.isNull("themeLibrary")) {
+        obj.getString("themeLibrary")
+    } else {
+        null
+    }
+    if (themeLibrary != null && schema == "apx-proto-0") {
+        throw ApexError("themeLibrary requires manifest schema apx-proto-1")
+    }
+    if (themeLibrary != null && sharedThemeLibrary(themeLibrary) == null) {
+        throw ApexError("Unknown themeLibrary '$themeLibrary'")
+    }
     for (path in listOfNotNull(layout, format, script, icon)) {
         if (!safeRelativePath(path)) throw ApexError("Manifest entry has an unsafe path: $path")
     }
@@ -252,6 +264,7 @@ private fun parseManifest(text: String): ManifestInfo {
         iconPath = icon,
         modules = modules,
         themeHint = themeHint,
+        themeLibrary = themeLibrary,
     )
 }
 
@@ -282,7 +295,8 @@ fun loadApx(bytes: ByteArray, label: String): ApxApp {
         fun required(path: String): ByteArray =
             entries[path] ?: throw ApexError("'$path' is missing from the APX")
         val root = parseLayout(String(required(manifest.layoutPath), StandardCharsets.UTF_8))
-        val formats = parseFormats(String(required(manifest.formatPath), StandardCharsets.UTF_8))
+        val parsedFormats = parseFormats(String(required(manifest.formatPath), StandardCharsets.UTF_8))
+        val formats = manifest.themeLibrary?.let { parsedFormats.withSharedTheme(it) } ?: parsedFormats
         var script = manifest.scriptPath?.let {
             parseScript(String(required(it), StandardCharsets.UTF_8))
         }

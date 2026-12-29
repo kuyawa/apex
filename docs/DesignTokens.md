@@ -317,15 +317,28 @@ elevation ladder is also defined: `elevation-flat` 0, `elevation-raised` 1,
 surfaces still use borders as their visible separation (no shadow pass).
 Per-component geometry overrides remain follow-up work.
 
+## Shared theme libraries
+
+`design/theme_libraries.json` is the host-shipped catalog of reusable theme
+libraries. An `apx-proto-1` manifest can select one with
+`"themeLibrary": "violet"`. Both hosts merge the library's Light and Dark
+overrides underneath the app's own theme overrides (app overrides win) and
+treat the app as themed. Unknown names are load errors.
+
+The current `violet` library replaces the accent family, focus ring, and
+selection colors with contrast-checked violet values. Hello selects `violet`
+and uses `accent-text` for its title. Rust and Kotlin parity tests compare their
+library tables with the canonical JSON.
+
 ## Still open
 
 - Bound text-field helper text and warning fields are implemented. Automatic
   constraint validation (for example required/pattern rules) remains open;
   scripts still set the invalid/warning states.
-- Shared themes and future motion-aware features.
-- Token scoping beyond one app and shared theme libraries remain open. Custom
-  app tokens, including component-scoped names, are implemented and exercised
-  by Theme Lab.
+- The host-shipped shared theme library mechanism and the `violet` library are
+  implemented. Additional theme packs and general per-app token scoping remain
+  future work; motion-aware behavior beyond the reduced-motion audit remains a
+  future design topic.
 - Per-component geometry overrides remain open. Shared base geometry, a
   general spacing scale, and elevation layer ranks are now canonical in
   `design/geometry.json`.

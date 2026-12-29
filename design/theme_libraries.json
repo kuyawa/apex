@@ -1,0 +1,24 @@
+{
+  "violet": {
+    "light": {
+      "accent": "#6D28D9",
+      "accent-hover": "#5B21B6",
+      "accent-pressed": "#4C1D95",
+      "accent-subtle": "#EDE9FE",
+      "accent-text": "#5B21B6",
+      "focus-ring": "#6D28D9",
+      "selection": "#E4E0FB",
+      "selection-text": "#3B1C80"
+    },
+    "dark": {
+      "accent": "#7C3AED",
+      "accent-hover": "#6D28D9",
+      "accent-pressed": "#5B21B6",
+      "accent-subtle": "#2E1D57",
+      "accent-text": "#C4B5FD",
+      "focus-ring": "#C4B5FD",
+      "selection": "#372868",
+      "selection-text": "#EEE7FF"
+    }
+  }
+}

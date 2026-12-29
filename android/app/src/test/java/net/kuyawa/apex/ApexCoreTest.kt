@@ -490,6 +490,29 @@ class ApexCoreTest {
     }
 
     @Test
+    fun sharedThemeLibraryMatchesTheSharedJson() {
+        val json = org.json.JSONObject(File(repoRoot, "design/theme_libraries.json").readText())
+        assertEquals(json.length(), SHARED_THEME_LIBRARIES.size)
+        for (library in SHARED_THEME_LIBRARIES) {
+            val entry = json.getJSONObject(library.name)
+            for ((mode, colors) in listOf("light" to library.light, "dark" to library.dark)) {
+                val expected = entry.getJSONObject(mode)
+                assertEquals(expected.length(), colors.size)
+                for ((name, value) in colors) {
+                    assertEquals(
+                        expected.getString(name).removePrefix("#").uppercase(),
+                        String.format(java.util.Locale.US, "%06X", value and 0xFFFFFFL),
+                    )
+                }
+            }
+        }
+        val base = parseFormats("format \"page\" { color \"accent-text\" }")
+        val themed = base.withSharedTheme("violet")
+        assertEquals(0xFF5B21B6L, themed.palette(ThemeMode.LIGHT).argb("accent-text"))
+        assertEquals(0xFFC4B5FDL, themed.palette(ThemeMode.DARK).argb("accent-text"))
+    }
+
+    @Test
     fun geometryConstantsMatchTheSharedJsonContract() {
         val json = org.json.JSONObject(File(repoRoot, "design/geometry.json").readText())
         assertEquals(json.getInt("controlRadius"), HostGeometry.CONTROL_RADIUS)
