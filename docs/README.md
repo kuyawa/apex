@@ -14,6 +14,7 @@ A piece document collects its responsibilities, vocabulary, accepted boundaries,
 | [AppView](AppView.md) | AppView | Runtime UI engine, controls, focus, selection, actions, events | Seed |
 | [AppLayout](AppLayout.md) | AppLayout / APL (`.apl`) | Scene and control layout structure | Seed |
 | [AppFormat](AppFormat.md) | AppFormat / APF (`.apf`) | Themes, states, design tokens, appearance | Seed |
+| [Default design system](DesignSystem.md) | APEX design baseline | Typography, spacing, color roles, control states, theme architecture | Agreed — not implemented |
 | [AppScript](AppScript.md) | AppScript / APS (`.aps`) | State, logic, action handlers, AI-first language direction | Working draft |
 | [AppModules](AppModules.md) | AppModule / APM (`.apm`) | Loading, composition, module graph | Seed |
 | [AppPackage](AppPackage.md) | APX (`.apx`) | App package, identity, signature, manifest | Seed |
