@@ -130,6 +130,22 @@ private val BUILTIN_THEME_TOKENS: Map<String, Pair<Long, Long>> = mapOf(
     "disabled-text" to (0xFF5F687AL to 0xFF8A98ADL),
 )
 
+private val HIGH_CONTRAST_THEME_TOKENS: Map<String, Pair<Long, Long>> = mapOf(
+    "background" to (0xFFFFFFFFL to 0xFF000000L),
+    "surface" to (0xFFFFFFFFL to 0xFF0A0A0AL),
+    "surface-raised" to (0xFFFFFFFFL to 0xFF141414L),
+    "surface-muted" to (0xFFE9ECF2L to 0xFF232323L),
+    "text" to (0xFF000000L to 0xFFFFFFFFL),
+    "text-muted" to (0xFF3D4758L to 0xFFD1D5DBL),
+    "border" to (0xFF505B6EL to 0xFF8A94A6L),
+    "border-strong" to (0xFF000000L to 0xFFFFFFFFL),
+    "focus-ring" to (0xFF1E40AFL to 0xFFFFFFFFL),
+    "selection" to (0xFFBBD5FFL to 0xFF1E3A5FL),
+    "selection-text" to (0xFF000000L to 0xFFFFFFFFL),
+    "disabled-surface" to (0xFFE1E5ECL to 0xFF242424L),
+    "disabled-text" to (0xFF404A5AL to 0xFFC7CDD8L),
+)
+
 data class ThemePalette(
     val mode: ThemeMode,
     val tokens: Map<String, Long>,
@@ -155,12 +171,17 @@ data class Formats(
 
     fun contains(name: String): Boolean = definitions.containsKey(name)
 
-    fun palette(mode: ThemeMode): ThemePalette {
+    fun palette(mode: ThemeMode, highContrast: Boolean = false): ThemePalette {
         val tokens = linkedMapOf<String, Long>()
         for ((name, pair) in BUILTIN_THEME_TOKENS) {
             tokens[name] = if (mode == ThemeMode.LIGHT) pair.first else pair.second
         }
         tokens.putAll(if (mode == ThemeMode.LIGHT) lightOverrides else darkOverrides)
+        if (highContrast) {
+            for ((name, pair) in HIGH_CONTRAST_THEME_TOKENS) {
+                tokens[name] = if (mode == ThemeMode.LIGHT) pair.first else pair.second
+            }
+        }
         return ThemePalette(mode, tokens, themed)
     }
 }

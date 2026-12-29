@@ -225,6 +225,17 @@ private fun saveThemePreference(
     editor.apply()
 }
 
+private const val HIGH_CONTRAST_KEY = "__high_contrast__"
+
+private fun loadHighContrastPreference(context: Context): Boolean =
+    context.getSharedPreferences(THEME_PREFERENCES, Context.MODE_PRIVATE)
+        .getBoolean(HIGH_CONTRAST_KEY, false)
+
+private fun saveHighContrastPreference(context: Context, enabled: Boolean) {
+    context.getSharedPreferences(THEME_PREFERENCES, Context.MODE_PRIVATE)
+        .edit().putBoolean(HIGH_CONTRAST_KEY, enabled).apply()
+}
+
 private val LocalApexTheme = compositionLocalOf<ThemePalette> {
     error("ApexTheme is only available inside a themed AppSurface")
 }
@@ -296,6 +307,7 @@ fun ApexBrowserApp(
     var homeError by remember { mutableStateOf<String?>(null) }
     var recentApps by remember { mutableStateOf(loadRecentApps(context)) }
     var themePreference by remember { mutableStateOf(ThemePreference.SYSTEM) }
+    var highContrast by remember { mutableStateOf(loadHighContrastPreference(context)) }
     val systemDark = isSystemInDarkTheme()
     val activeApp = when (val currentScreen = screen) {
         is Screen.Review -> currentScreen.app
@@ -493,7 +505,8 @@ fun ApexBrowserApp(
                     }
                 }
                 val palette = current.app.formats.palette(
-                    if (dark) ThemeMode.DARK else ThemeMode.LIGHT
+                    if (dark) ThemeMode.DARK else ThemeMode.LIGHT,
+                    highContrast,
                 )
                 if (themed) {
                     MaterialTheme(colorScheme = apexColorScheme(palette)) {
@@ -510,6 +523,11 @@ fun ApexBrowserApp(
                                     current.app.manifest.themeHint != null,
                                 )
                             },
+                            highContrast = highContrast,
+                            onHighContrastChange = {
+                                highContrast = it
+                                saveHighContrastPreference(context, it)
+                            },
                         )
                     }
                 } else {
@@ -518,6 +536,8 @@ fun ApexBrowserApp(
                         palette = current.app.formats.palette(ThemeMode.DARK),
                         themePreference = themePreference,
                         onThemePreferenceChange = {},
+                        highContrast = false,
+                        onHighContrastChange = {},
                     )
                 }
             }
@@ -876,6 +896,8 @@ private fun RunScreen(
     palette: ThemePalette,
     themePreference: ThemePreference,
     onThemePreferenceChange: (ThemePreference) -> Unit,
+    highContrast: Boolean,
+    onHighContrastChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     var error by remember(run) { mutableStateOf(run.initialError) }
@@ -898,6 +920,8 @@ private fun RunScreen(
             onError = { error = it },
             themePreference = themePreference,
             onThemePreferenceChange = onThemePreferenceChange,
+            highContrast = highContrast,
+            onHighContrastChange = onHighContrastChange,
         )
         if (error != null) {
             AlertDialog(
@@ -924,6 +948,8 @@ private fun AppSurface(
     onError: (String) -> Unit,
     themePreference: ThemePreference,
     onThemePreferenceChange: (ThemePreference) -> Unit,
+    highContrast: Boolean,
+    onHighContrastChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val palette = LocalApexTheme.current
@@ -975,7 +1001,13 @@ private fun AppSurface(
             .imePadding()
     ) {
         if (app.formats.themed) {
-            AppearanceBar(palette, themePreference, onThemePreferenceChange)
+            AppearanceBar(
+                palette,
+                themePreference,
+                onThemePreferenceChange,
+                highContrast,
+                onHighContrastChange,
+            )
         }
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             key(sceneKey) {
@@ -1014,6 +1046,8 @@ private fun AppearanceBar(
     palette: ThemePalette,
     current: ThemePreference,
     onChange: (ThemePreference) -> Unit,
+    highContrast: Boolean,
+    onHighContrastChange: (Boolean) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().background(palette.color("surface"))) {
         Row(
@@ -1049,6 +1083,27 @@ private fun AppearanceBar(
                     )
                 }
             }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "CONTRAST",
+                color = palette.color("text-muted"),
+                fontSize = 12.sp,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                "High contrast",
+                color = if (highContrast) palette.color("accent-text") else palette.color("text-muted"),
+                fontSize = 13.sp,
+            )
+            Spacer(Modifier.width(8.dp))
+            Switch(
+                checked = highContrast,
+                onCheckedChange = onHighContrastChange,
+            )
         }
         HorizontalDivider(color = palette.color("border"))
     }

@@ -44,6 +44,9 @@ history. V1 packages live unchanged in `apps/v1/`.
   `danger-subtle`); a valid submit clears it. Evidence:
   `images/control-sheet-v2-invalid-macos.png` and
   `images/control-sheet-v2-invalid-android.png`.
+- **High contrast:** both hosts have a persisted host-level High contrast
+  toggle. Control Sheet verifies the stronger palette; Android screenshot:
+  `images/control-sheet-v2-high-contrast-android.png`.
 - **Disabled rows:** Control Sheet declares disabled masks for list
   (`Delta`), checklist (`Script`), task table (`Script passes`), and datatable
   (`List` and `Checklist`). Disabled rows use disabled tokens and are inert;
@@ -200,10 +203,10 @@ this run. Real trackpad nested scrolling was not re-run.
 
 | Check | Result |
 |---|---|
-| `cargo test --quiet` | **67 passed** — 36 unit tests plus package/version/Counter/ToDo/recents/theme-preference/invalid-field/disabled-row/hint tests |
+| `cargo test --quiet` | **69 passed** — 38 unit tests plus package/version/Counter/ToDo/recents/theme-preference/invalid-field/disabled-row/hint/high-contrast tests |
 | `cargo clippy --all-targets -- -D warnings` | clean |
 | `cargo fmt --check` | clean |
-| `./gradlew testDebugUnitTest` | **21 passed** |
+| `./gradlew testDebugUnitTest` | **22 passed** |
 | `./gradlew assembleDebug` | success (debug APK installed on emulator) |
 | Rust token tests | every named token has both palette values; core AA text pairs ≥ 4.5:1; focus ring and strong border against page/surface ≥ 3:1; parse errors for unknown tokens/roles/weights |
 

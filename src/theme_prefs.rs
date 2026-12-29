@@ -22,6 +22,28 @@ fn store_path() -> Option<PathBuf> {
     Some(root.join("theme-preferences.json"))
 }
 
+fn high_contrast_path() -> Option<PathBuf> {
+    store_path().map(|path| path.with_file_name("high-contrast.txt"))
+}
+
+pub fn load_high_contrast() -> bool {
+    high_contrast_path()
+        .and_then(|path| fs::read_to_string(path).ok())
+        .is_some_and(|value| value.trim() == "on")
+}
+
+pub fn save_high_contrast(enabled: bool) -> Result<()> {
+    let Some(path) = high_contrast_path() else {
+        return Ok(());
+    };
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .with_context(|| format!("creating theme preference directory {}", parent.display()))?;
+    }
+    fs::write(&path, if enabled { "on\n" } else { "off\n" })
+        .with_context(|| format!("writing {}", path.display()))
+}
+
 fn parse_preferences(data: &[u8]) -> HashMap<String, String> {
     serde_json::from_slice::<HashMap<String, String>>(data)
         .unwrap_or_default()
@@ -81,5 +103,28 @@ mod tests {
             Some("dark")
         );
         assert_eq!(parsed.get("other").map(String::as_str), Some("system"));
+    }
+
+    #[test]
+    fn high_contrast_round_trips_through_its_override_path() {
+        let path = std::env::temp_dir().join(format!(
+            "apex-high-contrast-{}-{}.txt",
+            std::process::id(),
+            std::thread::current().name().unwrap_or("test")
+        ));
+        // This test is the only one that sets the override.
+        unsafe {
+            std::env::set_var("APEX_THEME_PREFS", &path);
+        }
+        assert!(!load_high_contrast());
+        save_high_contrast(true).unwrap();
+        assert!(load_high_contrast());
+        save_high_contrast(false).unwrap();
+        assert!(!load_high_contrast());
+        let actual = path.with_file_name("high-contrast.txt");
+        let _ = fs::remove_file(actual);
+        unsafe {
+            std::env::remove_var("APEX_THEME_PREFS");
+        }
     }
 }

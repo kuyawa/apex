@@ -77,6 +77,7 @@ fn run() -> Result<()> {
         )?;
 
         let theme_preferences = theme_prefs::load();
+        let high_contrast = theme_prefs::load_high_contrast();
         let initial_theme = match &initial_state {
             BrowserState::App(app) => {
                 theme_preference_for_manifest(&app.manifest, &theme_preferences)
@@ -93,6 +94,7 @@ fn run() -> Result<()> {
             recent_apps: recents::load(),
             theme_preference: initial_theme,
             theme_preferences,
+            high_contrast,
             system_fonts_installed: false,
         };
         browser.attach_todo_store();
@@ -323,6 +325,7 @@ struct BrowserApp {
     theme_preference: eframe::egui::ThemePreference,
     /// Host-chosen Light/Dark preference per app id; System is stored as absent.
     theme_preferences: HashMap<String, String>,
+    high_contrast: bool,
     system_fonts_installed: bool,
 }
 
@@ -694,7 +697,12 @@ impl eframe::App for BrowserApp {
             } else {
                 ThemeMode::Light
             };
-            if view::draw_theme_bar(ui, &mut self.theme_preference, theme_mode) {
+            if view::draw_theme_bar(
+                ui,
+                &mut self.theme_preference,
+                theme_mode,
+                &mut self.high_contrast,
+            ) {
                 ui.ctx().set_theme(self.theme_preference);
                 theme_mode = if ui.ctx().theme() == eframe::egui::Theme::Dark {
                     ThemeMode::Dark
@@ -719,12 +727,22 @@ impl eframe::App for BrowserApp {
                         eprintln!("apex-appbrowser: could not save theme preference: {error:#}");
                     }
                 }
+                if let Err(error) = theme_prefs::save_high_contrast(self.high_contrast) {
+                    eprintln!("apex-appbrowser: could not save high contrast: {error:#}");
+                }
                 ui.ctx().request_repaint();
             }
         }
         match &mut self.state {
             BrowserState::App(app) => {
-                view::draw(ui, &app.layout, &app.formats, &mut app.runtime, theme_mode);
+                view::draw(
+                    ui,
+                    &app.layout,
+                    &app.formats,
+                    &mut app.runtime,
+                    theme_mode,
+                    self.high_contrast,
+                );
             }
             BrowserState::Home(home) => {
                 home_action = view::draw_home(

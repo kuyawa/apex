@@ -164,6 +164,25 @@ class ApexCoreTest {
     }
 
     @Test
+    fun highContrastPalettesStrengthenNeutralsAndSurviveAppOverrides() {
+        val formats = parseFormats(
+            """
+            theme "dark" {
+                token "text" "#111111"
+            }
+            format "page" { background "background" color "text" }
+            """.trimIndent()
+        )
+        val light = formats.palette(ThemeMode.LIGHT, highContrast = true)
+        val dark = formats.palette(ThemeMode.DARK, highContrast = true)
+        assertEquals(0xFFFFFFFFL, light.argb("background"))
+        assertEquals(0xFF000000L, light.argb("text"))
+        assertEquals(0xFF000000L, dark.argb("background"))
+        assertEquals(0xFFFFFFFFL, dark.argb("text"))
+        assertEquals(0xFF2563EBL, light.argb("accent"))
+    }
+
+    @Test
     fun controlSheetActionsMatchDesktopSemantics() {
         val runtime = ScriptRuntime.fromScript(load("control-sheet").script)
         assertEquals(0L, runtime.int("presses"))

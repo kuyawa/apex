@@ -134,7 +134,7 @@ thumbnails). Theme Lab must fill the matrix.
 3. **Partial:** built-in light/dark palettes, token references, roles, button
    and focus recipes, and host System/Light/Dark switching exist. The host
    persists the chosen theme per app and honors a manifest hint by default;
-   text-field invalid state is covered, while high contrast remains open.
+   text-field invalid state and a High contrast toggle are covered.
 4. **Partial:** Control Sheet v2, Counter v2, and ToDo v2 are restyled on both
    hosts; not every state is covered.
 5. **Done for three apps:** Control Sheet, Counter, and ToDo use tokens with no
@@ -152,7 +152,8 @@ thumbnails). Theme Lab must fill the matrix.
 - Curated accent presets and how hover/focus/disabled colors are derived safely.
 - Exact default title sizes after visual testing; density differences for pointer
   and touch.
-- High-contrast and reduced-motion behavior; custom font policy.
+- Custom font policy and future motion; the host High contrast toggle and the
+  current zero-animation behavior are settled in the implementation.
 - Loading and readonly states where the runtime does not support them yet.
 - Shared themes across apps/modules, and visual regression tooling.
 

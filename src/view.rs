@@ -183,10 +183,11 @@ pub fn draw(
     formats: &Formats,
     runtime: &mut Runtime,
     theme_mode: ThemeMode,
+    high_contrast: bool,
 ) {
     let ctx = ViewContext {
         formats,
-        palette: formats.palette(theme_mode),
+        palette: formats.palette_with_contrast(theme_mode, high_contrast),
         themed: formats.is_themed(),
         mode: theme_mode,
     };
@@ -279,8 +280,9 @@ pub fn draw_theme_bar(
     ui: &mut egui::Ui,
     preference: &mut egui::ThemePreference,
     mode: ThemeMode,
+    high_contrast: &mut bool,
 ) -> bool {
-    let palette = Palette::builtin(mode);
+    let palette = Palette::builtin_with_contrast(mode, *high_contrast);
     let token = |name: &str| {
         rgb(palette
             .get(name)
@@ -315,6 +317,10 @@ pub fn draw_theme_bar(
                             *preference = option;
                             changed = true;
                         }
+                    }
+                    if theme_choice(ui, "High contrast", &palette, *high_contrast) {
+                        *high_contrast = !*high_contrast;
+                        changed = true;
                     }
                 });
             });

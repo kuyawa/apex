@@ -169,6 +169,22 @@ const BUILTIN_TOKENS: &[(&str, u32, u32)] = &[
     ("disabled-text", 0x5F687A, 0x8A98AD),
 ];
 
+const HIGH_CONTRAST_TOKENS: &[(&str, u32, u32)] = &[
+    ("background", 0xFFFFFF, 0x000000),
+    ("surface", 0xFFFFFF, 0x0A0A0A),
+    ("surface-raised", 0xFFFFFF, 0x141414),
+    ("surface-muted", 0xE9ECF2, 0x232323),
+    ("text", 0x000000, 0xFFFFFF),
+    ("text-muted", 0x3D4758, 0xD1D5DB),
+    ("border", 0x505B6E, 0x8A94A6),
+    ("border-strong", 0x000000, 0xFFFFFF),
+    ("focus-ring", 0x1E40AF, 0xFFFFFF),
+    ("selection", 0xBBD5FF, 0x1E3A5F),
+    ("selection-text", 0x000000, 0xFFFFFF),
+    ("disabled-surface", 0xE1E5EC, 0x242424),
+    ("disabled-text", 0x404A5A, 0xC7CDD8),
+];
+
 pub fn token_is_known(name: &str) -> bool {
     TOKEN_NAMES.contains(&name)
 }
@@ -194,6 +210,22 @@ impl Palette {
 
     pub fn get(&self, name: &str) -> Option<Rgb> {
         self.tokens.get(name).copied()
+    }
+
+    pub fn builtin_with_contrast(mode: ThemeMode, high_contrast: bool) -> Self {
+        let mut palette = Self::builtin(mode);
+        if high_contrast {
+            for &(name, light, dark) in HIGH_CONTRAST_TOKENS {
+                palette.tokens.insert(
+                    name.to_owned(),
+                    Rgb::from_u24(match mode {
+                        ThemeMode::Light => light,
+                        ThemeMode::Dark => dark,
+                    }),
+                );
+            }
+        }
+        palette
     }
 
     pub fn resolve(&self, spec: &ColorSpec) -> Option<Rgb> {
@@ -252,6 +284,22 @@ impl Formats {
         let mut palette = Palette::builtin(mode);
         for (name, color) in &self.overrides[mode.index()] {
             palette.tokens.insert(name.clone(), *color);
+        }
+        palette
+    }
+
+    pub fn palette_with_contrast(&self, mode: ThemeMode, high_contrast: bool) -> Palette {
+        let mut palette = self.palette(mode);
+        if high_contrast {
+            for &(name, light, dark) in HIGH_CONTRAST_TOKENS {
+                palette.tokens.insert(
+                    name.to_owned(),
+                    Rgb::from_u24(match mode {
+                        ThemeMode::Light => light,
+                        ThemeMode::Dark => dark,
+                    }),
+                );
+            }
         }
         palette
     }
@@ -644,6 +692,40 @@ mod tests {
                     ratio >= 3.0,
                     "{mode:?}: border-strong against {surface} is only {ratio:.2}:1"
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn high_contrast_palette_strengthens_neutral_text_and_outlines() {
+        for mode in [ThemeMode::Light, ThemeMode::Dark] {
+            let palette = Palette::builtin_with_contrast(mode, true);
+            for background in ["background", "surface", "surface-muted"] {
+                for foreground in ["text", "text-muted"] {
+                    let ratio = contrast(
+                        palette.get(foreground).unwrap(),
+                        palette.get(background).unwrap(),
+                    );
+                    assert!(
+                        ratio >= 7.0,
+                        "{mode:?}: high-contrast {foreground} on {background} is only {ratio:.2}:1"
+                    );
+                }
+            }
+            let disabled = contrast(
+                palette.get("disabled-text").unwrap(),
+                palette.get("disabled-surface").unwrap(),
+            );
+            assert!(
+                disabled >= 7.0,
+                "{mode:?}: disabled text is only {disabled:.2}:1"
+            );
+            for outline in ["focus-ring", "border-strong"] {
+                let ratio = contrast(
+                    palette.get(outline).unwrap(),
+                    palette.get("background").unwrap(),
+                );
+                assert!(ratio >= 7.0, "{mode:?}: {outline} is only {ratio:.2}:1");
             }
         }
     }

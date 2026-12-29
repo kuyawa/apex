@@ -9,8 +9,8 @@ colors.
 
 This is the narrow contract behind the first Control Sheet pass. It replaces
 per-app copies of every color with **one role name and one built-in palette
-per mode**. It is deliberately small; shared tokens, high contrast, reduced
-motion, and component token extensions are still open.
+per mode**. It is deliberately small; shared tokens and component token
+extensions are still open.
 
 ## APF syntax
 
@@ -254,6 +254,17 @@ node. It keeps its priority badge/cycle, mark-done/toggle, and delete actions.
   `"system"` so the hint can be rejected. The preference is loaded when an app
   enters Review/Run and takes effect before it draws. An app still cannot lock
   the theme.
+- Both hosts also expose a host-level **High contrast** toggle (default off,
+  persisted; not per-app). It layers stronger neutral tokens over Light or
+  Dark: pure black/white text and backgrounds, stronger borders, focus rings,
+  selection and disabled pairs. It is applied after app overrides for the
+  tokens in the high-contrast set; app accent choices elsewhere remain. macOS
+  stores it in `high-contrast.txt`; Android uses the `__high_contrast__`
+  boolean in `apex.theme-preferences`. Tests require 7:1 for core
+  high-contrast text and outlines.
+- **Reduced motion:** the current hosts use discrete state changes only; no
+  implicit animations or transitions are present. Theme and screen changes
+  are immediate, so there is no motion preference to disable in this slice.
 - Typography: the macOS host loads the system sans face for themed apps and
   applies weight 600 through its `wght` variation. Android uses its system
   Compose font and `FontWeight.SemiBold`. Unthemed apps keep the previous
@@ -268,7 +279,7 @@ node. It keeps its priority badge/cycle, mark-done/toggle, and delete actions.
 - Validation/error and warning treatment of actual controls (messages use
   status tokens now). Text fields have the `invalid` binding; automatic
   validation, helper-text components, and warning-field treatment remain open.
-- Shared themes, high contrast, and reduced motion.
+- Shared themes and future motion-aware features.
 - Token scoping beyond one app, custom non-built-in tokens, and component
   token extensions.
 - Spacing, density, elevation, and an APF-visible shape token are not in this

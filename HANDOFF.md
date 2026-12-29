@@ -139,7 +139,6 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
   `apex.theme-preferences` SharedPreferences. `src/theme_prefs.rs` filters
   invalid values and has a parsing test. Verified ToDo Light survived
   force-stop/reopen on Mac and phone; Counter stayed System (app-keyed).
-  App-declared hints remain open.
 - **Text-field invalid state (2026-12-29):** APL `invalid "state"` is a
   textfield-only boolean binding in both parsers; it uses a `danger` border
   (2px desktop) plus `danger-subtle` surface and is overridden by disabled.
@@ -161,6 +160,12 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
   (schema 1). Precedence is explicit user choice (including stored `system`) >
   hint > System. macOS stores `system` only for hinted apps; Android uses the
   same rule. Manifest/precedence tests added. No shipped app uses a hint yet.
+- **High contrast + reduced motion (2026-12-29):** both hosts have a persisted
+  host-level High contrast toggle layering stronger neutral tokens over the
+  active mode (macOS `high-contrast.txt`, Android `__high_contrast__`). App
+  accents stay. Tests assert >=7:1 for core text and outlines; verified toggled
+  and restored on macOS and phone. No animations exist; reduced motion is
+  satisfied by discrete state changes.
 - **Host implementation**:
   - Rust `src/apf.rs`: ColorSpec (hex or token), 31 built-in color tokens in
     light/dark, theme blocks, `role`, `weight` (400/600), `Formats::palette`,
@@ -179,9 +184,9 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
     ApexBrowserApp, system-bar style follow-through, theme-aware Material
     color scheme for themed Run screens.
 - **Verification passed** (see docs/control-sheet.md for dated evidence):
-  - `cargo test --quiet` — **67 passed**
+  - `cargo test --quiet` — **69 passed**
   - `cargo clippy --all-targets -- -D warnings` clean; `cargo fmt --check` clean
-  - `cd android && ./gradlew testDebugUnitTest` — **21 passed**
+  - `cd android && ./gradlew testDebugUnitTest` — **22 passed**
     (set `ANDROID_HOME=$HOME/Library/Android/sdk` and SDK_ROOT if Gradle cannot
     find SDK; no android/local.properties is committed)
   - Android `assembleDebug` success. Verified on a temporary API 35 emulator
@@ -241,15 +246,16 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
   supplies the default when no user choice exists. A boolean `invalid` binding
   gives text fields the error state; wider
   validation/helper components remain open. `disabled` Boolean-list masks
-  cover rows in list, checklist, table, and datatable. High contrast, reduced
-  motion, custom token scopes and shared themes are still open.
+  cover rows in list, checklist, table, and datatable. High contrast and the
+  reduced-motion audit are done; custom token scopes and shared themes remain
+  open.
 
 ## Next steps (in order)
 
-1. Work the open design-system gaps before porting more apps: high
-   contrast/reduced motion, shared geometry/tokens, and the focused Theme Lab /
-   full state matrix. (Theme persistence, hints, disabled rows, invalid fields,
-   and thumbnail states are now done.)
+1. Work the open design-system gaps before porting more apps: shared
+   geometry/tokens, and the focused Theme Lab / full state matrix. (Theme
+   persistence, hints, high contrast, disabled rows, invalid fields, and
+   thumbnail states are now done.)
 2. Turn screenshot evidence into a repeatable capture harness.
 3. After those gaps are stable, continue migrating the remaining v2 apps
    (`expense-ledger`, `expenses-database`, `gallery`, `hello`, `tic-tac-toe`,
