@@ -134,3 +134,32 @@ fn tic_tac_toe_o_can_win_and_draw_counts() {
     assert_eq!(app.runtime.int("o_wins"), Some(0));
     assert_eq!(app.runtime.int("draws"), Some(0));
 }
+
+#[test]
+fn tic_tac_toe_uses_semantic_tokens_roles_and_weights() {
+    use apex_appbrowser::apf::{ColorSpec, ControlRole};
+
+    let app = apx::load_path(&package_path()).expect("tic-tac-toe.apx should load");
+    assert!(app.formats.is_themed());
+    assert_eq!(
+        app.formats.get("page").unwrap().background,
+        Some(ColorSpec::Token("background".to_owned()))
+    );
+    assert_eq!(
+        app.formats.get("title").unwrap().color,
+        Some(ColorSpec::Token("text".to_owned()))
+    );
+    assert_eq!(app.formats.get("title").unwrap().weight, Some(600));
+    assert_eq!(
+        app.formats.get("cell").unwrap().role,
+        Some(ControlRole::Secondary)
+    );
+    assert_eq!(
+        app.formats.get("control").unwrap().role,
+        Some(ControlRole::Primary)
+    );
+    assert_eq!(
+        app.formats.get("x_mark").unwrap().color,
+        Some(ColorSpec::Token("accent-text".to_owned()))
+    );
+}

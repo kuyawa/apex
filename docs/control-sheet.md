@@ -203,7 +203,7 @@ this run. Real trackpad nested scrolling was not re-run.
 
 | Check | Result |
 |---|---|
-| `cargo test --quiet` | **70 passed** — 38 unit tests plus package/version/Counter/ToDo/ThemeLab/recents/theme-preference/invalid-field/disabled-row/hint/high-contrast tests |
+| `cargo test --quiet` | **71 passed** — 38 unit tests plus package/version/Counter/ToDo/ThemeLab/Hello/TicTacToe/recents/theme-preference/invalid-field/disabled-row/hint/high-contrast tests |
 | `cargo clippy --all-targets -- -D warnings` | clean |
 | `cargo fmt --check` | clean |
 | `./gradlew testDebugUnitTest` | **23 passed** |

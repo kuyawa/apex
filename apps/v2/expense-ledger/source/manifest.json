@@ -2,9 +2,9 @@
   "schema": "apx-proto-1",
   "id": "net.kuyawa.expenseledger",
   "name": "Expense Ledger",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "window": {
-    "title": "Expense Ledger — APEX",
+    "title": "Expense Ledger \u2014 APEX",
     "width": 960,
     "height": 820
   },

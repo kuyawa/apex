@@ -2,9 +2,9 @@
   "schema": "apx-proto-1",
   "id": "net.kuyawa.expensesdb",
   "name": "Expenses Database",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "window": {
-    "title": "Expenses Database — APEX",
+    "title": "Expenses Database \u2014 APEX",
     "width": 960,
     "height": 820
   },
@@ -13,15 +13,22 @@
     "format": "format.apf",
     "script": "script.aps"
   },
-  "permissions": ["storage"],
+  "permissions": [
+    "storage"
+  ],
   "icon": "icon.png",
   "modules": [
     {
       "name": "sqlite",
       "version": "0.1.0",
       "entry": "modules/sqlite.aps",
-      "capabilities": ["storage"],
-      "exports": ["sqlite_query", "sqlite_exec"]
+      "capabilities": [
+        "storage"
+      ],
+      "exports": [
+        "sqlite_query",
+        "sqlite_exec"
+      ]
     }
   ]
 }

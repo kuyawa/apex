@@ -4,9 +4,10 @@
 
 ## Subject
 
-Create one semantic APEX design system. The vertical slice now has three
-themed apps on macOS and Android: **Control Sheet v2**, **Counter v2**, and
-**ToDo v2**. The other apps have not been migrated yet.
+Create one semantic APEX design system. All nine v2 apps now use semantic
+tokens on macOS and Android: **Control Sheet**, **Counter**, **ToDo**,
+**Theme Lab**, **Hello**, **Tic-Tac-Toe**, **Gallery**, **Expense Ledger**,
+**Expenses Database**, and **ToDo 2**.
 
 Agreed direction: [docs/DesignSystem.md](docs/DesignSystem.md). Concrete first
 slice: [docs/DesignTokens.md](docs/DesignTokens.md).
@@ -45,9 +46,9 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
   “Button density trial”.
 - All apps were snapshotted before redesign:
   - `apps/v1/` — frozen byte-for-byte pre-design-system snapshot.
-  - `apps/v2/` — working suite. `control-sheet`, `counter`, and `todo` are
-    migrated; `expense-ledger`, `expenses-database`, `gallery`, `hello`,
-    `tic-tac-toe`, and `todo2` are still literal copies of v1.
+  - `apps/v2/` — working suite. All apps are migrated to semantic tokens at
+    0.2.0. `theme-lab` is the state matrix; the former six literal apps now
+    use token-only formats (see `docs/design-system-migrations.md`).
   - `apps/README.md`, `apps/v1/README.md`, `apps/v2/README.md` explain the split.
   - Tests and active docs now point at `apps/v2/`. Tests/README inside v1 still
     use historical paths and are intentionally frozen.
@@ -195,7 +196,7 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
     ApexBrowserApp, system-bar style follow-through, theme-aware Material
     color scheme for themed Run screens.
 - **Verification passed** (see docs/control-sheet.md for dated evidence):
-  - `cargo test --quiet` — **70 passed**
+  - `cargo test --quiet` — **71 passed**
   - `cargo clippy --all-targets -- -D warnings` clean; `cargo fmt --check` clean
   - `cd android && ./gradlew testDebugUnitTest` — **23 passed**
     (set `ANDROID_HOME=$HOME/Library/Android/sdk` and SDK_ROOT if Gradle cannot
@@ -263,15 +264,15 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
 
 ## Next steps (in order)
 
-1. Work the open design-system gaps before porting more apps: shared
-   geometry/tokens, and the focused Theme Lab / full state matrix. (Theme
-   persistence, hints, high contrast, disabled rows, invalid fields, and
-   thumbnail states are now done.)
-2. Turn screenshot evidence into a repeatable capture harness.
-3. After those gaps are stable, continue migrating the remaining v2 apps
-   (`expense-ledger`, `expenses-database`, `gallery`, `hello`, `tic-tac-toe`,
-   `todo2`). Keep v1 untouched.
-4. When the design-system workstream is actually complete, delete HANDOFF.md.
+1. Remaining design-level gaps: shared geometry/density/elevation tokens,
+   custom token scopes/component extensions, shared themes, and validation
+   helper components. Theme persistence, hints, high contrast, disabled rows,
+   invalid fields, thumbnail states, Theme Lab, and the capture harness are
+   done.
+2. All six remaining v2 apps are migrated at 0.2.0. Android smoke verified all
+   six; macOS has package-load coverage and Theme Lab visual coverage—repeat a
+   final macOS per-app visual/sign-off pass if required.
+3. When the design-system workstream is actually complete, delete HANDOFF.md.
 
 ## Commands
 

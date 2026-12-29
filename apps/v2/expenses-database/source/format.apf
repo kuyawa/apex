@@ -1,103 +1,91 @@
+# Semantic expense workspace.
 format "page" {
-    background "#0d1117"
+    background "background"
 }
 
 format "eyebrow" {
-    color "#60a5fa"
+    color "accent-text"
     size 12
+    weight 600
 }
 
 format "title" {
-    color "#f0f6fc"
-    size 40
+    color "text"
+    size 30
+    weight 600
 }
 
 format "subtitle" {
-    color "#8b949e"
-    size 15
+    color "text-muted"
+    size 16
 }
 
 format "warning" {
-    color "#fbbf24"
+    color "warning"
     size 14
 }
 
-format "summary" {
-    color "#f0f6fc"
-    size 20
-}
-
 format "meta" {
-    color "#8b949e"
+    color "text-muted"
     size 13
-}
-
-format "section" {
-    color "#60a5fa"
-    size 12
 }
 
 format "caption" {
-    color "#8b949e"
-    size 13
-}
-
-format "field_label" {
-    color "#a7b1bd"
+    color "text-muted"
     size 12
 }
 
+format "field_label" {
+    color "text-muted"
+    size 12
+    weight 600
+}
+
 format "message" {
-    color "#fbbf24"
+    color "accent-text"
     size 14
 }
 
 format "input" {
-    background "#161b22"
-    color "#e6edf3"
+    background "surface"
+    color "text"
     size 16
 }
 
 format "primary_button" {
-    background "#2563eb"
-    color "#ffffff"
+    role "primary"
     size 16
+    weight 600
 }
 
 format "secondary_button" {
-    background "#1e3a5f"
-    color "#dbeafe"
-    size 15
+    role "secondary"
+    size 16
+    weight 600
 }
 
 format "quiet_button" {
-    background "#21262d"
-    color "#c9d1d9"
-    size 15
-}
-
-format "ledger_list" {
-    background "#161b22"
-    color "#e6edf3"
-    size 15
+    role "quiet"
+    size 16
+    weight 600
 }
 
 format "ledger_table" {
-    background "#161b22"
-    color "#e6edf3"
-    size 15
+    color "text"
+    size 14
+    weight 400
 }
 
 format "footer" {
-    background "#090c10"
+    background "surface"
 }
 
 format "safe" {
-    color "#86efac"
+    color "success"
     size 12
 }
 
 format "footer_hint" {
-    color "#8b8174"
+    color "text-muted"
     size 12
 }

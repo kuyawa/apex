@@ -1,8 +1,10 @@
+# Hello v2 — the smallest semantic-theme proof.
 format "page" {
-    background "#0b1220"
+    background "background"
 }
 
 format "title" {
-    color "#f8fafc"
+    color "text"
     size 44
+    weight 600
 }

@@ -137,8 +137,9 @@ thumbnails). Theme Lab must fill the matrix.
    text-field invalid state and a High contrast toggle are covered.
 4. **Partial:** Control Sheet v2, Counter v2, and ToDo v2 are restyled on both
    hosts; not every state is covered.
-5. **Done for three apps:** Control Sheet, Counter, and ToDo use tokens with no
-   literal palette. The remaining apps still use v1 literals in `apps/v2/`
+5. **Done for all v2 apps:** Control Sheet, Counter, ToDo, Theme Lab, Hello,
+   Tic-Tac-Toe, Gallery, Expense Ledger, Expenses Database, and ToDo 2 use
+   tokens with no literal palette. `apps/v1/` remains frozen.
    until review.
 6. **Partial:** Rust contrast tests and parser/action tests exist. Android
    has parser/contract tests. Screenshot matrices are being added with the

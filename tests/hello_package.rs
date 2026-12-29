@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use apex_appbrowser::apf::{ColorSpec, Rgb};
+use apex_appbrowser::apf::ColorSpec;
 use apex_appbrowser::apl::LayoutKind;
 use apex_appbrowser::apx;
 
@@ -20,14 +20,16 @@ fn hello_archive_loads() {
     assert_eq!(label.kind, LayoutKind::Label);
     assert_eq!(label.text.as_deref(), Some("Hello, World!"));
 
+    assert!(app.formats.is_themed());
+    assert_eq!(
+        app.formats.get("page").unwrap().background,
+        Some(ColorSpec::Token("background".to_owned()))
+    );
     assert_eq!(
         app.formats.get("title").unwrap().color,
-        Some(ColorSpec::Hex(Rgb {
-            r: 0xf8,
-            g: 0xfa,
-            b: 0xfc
-        }))
+        Some(ColorSpec::Token("text".to_owned()))
     );
+    assert_eq!(app.formats.get("title").unwrap().weight, Some(600));
 }
 
 #[test]

@@ -1,8 +1,8 @@
 # Semantic design tokens — first slice
 
 **Status:** Implemented in the Rust and Kotlin hosts, consumed by Control Sheet
-v2, Counter v2, and ToDo v2. The rest of the app suite still uses literal APF
-colors.
+v2, Counter v2, ToDo v2, Theme Lab, and the other migrated v2 apps. No v2 app
+uses literal palette colors anymore; the frozen v1 suite does.
 
 **Related:** [DesignSystem](DesignSystem.md) · [AppFormat](AppFormat.md) ·
 [Control Sheet](control-sheet.md)

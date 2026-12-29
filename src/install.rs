@@ -243,7 +243,7 @@ mod tests {
             fs::read(&app.source).unwrap()
         );
         assert_eq!(installed.record.id, "net.kuyawa.hello");
-        assert_eq!(installed.record.version, "0.1.0");
+        assert_eq!(installed.record.version, "0.2.0");
         let record: InstallRecord = serde_json::from_slice(
             &fs::read(root.0.join("net.kuyawa.hello/install.json")).unwrap(),
         )

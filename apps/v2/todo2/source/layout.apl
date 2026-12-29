@@ -1,7 +1,6 @@
-# AppLayout prototype 5: the full-window ToDo workspace.
+# AppLayout for ToDo v2 — default-first theme.
+# No `page` format: themed host defaults already draw the semantic background.
 scene {
-    format "page"
-
     screen {
         header {
             label "APEX  /  TASKS" {
@@ -11,7 +10,6 @@ scene {
                 format "title"
             }
             label "A clear list for a clear mind." {
-                format "subtitle"
             }
         }
 
@@ -22,11 +20,10 @@ scene {
                 placeholder "What needs doing?"
                 submit "add"
                 fill "true"
-                format "input"
             }
             button "Add task" {
                 action "add"
-                format "add"
+                format "primary_button"
             }
         }
 
@@ -40,7 +37,6 @@ scene {
             delete "delete"
             onselect "select"
             empty "Nothing on your list yet."
-            format "table"
         }
 
         footer {
@@ -49,27 +45,26 @@ scene {
                 row {
                     label {
                         bind "remaining"
-                        format "count"
+                        format "title"
                     }
                     label "REMAINING" {
-                        format "footer_label"
+                        format "caption"
                     }
                     label "CURRENT TASK" {
-                        format "footer_label"
+                        format "caption"
                     }
                     label {
                         bind "selection_message"
-                        format "selection"
                     }
                 }
                 row {
                     button "Clear completed" {
                         action "clear_completed"
-                        format "clear"
+                        format "button"
                     }
                     button "Delete selected" {
                         action "delete"
-                        format "danger"
+                        format "danger_button"
                     }
                 }
             }

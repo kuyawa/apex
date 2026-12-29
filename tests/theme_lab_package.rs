@@ -39,5 +39,7 @@ fn theme_lab_is_the_complete_state_matrix_and_packs_support_images() {
 
     app.runtime.set_int("photo_selected", 2).unwrap();
     app.runtime.perform("select_photo").unwrap();
-    assert!(matches!(app.runtime.value("photo_path"), Some(Value::Text(path)) if path.contains("03-expenses-database.png")));
+    assert!(
+        matches!(app.runtime.value("photo_path"), Some(Value::Text(path)) if path.contains("03-expenses-database.png"))
+    );
 }
