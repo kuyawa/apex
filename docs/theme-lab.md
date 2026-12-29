@@ -18,7 +18,7 @@ host's app-hint default is visible until the user chooses another appearance.
 - Task table: checkbox, badge, cycle, delete selection, disabled row.
 - Datatable: four columns, selection detail, two disabled rows.
 - Thumbnails: four bundled sample images, one disabled, selected ring; bound
-  image preview and zoom controls.
+  image preview (360px minimum desktop viewport) and zoom controls.
 
 ## Verification
 

@@ -157,6 +157,9 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
 - **Image/thumbnail states (2026-12-29):** thumbnails now use `border` at rest,
   `border-strong` on hover, a 2px accent ring when selected, `focus-ring` when
   focused, and accept a disabled mask with a dimmed tile. Both hosts updated.
+  The preview scroll area now enforces its viewport floor (default 220px,
+  Theme Lab 360px, max 520px) instead of collapsing to the last ~86px of a
+  long page.
 - **App theme hints (2026-12-29):** manifest `themeHint` accepts `light|dark`
   (schema 1). Precedence is explicit user choice (including stored `system`) >
   hint > System. macOS stores `system` only for hinted apps; Android uses the

@@ -144,6 +144,10 @@ empty Submit demonstrates it.
 - Thumbnails accept the same `disabled "mask"` as rows: disabled tiles are
   dimmed, use `disabled-text` for their label, and ignore clicks. The selected
   preview is the bound `image`; its empty/decode errors use `text-muted`.
+- The image preview scroll area cannot collapse below its viewport floor:
+  220px by default, and **360px in Theme Lab** (520px maximum in both). The
+  preview therefore remains a useful visible height at the bottom of a long
+  page instead of shrinking to leftover outer-scroll space.
 
 ### Data table rows
 

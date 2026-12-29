@@ -51,6 +51,7 @@ struct ViewContext<'a> {
     themed: bool,
     mode: ThemeMode,
     short_desktop_tables: bool,
+    tall_image_preview: bool,
 }
 
 impl<'a> ViewContext<'a> {
@@ -197,6 +198,7 @@ pub fn draw(
         themed: formats.is_themed(),
         mode: theme_mode,
         short_desktop_tables: matches!(app_id, "net.kuyawa.controlsheet" | "net.kuyawa.themelab"),
+        tall_image_preview: app_id == "net.kuyawa.themelab",
     };
     if ctx.themed {
         ui.style_mut().visuals = themed_visuals(&ctx);
@@ -1923,7 +1925,8 @@ fn draw_image(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
         .data(|data| data.get_temp::<f32>(zoom_id).unwrap_or(1.0))
         .clamp(0.25, 4.0);
     let base_width = ui.available_width().max(120.0);
-    let base_height = ui.available_height().clamp(220.0, 520.0);
+    let preview_min_height = if ctx.tall_image_preview { 360.0 } else { 220.0 };
+    let base_height = ui.available_height().clamp(preview_min_height, 520.0);
     let decoded = match image::open(&path) {
         Ok(image) => image,
         Err(error) => {
@@ -1973,6 +1976,7 @@ fn draw_image(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
     );
     egui::ScrollArea::both()
         .max_height(base_height)
+        .min_scrolled_height(base_height)
         .auto_shrink([false, false])
         .show(ui, |ui| {
             ui.add(
