@@ -757,16 +757,16 @@ private fun RecentAppTile(
 }
 
 @Composable
-private fun fieldColors(palette: ThemePalette, invalid: Boolean = false) = OutlinedTextFieldDefaults.colors(
+private fun fieldColors(palette: ThemePalette, invalid: Boolean = false, warning: Boolean = false) = OutlinedTextFieldDefaults.colors(
     focusedTextColor = palette.orLegacy("text", TextLight),
     unfocusedTextColor = palette.orLegacy("text", TextLight),
     disabledTextColor = palette.orLegacy("disabled-text", TextLight),
     cursorColor = palette.orLegacy("accent", Accent),
-    focusedContainerColor = palette.orLegacy("surface", Panel),
-    unfocusedContainerColor = palette.orLegacy("surface", Panel),
+    focusedContainerColor = if (warning) palette.color("warning-subtle") else palette.orLegacy("surface", Panel),
+    unfocusedContainerColor = if (warning) palette.color("warning-subtle") else palette.orLegacy("surface", Panel),
     disabledContainerColor = palette.orLegacy("disabled-surface", Panel),
-    focusedBorderColor = palette.orLegacy("focus-ring", Accent),
-    unfocusedBorderColor = palette.orLegacy("border-strong", Color(0xFF334155)),
+    focusedBorderColor = if (warning) palette.color("warning") else palette.orLegacy("focus-ring", Accent),
+    unfocusedBorderColor = if (warning) palette.color("warning") else palette.orLegacy("border-strong", Color(0xFF334155)),
     disabledBorderColor = palette.orLegacy("border", Color(0xFF334155)),
     focusedPlaceholderColor = palette.orLegacy("text-muted", Muted),
     unfocusedPlaceholderColor = palette.orLegacy("text-muted", Muted),
@@ -1314,6 +1314,17 @@ private fun RenderNode(
             val isInvalid = palette.themed && isEnabled && (node.invalid?.let {
                 (runtime.state[it] as? Value.BoolValue)?.value ?: false
             } ?: false)
+            val isWarning = palette.themed && isEnabled && !isInvalid && (node.warning?.let {
+                (runtime.state[it] as? Value.BoolValue)?.value ?: false
+            } ?: false)
+            val helperText = node.helper?.let(runtime::text).orEmpty()
+            val helperColor = when {
+                !palette.themed -> fmt.textColor(palette)
+                !isEnabled -> palette.color("disabled-text")
+                isInvalid -> palette.color("danger")
+                isWarning -> palette.color("warning")
+                else -> palette.color("text-muted")
+            }
             val placeholderColor = palette.orLegacy("text-muted", Muted)
             OutlinedTextField(
                 value = binding?.let(runtime::text).orEmpty(),
@@ -1323,6 +1334,11 @@ private fun RenderNode(
                 modifier = modifier.fillMaxWidth(),
                 singleLine = true,
                 placeholder = { Text(node.placeholder.orEmpty(), color = placeholderColor) },
+                supportingText = if (helperText.isNotEmpty()) {
+                    { Text(helperText, color = helperColor, fontSize = 12.sp) }
+                } else {
+                    null
+                },
                 textStyle = TextStyle(
                     color = if (palette.themed && !isEnabled) palette.color("disabled-text") else fmt.textColor(palette),
                     fontSize = fmt.fontSize(palette).sp,
@@ -1333,7 +1349,7 @@ private fun RenderNode(
                 keyboardActions = KeyboardActions(onDone = {
                     node.submit?.let { runAction(runtime, it, onChanged, onError) }
                 }),
-                colors = fieldColors(palette, isInvalid),
+                colors = fieldColors(palette, isInvalid, isWarning),
             )
         }
         LayoutKind.LIST -> ListNode(node, runtime, onChanged, onError, fmt, modifier)

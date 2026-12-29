@@ -221,7 +221,7 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
     ApexBrowserApp, system-bar style follow-through, theme-aware Material
     color scheme for themed Run screens.
 - **Verification passed** (see docs/control-sheet.md for dated evidence):
-  - `cargo test --quiet` — **78 passed**
+  - `cargo test --quiet` — **80 passed**
   - `cargo clippy --all-targets -- -D warnings` clean; `cargo fmt --check` clean
   - `cd android && ./gradlew testDebugUnitTest` — **30 passed**
     (set `ANDROID_HOME=$HOME/Library/Android/sdk` and SDK_ROOT if Gradle cannot
@@ -284,21 +284,21 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
   640dp with ≥48dp touch rows.
 - Host persists the user's per-app Light/Dark choice across launches (System
   default; System removes the override). An optional manifest `themeHint`
-  supplies the default when no user choice exists. A boolean `invalid` binding
-  gives text fields the error state; wider
-  validation/helper components remain open. `disabled` Boolean-list masks
-  cover rows in list, checklist, table, and datatable. High contrast and the
-  reduced-motion audit are done; custom token scopes and shared themes remain
-  open.
+  supplies the default when no user choice exists. Text fields have the
+  `invalid` boolean, `warning` boolean, and `helper` text bindings. Automatic
+  constraint validation remains open. `disabled` Boolean-list masks cover
+  rows in list, checklist, table, and datatable. High contrast, reduced-motion
+  audit, and custom component-scoped tokens are done; cross-app token scoping
+  and shared themes remain open.
 
 ## Next steps (in order)
 
-1. Remaining design-level gaps: general spacing/elevation tokens, cross-app
-   token scoping/shared theme libraries, and validation helper components.
-   Custom app tokens (including dotted component-scoped names) are now
-   implemented and exercised by Theme Lab; theme persistence, hints, high
-   contrast, disabled rows, invalid fields, thumbnails, Theme Lab, the capture
-   harness, and shared base geometry are done.
+1. Remaining design-level gaps: general spacing/elevation tokens and cross-app
+   token scoping/shared theme libraries. Custom app tokens, bound helper text,
+   and warning text fields are implemented and exercised by Theme Lab. Truly
+   automatic constraint validation remains open; scripts still set invalid and
+   warning states. Theme persistence, hints, high contrast, disabled rows,
+   thumbnails, Theme Lab, the capture harness, and shared base geometry are done.
 2. All six remaining v2 apps are migrated at 0.2.0. Android smoke verified all
    six; macOS has package-load coverage and Theme Lab visual coverage—repeat a
    final macOS per-app visual/sign-off pass if required.

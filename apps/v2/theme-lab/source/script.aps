@@ -2,6 +2,8 @@ state {
     presses = 0
     input = ""
     input_invalid = false
+    input_helper = "Enter a value. Empty submit shows the error state."
+    input_warning = true
     echo = "No input submitted yet."
     submissions = 0
     disabled_attempts = 0
@@ -63,11 +65,15 @@ action "submit_input" {
     if input == "" {
         echo = "Empty input ignored."
         input_invalid = true
+        input_warning = false
+        input_helper = "Error: enter a value before submitting."
     } else {
         echo = input
         submissions = submissions + 1
         input = ""
         input_invalid = false
+        input_warning = false
+        input_helper = "Value accepted. The field is back to normal."
     }
 }
 

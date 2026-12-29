@@ -141,6 +141,15 @@ An invalid field uses a `danger` border (2px on desktop) over a
 valid submit can clear it. Both hosts share the treatment; Control Sheet's
 empty Submit demonstrates it.
 
+Add `warning "state"` to a text field for a 2px `warning` border over
+`warning-subtle`; invalid wins over warning, and disabled wins over both. Add
+`helper "text_state"` for a 12px message directly below the field: it uses
+`text-muted` normally, `warning` in warning state, `danger` invalid, and
+`disabled-text` when disabled. `helper` must name a text state variable and
+`warning` a boolean state variable. Theme Lab starts its input in warning state
+with a helper, switches to an error helper on an empty Submit, and clears both
+on a valid Submit.
+
 ### Images and thumbnails
 
 - Thumbnail rest uses a 1px `border`; hover uses `border-strong`.
@@ -304,9 +313,9 @@ elevation system, and per-component geometry overrides remain follow-up work.
 
 ## Still open
 
-- Validation/error and warning treatment of actual controls (messages use
-  status tokens now). Text fields have the `invalid` binding; automatic
-  validation, helper-text components, and warning-field treatment remain open.
+- Bound text-field helper text and warning fields are implemented. Automatic
+  constraint validation (for example required/pattern rules) remains open;
+  scripts still set the invalid/warning states.
 - Shared themes and future motion-aware features.
 - Token scoping beyond one app and shared theme libraries remain open. Custom
   app tokens, including component-scoped names, are implemented and exercised

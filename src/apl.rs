@@ -43,6 +43,8 @@ pub struct LayoutNode {
     pub fill: Option<String>,
     pub enabled: Option<String>,
     pub invalid: Option<String>,
+    pub helper: Option<String>,
+    pub warning: Option<String>,
     pub disabled: Option<String>,
     pub nowrap: Option<String>,
     pub square: Option<String>,
@@ -97,6 +99,12 @@ impl LayoutNode {
             result.push(name);
         }
         if let Some(name) = &self.invalid {
+            result.push(name);
+        }
+        if let Some(name) = &self.helper {
+            result.push(name);
+        }
+        if let Some(name) = &self.warning {
             result.push(name);
         }
         if let Some(name) = &self.disabled {
@@ -213,6 +221,8 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
     let mut fill = None;
     let mut enabled = None;
     let mut invalid = None;
+    let mut helper = None;
+    let mut warning = None;
     let mut disabled = None;
     let mut nowrap = None;
     let mut square = None;
@@ -234,8 +244,8 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                     match property.as_str() {
                         "format" | "bind" | "action" | "submit" | "placeholder" | "select"
                         | "checked" | "toggle" | "delete" | "badge" | "cycle" | "onselect"
-                        | "empty" | "fill" | "enabled" | "invalid" | "disabled" | "nowrap"
-                        | "square" | "when" | "headers" | "bindings" => {
+                        | "empty" | "fill" | "enabled" | "invalid" | "helper" | "warning"
+                        | "disabled" | "nowrap" | "square" | "when" | "headers" | "bindings" => {
                             let (_, property_line) = cursor.expect_ident("a node property")?;
                             let (value, _) =
                                 cursor.expect_string("a string value for the property")?;
@@ -364,6 +374,22 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                                     }
                                     invalid = Some(value);
                                 }
+                                "helper" => {
+                                    if helper.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `helper` on `{word}`"
+                                        );
+                                    }
+                                    helper = Some(value);
+                                }
+                                "warning" => {
+                                    if warning.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `warning` on `{word}`"
+                                        );
+                                    }
+                                    warning = Some(value);
+                                }
                                 "disabled" => {
                                     if disabled.is_some() {
                                         bail!(
@@ -448,6 +474,8 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         fill,
         enabled,
         invalid,
+        helper,
+        warning,
         disabled,
         nowrap,
         square,
@@ -501,6 +529,12 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
     }
     if node.invalid.is_some() && node.kind != LayoutKind::TextField {
         bail!("`invalid` is only valid on `textfield` nodes");
+    }
+    if node.helper.is_some() && node.kind != LayoutKind::TextField {
+        bail!("`helper` is only valid on `textfield` nodes");
+    }
+    if node.warning.is_some() && node.kind != LayoutKind::TextField {
+        bail!("`warning` is only valid on `textfield` nodes");
     }
     if node.disabled.is_some()
         && !matches!(
@@ -1216,5 +1250,29 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(error.contains("invalid"), "{error}");
+    }
+
+    #[test]
+    fn helper_and_warning_are_textfield_metadata_bindings() {
+        let root = parse(
+            r#"scene { textfield { bind "name" helper "name_helper" warning "name_warning" } }"#,
+        )
+        .unwrap();
+        let field = &root.children[0];
+        assert_eq!(field.helper.as_deref(), Some("name_helper"));
+        assert_eq!(field.warning.as_deref(), Some("name_warning"));
+        assert_eq!(
+            root.referenced_bindings(),
+            vec!["name", "name_helper", "name_warning"]
+        );
+
+        let error = parse(r#"scene { label "No" { helper "hint" } }"#)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("helper"), "{error}");
+        let error = parse(r#"scene { table { warning "warn" } }"#)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("warning"), "{error}");
     }
 }

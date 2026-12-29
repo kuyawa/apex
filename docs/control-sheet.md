@@ -203,10 +203,10 @@ this run. Real trackpad nested scrolling was not re-run.
 
 | Check | Result |
 |---|---|
-| `cargo test --quiet` | **72 passed** — 39 unit tests plus package/version/Counter/ToDo/ThemeLab/Hello/TicTacToe/recents/theme-preference/invalid-field/disabled-row/hint/high-contrast tests |
+| `cargo test --quiet` | **80 passed** — 46 unit tests plus package/version/Counter/ToDo/ThemeLab/Hello/TicTacToe/recents/theme-preference/invalid-field/disabled-row/hint/high-contrast tests |
 | `cargo clippy --all-targets -- -D warnings` | clean |
 | `cargo fmt --check` | clean |
-| `./gradlew testDebugUnitTest` | **24 passed** |
+| `./gradlew testDebugUnitTest` | **30 passed** |
 | `./gradlew assembleDebug` | success (debug APK installed on emulator) |
 | Rust token tests | every named token has both palette values; core AA text pairs ≥ 4.5:1; focus ring and strong border against page/surface ≥ 3:1; parse errors for unknown tokens/roles/weights |
 
@@ -229,8 +229,8 @@ this run. Real trackpad nested scrolling was not re-run.
 1. Create the Theme Lab as the full matrix; cover the remaining image/thumbnail
    selection states.
 2. Text-field validation now uses the APL `invalid "state"` boolean binding
-   (`docs/DesignTokens.md`). Automatic validation and helper-text components
-   remain open.
+   (`docs/DesignTokens.md`). Bound helper text and warning-field states are
+   implemented; automatic constraint validation remains open.
 3. Add automated screenshot capture per platform/theme (the current PNGs are
    visual evidence from this pass, not a regression harness).
 4. Get sign-off on Control Sheet v2, then migrate the other apps one at a time

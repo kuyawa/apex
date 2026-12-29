@@ -335,6 +335,16 @@ fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
             {
                 bail!("textfield invalid binding `{binding}` must be a boolean state variable");
             }
+            if let Some(binding) = &node.helper
+                && !matches!(runtime.value(binding), Some(Value::Text(_)))
+            {
+                bail!("textfield helper binding `{binding}` must be a text state variable");
+            }
+            if let Some(binding) = &node.warning
+                && !matches!(runtime.value(binding), Some(Value::Bool(_)))
+            {
+                bail!("textfield warning binding `{binding}` must be a boolean state variable");
+            }
         }
         LayoutKind::List => {
             if let Some(binding) = &node.bind {

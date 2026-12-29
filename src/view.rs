@@ -1211,110 +1211,7 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
                 eprintln!("apex-appbrowser: action `{action}` failed: {error:#}");
             }
         }
-        LayoutKind::TextField => {
-            let format = node.format.as_deref().and_then(|name| ctx.get(name));
-            let color = ctx.text_color(format);
-            let background = ctx.background_color(format).unwrap_or_else(|| {
-                if ctx.themed {
-                    ctx.token("surface")
-                } else {
-                    rgb(DEFAULT_BUTTON_BACKGROUND)
-                }
-            });
-            let size = ctx.size(format);
-            let enabled = node
-                .enabled
-                .as_deref()
-                .is_none_or(|binding| matches!(runtime.value(binding), Some(Value::Bool(true))));
-            let invalid = ctx.themed
-                && enabled
-                && node.invalid.as_deref().is_some_and(|binding| {
-                    matches!(runtime.value(binding), Some(Value::Bool(true)))
-                });
-            let hint = node.placeholder.clone().unwrap_or_default();
-            let hint: egui::WidgetText = if ctx.themed {
-                egui::RichText::new(hint)
-                    .color(ctx.token("text-muted"))
-                    .into()
-            } else {
-                hint.into()
-            };
-            let desired_width = if node.fill.as_deref() == Some("true") {
-                (ui.available_width() - 104.0).max(160.0)
-            } else {
-                INPUT_WIDTH
-            };
-
-            let mut submitted = false;
-            if let Some(binding) = &node.bind
-                && let Some(Value::Text(text)) = runtime.value_mut(binding)
-            {
-                let response = ui.add(
-                    egui::TextEdit::singleline(text)
-                        .hint_text(hint)
-                        .font(egui::FontId::proportional(size))
-                        .text_color(if ctx.themed && !enabled {
-                            ctx.token("disabled-text")
-                        } else {
-                            color
-                        })
-                        .background_color(if ctx.themed && !enabled {
-                            ctx.token("disabled-surface")
-                        } else if invalid {
-                            ctx.token("danger-subtle")
-                        } else {
-                            background
-                        })
-                        .interactive(enabled)
-                        .desired_width(desired_width)
-                        .min_size(egui::vec2(
-                            0.0,
-                            if ctx.themed {
-                                THEMED_CONTROL_HEIGHT - 16.0
-                            } else {
-                                ROW_HEIGHT
-                            },
-                        ))
-                        .margin(egui::Margin::symmetric(12, 8)),
-                );
-                if ctx.themed {
-                    let radius = egui::CornerRadius::same(THEMED_CONTROL_RADIUS);
-                    let border = if invalid {
-                        ctx.token("danger")
-                    } else if enabled {
-                        ctx.token("border-strong")
-                    } else {
-                        ctx.token("border")
-                    };
-                    let stroke_width = if invalid { 2.0 } else { 1.0 };
-                    ui.painter().rect_stroke(
-                        response.rect,
-                        radius,
-                        egui::Stroke::new(stroke_width, border),
-                        egui::StrokeKind::Inside,
-                    );
-                    if enabled && response.has_focus() {
-                        ui.painter().rect_stroke(
-                            response.rect.expand(2.0),
-                            egui::CornerRadius::same(THEMED_CONTROL_RADIUS + 2),
-                            egui::Stroke::new(2.0, ctx.token("focus-ring")),
-                            egui::StrokeKind::Outside,
-                        );
-                    }
-                }
-                if response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
-                    submitted = true;
-                    response.request_focus();
-                }
-            }
-
-            if submitted && let Some(action) = &node.submit {
-                if let Err(error) = runtime.perform(action) {
-                    eprintln!("apex-appbrowser: action `{action}` failed: {error:#}");
-                }
-                ui.ctx().request_repaint();
-            }
-        }
+        LayoutKind::TextField => draw_text_field(ui, node, ctx, runtime),
         LayoutKind::List => {
             let format = node.format.as_deref().and_then(|name| ctx.get(name));
             let color = ctx.text_color(format);
@@ -1769,6 +1666,170 @@ fn draw_themed_button(
     response
         .widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Button, enabled, text));
     activated
+}
+
+fn draw_text_field(
+    ui: &mut egui::Ui,
+    node: &LayoutNode,
+    ctx: &ViewContext<'_>,
+    runtime: &mut Runtime,
+) {
+    let format = node.format.as_deref().and_then(|name| ctx.get(name));
+    let color = ctx.text_color(format);
+    let background = ctx.background_color(format).unwrap_or_else(|| {
+        if ctx.themed {
+            ctx.token("surface")
+        } else {
+            rgb(DEFAULT_BUTTON_BACKGROUND)
+        }
+    });
+    let size = ctx.size(format);
+    let enabled = node
+        .enabled
+        .as_deref()
+        .is_none_or(|binding| matches!(runtime.value(binding), Some(Value::Bool(true))));
+    let invalid = ctx.themed
+        && enabled
+        && node
+            .invalid
+            .as_deref()
+            .is_some_and(|binding| matches!(runtime.value(binding), Some(Value::Bool(true))));
+    let warning = ctx.themed
+        && enabled
+        && !invalid
+        && node
+            .warning
+            .as_deref()
+            .is_some_and(|binding| matches!(runtime.value(binding), Some(Value::Bool(true))));
+    let helper_text = node
+        .helper
+        .as_deref()
+        .and_then(|binding| runtime.value(binding))
+        .and_then(Value::display_text)
+        .unwrap_or_default();
+    let hint = node.placeholder.clone().unwrap_or_default();
+    let hint: egui::WidgetText = if ctx.themed {
+        egui::RichText::new(hint)
+            .color(ctx.token("text-muted"))
+            .into()
+    } else {
+        hint.into()
+    };
+    let desired_width = if node.fill.as_deref() == Some("true") {
+        (ui.available_width() - 104.0).max(160.0)
+    } else {
+        INPUT_WIDTH
+    };
+
+    let draw_field = |ui: &mut egui::Ui| -> bool {
+        let mut submitted = false;
+        if let Some(binding) = &node.bind
+            && let Some(Value::Text(text)) = runtime.value_mut(binding)
+        {
+            let response = ui.add(
+                egui::TextEdit::singleline(text)
+                    .hint_text(hint)
+                    .font(egui::FontId::proportional(size))
+                    .text_color(if ctx.themed && !enabled {
+                        ctx.token("disabled-text")
+                    } else {
+                        color
+                    })
+                    .background_color(if ctx.themed && !enabled {
+                        ctx.token("disabled-surface")
+                    } else if invalid {
+                        ctx.token("danger-subtle")
+                    } else if warning {
+                        ctx.token("warning-subtle")
+                    } else {
+                        background
+                    })
+                    .interactive(enabled)
+                    .desired_width(desired_width)
+                    .min_size(egui::vec2(
+                        0.0,
+                        if ctx.themed {
+                            THEMED_CONTROL_HEIGHT - 16.0
+                        } else {
+                            ROW_HEIGHT
+                        },
+                    ))
+                    .margin(egui::Margin::symmetric(12, 8)),
+            );
+            if ctx.themed {
+                let radius = egui::CornerRadius::same(THEMED_CONTROL_RADIUS);
+                let border = if invalid {
+                    ctx.token("danger")
+                } else if warning {
+                    ctx.token("warning")
+                } else if enabled {
+                    ctx.token("border-strong")
+                } else {
+                    ctx.token("border")
+                };
+                let stroke_width = if invalid || warning { 2.0 } else { 1.0 };
+                ui.painter().rect_stroke(
+                    response.rect,
+                    radius,
+                    egui::Stroke::new(stroke_width, border),
+                    egui::StrokeKind::Inside,
+                );
+                if enabled && response.has_focus() {
+                    ui.painter().rect_stroke(
+                        response.rect.expand(2.0),
+                        egui::CornerRadius::same(THEMED_CONTROL_RADIUS + 2),
+                        egui::Stroke::new(2.0, ctx.token("focus-ring")),
+                        egui::StrokeKind::Outside,
+                    );
+                }
+            }
+            if response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
+                submitted = true;
+                response.request_focus();
+            }
+        }
+
+        submitted
+    };
+    let submitted = if helper_text.is_empty() {
+        draw_field(ui)
+    } else {
+        ui.allocate_ui_with_layout(
+            egui::vec2(desired_width, 0.0),
+            egui::Layout::top_down(egui::Align::Min),
+            |ui| {
+                ui.set_width(desired_width);
+                let submitted = draw_field(ui);
+                let helper_color = if !ctx.themed {
+                    color
+                } else if !enabled {
+                    ctx.token("disabled-text")
+                } else if invalid {
+                    ctx.token("danger")
+                } else if warning {
+                    ctx.token("warning")
+                } else {
+                    ctx.token("text-muted")
+                };
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(helper_text)
+                            .size(12.0)
+                            .color(helper_color),
+                    )
+                    .selectable(false),
+                );
+                submitted
+            },
+        )
+        .inner
+    };
+    if submitted && let Some(action) = &node.submit {
+        if let Err(error) = runtime.perform(action) {
+            eprintln!("apex-appbrowser: action `{action}` failed: {error:#}");
+        }
+        ui.ctx().request_repaint();
+    }
 }
 
 fn draw_thumbnails(

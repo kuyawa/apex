@@ -12,7 +12,7 @@ host's app-hint default is visible until the user chooses another appearance.
 ## Matrix
 
 - Button roles: primary, secondary, quiet, destructive, disabled.
-- Text fields: rest, filled, focus, invalid via empty Submit, disabled value.
+- Text fields: rest, filled, focus, warning + helper, invalid via empty Submit, disabled value.
 - Messages: success, warning, danger.
 - List and checklist: selected and disabled rows.
 - Task table: checkbox, badge, cycle, delete selection, disabled row.
@@ -28,8 +28,8 @@ host's app-hint default is visible until the user chooses another appearance.
 - Android: opened through the debug APK path from App Review; Dark was
   selected, disabled sample dimmed, and the preview rendered.
 - Package test: `tests/theme_lab_package.rs` checks the manifest hint, token
-  opt-in, all eight control families, four support images, and thumbnail
-  selection.
+  opt-in, all eight control families, four support images, thumbnail selection,
+  and the warning → error helper state transition.
 
 Captures: `docs/images/theme-lab-macos-dark-states.png` and
 `docs/images/theme-lab-android-states.png`.

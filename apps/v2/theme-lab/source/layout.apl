@@ -56,6 +56,8 @@ scene {
                 submit "submit_input"
                 fill "true"
                 invalid "input_invalid"
+                helper "input_helper"
+                warning "input_warning"
                 format "input"
             }
             button "Submit" {

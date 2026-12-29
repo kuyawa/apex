@@ -472,6 +472,11 @@ class ApexCoreTest {
         val field = parseLayout("scene { textfield { bind \"name\" invalid \"name_bad\" } }")
             .children.single()
         assertEquals("name_bad", field.invalid)
+        val helpers = parseLayout(
+            "scene { textfield { bind \"name\" helper \"name_helper\" warning \"name_warning\" } }"
+        ).children.single()
+        assertEquals("name_helper", helpers.helper)
+        assertEquals("name_warning", helpers.warning)
     }
 
 

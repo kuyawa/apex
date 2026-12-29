@@ -43,6 +43,8 @@ data class LayoutNode(
     val fill: Boolean = false,
     val enabled: String? = null,
     val invalid: String? = null,
+    val helper: String? = null,
+    val warning: String? = null,
     val disabled: String? = null,
     val nowrap: Boolean = false,
     val square: Boolean = false,
@@ -312,7 +314,7 @@ private class Parser(private val tokens: List<Tok>) {
 private val layoutProperties = setOf(
     "format", "bind", "action", "submit", "placeholder", "select", "checked",
     "toggle", "delete", "badge", "cycle", "onselect", "empty", "fill",
-    "enabled", "invalid", "disabled", "nowrap", "square", "when", "headers", "bindings"
+    "enabled", "invalid", "helper", "warning", "disabled", "nowrap", "square", "when", "headers", "bindings"
 )
 
 fun parseLayout(source: String): LayoutNode {
@@ -348,6 +350,8 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
     var fill = false
     var enabled: String? = null
     var invalid: String? = null
+    var helper: String? = null
+    var warning: String? = null
     var disabled: String? = null
     var nowrap = false
     var square = false
@@ -378,6 +382,8 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
                 "fill" -> fill = v == "true"
                 "enabled" -> enabled = v
                 "invalid" -> invalid = v
+                "helper" -> helper = v
+                "warning" -> warning = v
                 "disabled" -> disabled = v
                 "nowrap" -> nowrap = v == "true"
                 "square" -> square = v == "true"
@@ -392,8 +398,8 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
     p.expect(TokKind.RBRACE, "'}'")
     return LayoutNode(
         kind, text, format, bind, action, submit, placeholder, select, checked,
-        toggle, delete, badge, cycle, onselect, empty, fill, enabled, invalid, disabled, nowrap,
-        square, children, showWhen, headers, bindings
+        toggle, delete, badge, cycle, onselect, empty, fill, enabled, invalid, helper, warning,
+        disabled, nowrap, square, children, showWhen, headers, bindings
     )
 }
 
