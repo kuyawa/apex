@@ -189,6 +189,19 @@ pub fn token_is_known(name: &str) -> bool {
     TOKEN_NAMES.contains(&name)
 }
 
+/// Custom tokens use lowercase kebab words; dots allow component-scoped
+/// extension names such as `button.primary.foreground`.
+fn custom_token_name_is_valid(name: &str) -> bool {
+    let bytes = name.as_bytes();
+    !bytes.is_empty()
+        && bytes[0].is_ascii_lowercase()
+        && !name.ends_with(['.', '-'])
+        && !name.contains("..")
+        && bytes.iter().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(*byte, b'-' | b'.')
+        })
+}
+
 /// A mode's fully resolved color tokens: built-in values plus app overrides.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Palette {
@@ -352,9 +365,9 @@ pub fn parse(source: &str) -> Result<Formats> {
                             );
                         }
                         let (token, _) = cursor.expect_string("a semantic token name")?;
-                        if !token_is_known(&token) {
+                        if !token_is_known(&token) && !custom_token_name_is_valid(&token) {
                             bail!(
-                                "line {property_line}: unknown color token `{token}`; see docs/DesignSystem.md"
+                                "line {property_line}: invalid color token name `{token}`; use lowercase words, digits, `-`, or component-scoped `.` segments"
                             );
                         }
                         let (value, _) = cursor.expect_string("a hex color for the token")?;
@@ -488,6 +501,25 @@ pub fn parse(source: &str) -> Result<Formats> {
         bail!("format file contains no `format` blocks");
     }
 
+    for def in defs.values() {
+        for spec in [def.background.as_ref(), def.color.as_ref()]
+            .into_iter()
+            .flatten()
+        {
+            let ColorSpec::Token(name) = spec else {
+                continue;
+            };
+            if token_is_known(name) {
+                continue;
+            }
+            if !overrides[0].contains_key(name) || !overrides[1].contains_key(name) {
+                bail!(
+                    "semantic token color `{name}` is not built in and must be defined in both light and dark theme blocks"
+                );
+            }
+        }
+    }
+
     Ok(Formats {
         defs,
         overrides,
@@ -499,7 +531,7 @@ pub fn parse(source: &str) -> Result<Formats> {
 fn parse_color_spec(value: &str) -> Result<ColorSpec> {
     if value.starts_with('#') {
         Ok(ColorSpec::Hex(Rgb::parse_hex(value)?))
-    } else if token_is_known(value) {
+    } else if token_is_known(value) || custom_token_name_is_valid(value) {
         Ok(ColorSpec::Token(value.to_owned()))
     } else {
         bail!("color {value:?} must be a hex color or a semantic token from docs/DesignSystem.md");
@@ -595,6 +627,55 @@ mod tests {
     fn literal_only_formats_stay_legacy_unthemed() {
         let formats = parse(r##"format "page" { background "#0b1220" }"##).unwrap();
         assert!(!formats.is_themed());
+    }
+
+    #[test]
+    fn custom_and_component_scoped_tokens_resolve_in_both_themes() {
+        let formats = parse(
+            r##"
+                theme "light" {
+                    token "brand.accent" "#123456"
+                    token "panel-accent" "#234567"
+                }
+                theme "dark" {
+                    token "brand.accent" "#abcdef"
+                    token "panel-accent" "#fedcba"
+                }
+                format "page" {
+                    background "brand.accent"
+                    color "panel-accent"
+                }
+            "##,
+        )
+        .unwrap();
+        assert!(formats.is_themed());
+        assert_eq!(
+            formats.palette(ThemeMode::Light).get("brand.accent"),
+            Some(Rgb::from_u24(0x123456))
+        );
+        assert_eq!(
+            formats.palette(ThemeMode::Dark).get("brand.accent"),
+            Some(Rgb::from_u24(0xABCDEF))
+        );
+        assert_eq!(
+            formats.palette(ThemeMode::Light).get("panel-accent"),
+            Some(Rgb::from_u24(0x234567))
+        );
+    }
+
+    #[test]
+    fn referenced_custom_tokens_need_light_and_dark_definitions() {
+        let error = parse(
+            r##"
+                theme "light" { token "brand.accent" "#123456" }
+                format "page" { background "brand.accent" }
+            "##,
+        )
+        .unwrap_err();
+        assert!(
+            format!("{error:#}").contains("must be defined in both light and dark"),
+            "{error:#}"
+        );
     }
 
     #[test]

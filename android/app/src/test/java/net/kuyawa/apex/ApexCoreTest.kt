@@ -164,6 +164,44 @@ class ApexCoreTest {
     }
 
     @Test
+    fun customAndComponentScopedTokensResolveInBothThemes() {
+        val formats = parseFormats(
+            """
+            theme "light" {
+                token "brand.accent" "#123456"
+                token "panel-accent" "#234567"
+            }
+            theme "dark" {
+                token "brand.accent" "#abcdef"
+                token "panel-accent" "#fedcba"
+            }
+            format "page" { background "brand.accent" color "panel-accent" }
+            """.trimIndent()
+        )
+        assertTrue(formats.themed)
+        assertEquals(ColorSpec.Token("brand.accent"), formats["page"]?.background)
+        assertEquals(0xFF123456L, formats.palette(ThemeMode.LIGHT).argb("brand.accent"))
+        assertEquals(0xFFABCDEFL, formats.palette(ThemeMode.DARK).argb("brand.accent"))
+        assertEquals(0xFF234567L, formats.palette(ThemeMode.LIGHT).argb("panel-accent"))
+    }
+
+    @Test
+    fun aReferencedCustomTokenNeedsLightAndDarkDefinitions() {
+        val message = try {
+            parseFormats(
+                """
+                theme "light" { token "brand.accent" "#123456" }
+                format "page" { background "brand.accent" }
+                """.trimIndent()
+            )
+            ""
+        } catch (e: ApexError) {
+            e.message.orEmpty()
+        }
+        assertTrue(message, message.contains("must be defined in both light and dark"))
+    }
+
+    @Test
     fun highContrastPalettesStrengthenNeutralsAndSurviveAppOverrides() {
         val formats = parseFormats(
             """

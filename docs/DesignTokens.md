@@ -42,15 +42,20 @@ format "primary_button" {
   hover, pressed, focus, and disabled recipe. Explicit colors on a role button
   are not used.
 - A `theme` block can override built-in color tokens for `light` or `dark`:
-  `token "<name>" "#rrggbb"`. Only built-in names are accepted. Unknown
-  tokens, duplicate tokens, and unsupported weights are load errors.
+  `token "<name>" "#rrggbb"`. It can also define custom tokens with lowercase
+  names, digits, `-`, and component-scoped `.` segments (for example
+  `theme-lab.eyebrow.foreground`). A custom token referenced by a format must
+  be defined in both the light and dark theme blocks; unknown names, missing
+  mode values, duplicates, and unsupported weights are load errors.
 - Built-in tokens are used even without a `theme` block. A `theme` block only
   adjusts the built-in palette for that mode.
 - **Adoption is opt-in.** A format file that mentions a token or declares a
   theme is themed; a file containing only literal colors keeps the v1
-  rendering, defaults, fonts, and control states. Control Sheet v2, Counter v2,
-  and ToDo v2 are themed; the other v2 apps are deliberately untouched copies
-  of v1.
+  rendering, defaults, fonts, and control states. All current v2 apps opt in.
+- **Component extensions:** a custom token may use a dotted component scope
+  (`button.primary.foreground`), so a component can extend the palette without
+  claiming a global built-in name. Theme Lab's eyebrow text uses the custom
+  `theme-lab.eyebrow.foreground` token in both modes.
 
 ## Built-in color tokens
 
@@ -303,8 +308,9 @@ elevation system, and per-component geometry overrides remain follow-up work.
   status tokens now). Text fields have the `invalid` binding; automatic
   validation, helper-text components, and warning-field treatment remain open.
 - Shared themes and future motion-aware features.
-- Token scoping beyond one app, custom non-built-in tokens, and component
-  token extensions.
+- Token scoping beyond one app and shared theme libraries remain open. Custom
+  app tokens, including component-scoped names, are implemented and exercised
+  by Theme Lab.
 - A general spacing/elevation scale and per-component geometry overrides are
   not in this slice; shared base geometry is now canonical in
   `design/geometry.json`.

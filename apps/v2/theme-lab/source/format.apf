@@ -3,12 +3,20 @@
 # Every literal from v1 is gone: labels use tokens, buttons use roles, and the
 # runtime supplies hover, pressed, focus, and disabled recipes.
 
+theme "light" {
+    token "theme-lab.eyebrow.foreground" "#1D4ED8"
+}
+
+theme "dark" {
+    token "theme-lab.eyebrow.foreground" "#60A5FA"
+}
+
 format "page" {
     background "background"
 }
 
 format "eyebrow" {
-    color "accent-text"
+    color "theme-lab.eyebrow.foreground"
     size 12
     weight 600
 }

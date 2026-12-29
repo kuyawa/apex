@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use apex_appbrowser::apf::{Rgb, ThemeMode};
 use apex_appbrowser::apl::LayoutKind;
 use apex_appbrowser::apx;
 use apex_appbrowser::manifest::ThemeHint;
@@ -19,6 +20,18 @@ fn theme_lab_is_the_complete_state_matrix_and_packs_support_images() {
     assert_eq!(app.manifest.id, "net.kuyawa.themelab");
     assert_eq!(app.manifest.theme_hint, Some(ThemeHint::Dark));
     assert!(app.formats.is_themed());
+    assert_eq!(
+        app.formats
+            .palette(ThemeMode::Light)
+            .get("theme-lab.eyebrow.foreground"),
+        Some(Rgb::from_u24(0x1D4ED8))
+    );
+    assert_eq!(
+        app.formats
+            .palette(ThemeMode::Dark)
+            .get("theme-lab.eyebrow.foreground"),
+        Some(Rgb::from_u24(0x60A5FA))
+    );
     for kind in [
         LayoutKind::Button,
         LayoutKind::TextField,

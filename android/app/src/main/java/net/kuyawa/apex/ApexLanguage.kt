@@ -430,8 +430,10 @@ fun parseFormats(source: String): Formats {
                         )
                     }
                     val token = p.string()
-                    if (token !in APEX_TOKEN_NAMES) {
-                        throw ApexError("line $propertyLine: unknown color token '$token'")
+                    if (token !in APEX_TOKEN_NAMES && !customTokenNameIsValid(token)) {
+                        throw ApexError(
+                            "line $propertyLine: invalid color token name '$token'; use lowercase words, digits, '-', or component-scoped '.' segments"
+                        )
                     }
                     val value = parseHex(p.string())
                     if (overrides.put(token, value) != null) {
@@ -496,13 +498,33 @@ fun parseFormats(source: String): Formats {
         }
     }
     if (out.isEmpty()) throw ApexError("format file contains no formats")
+    for (definition in out.values) {
+        for (spec in listOf(definition.background, definition.color)) {
+            if (spec !is ColorSpec.Token) continue
+            val token = spec.name
+            if (token in APEX_TOKEN_NAMES) continue
+            if (token !in lightOverrides || token !in darkOverrides) {
+                throw ApexError(
+                    "semantic token '$token' is not built in and must be defined in both light and dark theme blocks"
+                )
+            }
+        }
+    }
     return Formats(out, lightOverrides, darkOverrides, themed)
 }
+
+private fun customTokenNameIsValid(name: String): Boolean =
+    name.isNotEmpty() &&
+        name.first() in 'a'..'z' &&
+        !name.endsWith('.') &&
+        !name.endsWith('-') &&
+        ".." !in name &&
+        name.all { it in 'a'..'z' || it in '0'..'9' || it == '-' || it == '.' }
 
 private fun parseColorSpec(value: String): ColorSpec =
     if (value.startsWith("#")) {
         ColorSpec.Hex(parseHex(value))
-    } else if (value in APEX_TOKEN_NAMES) {
+    } else if (value in APEX_TOKEN_NAMES || customTokenNameIsValid(value)) {
         ColorSpec.Token(value)
     } else {
         throw ApexError(

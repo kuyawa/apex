@@ -221,9 +221,9 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
     ApexBrowserApp, system-bar style follow-through, theme-aware Material
     color scheme for themed Run screens.
 - **Verification passed** (see docs/control-sheet.md for dated evidence):
-  - `cargo test --quiet` — **76 passed**
+  - `cargo test --quiet` — **78 passed**
   - `cargo clippy --all-targets -- -D warnings` clean; `cargo fmt --check` clean
-  - `cd android && ./gradlew testDebugUnitTest` — **28 passed**
+  - `cd android && ./gradlew testDebugUnitTest` — **30 passed**
     (set `ANDROID_HOME=$HOME/Library/Android/sdk` and SDK_ROOT if Gradle cannot
     find SDK; no android/local.properties is committed)
   - Android `assembleDebug` success. Verified on a temporary API 35 emulator
@@ -293,11 +293,12 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
 
 ## Next steps (in order)
 
-1. Remaining design-level gaps: general spacing/elevation tokens, custom
-   token scopes/component extensions, shared themes, and validation helper
-   components. Theme persistence, hints, high contrast, disabled rows, invalid
-   fields, thumbnail states, Theme Lab, capture harness, and shared base
-   geometry are done.
+1. Remaining design-level gaps: general spacing/elevation tokens, cross-app
+   token scoping/shared theme libraries, and validation helper components.
+   Custom app tokens (including dotted component-scoped names) are now
+   implemented and exercised by Theme Lab; theme persistence, hints, high
+   contrast, disabled rows, invalid fields, thumbnails, Theme Lab, the capture
+   harness, and shared base geometry are done.
 2. All six remaining v2 apps are migrated at 0.2.0. Android smoke verified all
    six; macOS has package-load coverage and Theme Lab visual coverage—repeat a
    final macOS per-app visual/sign-off pass if required.
