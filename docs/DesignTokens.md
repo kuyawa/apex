@@ -222,8 +222,9 @@ first themed slice it has:
 - a real row list (Control Sheet has eight workstreams, not placeholder
   furniture), with selection state and an `onselect` action;
 - desktop: equal-width columns, sticky header area above the row scroll,
-  `surface` card, 42pt rows, four visible rows at the 168pt viewport, and an
-  internal vertical scroll;
+  `surface` card, 42pt rows, and an internal vertical scroll. The general
+  default shows eight rows at 336pt; Control Sheet and Theme Lab opt into a
+  compact four-row 168pt viewport;
 - narrow/Android: each record becomes a labelled card under the 640dp breakpoint;
   touch rows are at least 48dp high;
 - empty copy supplied by the app; no ToDo-specific fallback;

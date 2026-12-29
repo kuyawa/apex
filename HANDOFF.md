@@ -256,9 +256,12 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
   secondary surface→surface-muted→selection; quiet transparent→accent-subtle→
   selection with accent-text; destructive danger-solid→danger-hover→
   danger-pressed; disabled-surface/disabled-text for all roles; 2px focus-ring.
-- Desktop tables: datatable viewport is 168px (4 rows at 42px); task-table
-  viewport is 205px (4 rows at 46px plus three 7px gaps). Android cards stay
-  under 640dp with ≥48dp touch rows.
+- Desktop tables: the general datatable default remains 336px and task tables
+  fill their available height. Control Sheet and Theme Lab opt into a compact
+  four-row datatable viewport (168px) and task-table viewport (205px: 4x46px
+  rows plus 3x7px gaps) via the app-scoped view-context flag; other apps,
+  including ToDo and ToDo 2, keep their prior sizing. Android cards stay under
+  640dp with ≥48dp touch rows.
 - Host persists the user's per-app Light/Dark choice across launches (System
   default; System removes the override). An optional manifest `themeHint`
   supplies the default when no user choice exists. A boolean `invalid` binding

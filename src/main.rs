@@ -742,6 +742,7 @@ impl eframe::App for BrowserApp {
                     &mut app.runtime,
                     theme_mode,
                     self.high_contrast,
+                    &app.manifest.id,
                 );
             }
             BrowserState::Home(home) => {

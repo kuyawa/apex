@@ -50,6 +50,7 @@ struct ViewContext<'a> {
     palette: Palette,
     themed: bool,
     mode: ThemeMode,
+    short_desktop_tables: bool,
 }
 
 impl<'a> ViewContext<'a> {
@@ -188,12 +189,14 @@ pub fn draw(
     runtime: &mut Runtime,
     theme_mode: ThemeMode,
     high_contrast: bool,
+    app_id: &str,
 ) {
     let ctx = ViewContext {
         formats,
         palette: formats.palette_with_contrast(theme_mode, high_contrast),
         themed: formats.is_themed(),
         mode: theme_mode,
+        short_desktop_tables: matches!(app_id, "net.kuyawa.controlsheet" | "net.kuyawa.themelab"),
     };
     if ctx.themed {
         ui.style_mut().visuals = themed_visuals(&ctx);
@@ -2113,127 +2116,131 @@ fn draw_datatable(
         }
     }
 
-    egui::ScrollArea::vertical()
-        .max_height(DESKTOP_DATATABLE_VIEWPORT_HEIGHT)
-        .min_scrolled_height(DESKTOP_DATATABLE_VIEWPORT_HEIGHT)
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            if wide {
-                egui::Frame::NONE
+    let mut scroll_area = egui::ScrollArea::vertical();
+    if ctx.short_desktop_tables {
+        scroll_area = scroll_area
+            .max_height(DESKTOP_DATATABLE_VIEWPORT_HEIGHT)
+            .min_scrolled_height(DESKTOP_DATATABLE_VIEWPORT_HEIGHT)
+            .auto_shrink([false, false]);
+    } else {
+        scroll_area = scroll_area.max_height(340.0).auto_shrink([false, true]);
+    }
+    scroll_area.show(ui, |ui| {
+        if wide {
+            egui::Frame::NONE
+                .inner_margin(egui::Margin::symmetric(6, 3))
+                .show(ui, |ui| {
+                    ui.columns(headers.len(), |column_uis| {
+                        for (column_ui, header) in column_uis.iter_mut().zip(&headers) {
+                            column_ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(*header)
+                                        .strong()
+                                        .size((size * 0.78).max(12.0))
+                                        .color(color),
+                                )
+                                .selectable(false),
+                            );
+                        }
+                    });
+                });
+            ui.add_space(4.0);
+            for index in 0..row_count {
+                let is_selected = selected == index as i64;
+                let is_disabled = disabled.get(index).copied().unwrap_or(false);
+                let row_color = if is_disabled {
+                    color.gamma_multiply(0.5)
+                } else {
+                    color
+                };
+                let fill = if is_disabled {
+                    Color32::from_rgb(0x0b, 0x18, 0x27)
+                } else if is_selected {
+                    Color32::from_rgb(0x1f, 0x3b, 0x40)
+                } else if index % 2 == 1 {
+                    Color32::from_rgb(0x11, 0x18, 0x20)
+                } else {
+                    Color32::TRANSPARENT
+                };
+                let row = egui::Frame::NONE
+                    .fill(fill)
                     .inner_margin(egui::Margin::symmetric(6, 3))
                     .show(ui, |ui| {
                         ui.columns(headers.len(), |column_uis| {
-                            for (column_ui, header) in column_uis.iter_mut().zip(&headers) {
+                            for (column_ui, column) in column_uis.iter_mut().zip(columns.iter()) {
                                 column_ui.add(
                                     egui::Label::new(
-                                        egui::RichText::new(*header)
-                                            .strong()
-                                            .size((size * 0.78).max(12.0))
-                                            .color(color),
+                                        egui::RichText::new(
+                                            column.get(index).map(String::as_str).unwrap_or(""),
+                                        )
+                                        .size(size)
+                                        .color(row_color),
                                     )
                                     .selectable(false),
                                 );
                             }
                         });
                     });
-                ui.add_space(4.0);
-                for index in 0..row_count {
-                    let is_selected = selected == index as i64;
-                    let is_disabled = disabled.get(index).copied().unwrap_or(false);
-                    let row_color = if is_disabled {
-                        color.gamma_multiply(0.5)
-                    } else {
-                        color
-                    };
-                    let fill = if is_disabled {
-                        Color32::from_rgb(0x0b, 0x18, 0x27)
-                    } else if is_selected {
-                        Color32::from_rgb(0x1f, 0x3b, 0x40)
-                    } else if index % 2 == 1 {
-                        Color32::from_rgb(0x11, 0x18, 0x20)
-                    } else {
-                        Color32::TRANSPARENT
-                    };
-                    let row = egui::Frame::NONE
-                        .fill(fill)
-                        .inner_margin(egui::Margin::symmetric(6, 3))
-                        .show(ui, |ui| {
-                            ui.columns(headers.len(), |column_uis| {
-                                for (column_ui, column) in column_uis.iter_mut().zip(columns.iter())
-                                {
-                                    column_ui.add(
-                                        egui::Label::new(
-                                            egui::RichText::new(
-                                                column.get(index).map(String::as_str).unwrap_or(""),
-                                            )
-                                            .size(size)
-                                            .color(row_color),
-                                        )
-                                        .selectable(false),
-                                    );
-                                }
-                            });
-                        });
-                    let response = row.response.interact(egui::Sense::click());
-                    let readable = headers
-                        .iter()
-                        .zip(&columns)
-                        .map(|(header, column)| {
-                            format!(
-                                "{header}: {}",
-                                column.get(index).map(String::as_str).unwrap_or("")
-                            )
-                        })
-                        .collect::<Vec<_>>()
-                        .join(" · ");
-                    response.widget_info(|| {
-                        egui::WidgetInfo::selected(
-                            egui::accesskit::Role::Row,
-                            true,
-                            is_selected,
-                            readable.clone(),
+                let response = row.response.interact(egui::Sense::click());
+                let readable = headers
+                    .iter()
+                    .zip(&columns)
+                    .map(|(header, column)| {
+                        format!(
+                            "{header}: {}",
+                            column.get(index).map(String::as_str).unwrap_or("")
                         )
-                    });
-                    if response.clicked() && !is_disabled {
-                        new_selection = Some(index as i64);
-                        moved_with_keyboard = false;
-                        focus_requested = true;
-                    }
-                    if moved_with_keyboard && is_selected {
-                        response.scroll_to_me(Some(egui::Align::Center));
-                    }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" · ");
+                response.widget_info(|| {
+                    egui::WidgetInfo::selected(
+                        egui::accesskit::Role::Row,
+                        true,
+                        is_selected,
+                        readable.clone(),
+                    )
+                });
+                if response.clicked() && !is_disabled {
+                    new_selection = Some(index as i64);
+                    moved_with_keyboard = false;
+                    focus_requested = true;
                 }
-            } else {
-                for index in 0..row_count {
-                    let is_disabled = disabled.get(index).copied().unwrap_or(false);
-                    let text = headers
-                        .iter()
-                        .zip(&columns)
-                        .map(|(header, column)| {
-                            format!(
-                                "{header}: {}",
-                                column.get(index).map(String::as_str).unwrap_or("")
-                            )
-                        })
-                        .collect::<Vec<_>>()
-                        .join("\n");
-                    let response = ui.add(
-                        egui::Button::selectable(
-                            selected == index as i64,
-                            egui::RichText::new(text).size(size).color(if is_disabled {
-                                color.gamma_multiply(0.5)
-                            } else {
-                                color
-                            }),
-                        )
-                        .min_size(egui::vec2(ui.available_width(), 0.0)),
-                    );
-                    if response.clicked() && !is_disabled {
-                        new_selection = Some(index as i64);
-                    }
+                if moved_with_keyboard && is_selected {
+                    response.scroll_to_me(Some(egui::Align::Center));
                 }
             }
-        });
+        } else {
+            for index in 0..row_count {
+                let is_disabled = disabled.get(index).copied().unwrap_or(false);
+                let text = headers
+                    .iter()
+                    .zip(&columns)
+                    .map(|(header, column)| {
+                        format!(
+                            "{header}: {}",
+                            column.get(index).map(String::as_str).unwrap_or("")
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let response = ui.add(
+                    egui::Button::selectable(
+                        selected == index as i64,
+                        egui::RichText::new(text).size(size).color(if is_disabled {
+                            color.gamma_multiply(0.5)
+                        } else {
+                            color
+                        }),
+                    )
+                    .min_size(egui::vec2(ui.available_width(), 0.0)),
+                );
+                if response.clicked() && !is_disabled {
+                    new_selection = Some(index as i64);
+                }
+            }
+        }
+    });
 
     if let Some(index) = new_selection
         && let Some(select) = &node.select
@@ -2549,120 +2556,124 @@ fn draw_themed_datatable(
                     egui::Stroke::new(1.0, border),
                 );
 
-                egui::ScrollArea::vertical()
-                    .id_salt((
-                        "apex-datatable-themed-scroll",
-                        node as *const LayoutNode as usize,
-                    ))
-                    .max_height(DESKTOP_DATATABLE_VIEWPORT_HEIGHT)
-                    .min_scrolled_height(DESKTOP_DATATABLE_VIEWPORT_HEIGHT)
-                    .auto_shrink([false, false])
-                    .show(ui, |ui| {
-                        ui.set_min_width(total_width);
-                        ui.spacing_mut().item_spacing.y = 0.0;
-                        for index in 0..row_count {
-                            let is_selected = selected == index as i64;
-                            let is_disabled = disabled.get(index).copied().unwrap_or(false);
-                            let row_fill = if is_disabled {
-                                ctx.token("disabled-surface")
-                            } else if is_selected {
-                                selection_bg
-                            } else {
-                                Color32::TRANSPARENT
-                            };
-                            let row_text = if is_disabled {
-                                ctx.token("disabled-text")
-                            } else if is_selected {
-                                selection_text
-                            } else {
-                                text
-                            };
-                            let row = egui::Frame::NONE.fill(row_fill).show(ui, |ui| {
-                                ui.spacing_mut().item_spacing.x = 0.0;
-                                let response = ui.allocate_ui_with_layout(
-                                    egui::vec2(total_width, 42.0),
-                                    egui::Layout::left_to_right(egui::Align::Center),
-                                    |ui| {
-                                        ui.set_min_width(total_width);
-                                        ui.add_space(16.0);
-                                        for column in &columns {
-                                            ui.allocate_ui_with_layout(
-                                                egui::vec2(cell_width, 42.0),
-                                                egui::Layout::left_to_right(egui::Align::Center),
-                                                |ui| {
-                                                    ui.set_min_size(egui::vec2(cell_width, 42.0));
-                                                    ui.add(
-                                                        egui::Label::new(
-                                                            egui::RichText::new(
-                                                                column
-                                                                    .get(index)
-                                                                    .map(String::as_str)
-                                                                    .unwrap_or(""),
-                                                            )
-                                                            .size(size)
-                                                            .color(row_text),
+                let mut scroll_area = egui::ScrollArea::vertical().id_salt((
+                    "apex-datatable-themed-scroll",
+                    node as *const LayoutNode as usize,
+                ));
+                if ctx.short_desktop_tables {
+                    scroll_area = scroll_area
+                        .max_height(DESKTOP_DATATABLE_VIEWPORT_HEIGHT)
+                        .min_scrolled_height(DESKTOP_DATATABLE_VIEWPORT_HEIGHT)
+                        .auto_shrink([false, false]);
+                } else {
+                    scroll_area = scroll_area.max_height(336.0).auto_shrink([false, true]);
+                }
+                scroll_area.show(ui, |ui| {
+                    ui.set_min_width(total_width);
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    for index in 0..row_count {
+                        let is_selected = selected == index as i64;
+                        let is_disabled = disabled.get(index).copied().unwrap_or(false);
+                        let row_fill = if is_disabled {
+                            ctx.token("disabled-surface")
+                        } else if is_selected {
+                            selection_bg
+                        } else {
+                            Color32::TRANSPARENT
+                        };
+                        let row_text = if is_disabled {
+                            ctx.token("disabled-text")
+                        } else if is_selected {
+                            selection_text
+                        } else {
+                            text
+                        };
+                        let row = egui::Frame::NONE.fill(row_fill).show(ui, |ui| {
+                            ui.spacing_mut().item_spacing.x = 0.0;
+                            let response = ui.allocate_ui_with_layout(
+                                egui::vec2(total_width, 42.0),
+                                egui::Layout::left_to_right(egui::Align::Center),
+                                |ui| {
+                                    ui.set_min_width(total_width);
+                                    ui.add_space(16.0);
+                                    for column in &columns {
+                                        ui.allocate_ui_with_layout(
+                                            egui::vec2(cell_width, 42.0),
+                                            egui::Layout::left_to_right(egui::Align::Center),
+                                            |ui| {
+                                                ui.set_min_size(egui::vec2(cell_width, 42.0));
+                                                ui.add(
+                                                    egui::Label::new(
+                                                        egui::RichText::new(
+                                                            column
+                                                                .get(index)
+                                                                .map(String::as_str)
+                                                                .unwrap_or(""),
                                                         )
-                                                        .truncate()
-                                                        .selectable(false),
-                                                    );
-                                                },
-                                            );
-                                        }
-                                    },
-                                );
-                                response.response
-                            });
-                            let response = row.response.interact(egui::Sense::click());
-                            let rect = response.rect;
-                            if !is_disabled && response.is_pointer_button_down_on() {
-                                ui.painter().rect_filled(rect, 0.0, pressed_layer);
-                            } else if !is_disabled && response.hovered() && !is_selected {
-                                ui.painter().rect_filled(rect, 0.0, hover_layer);
-                            }
-                            if is_selected && !is_disabled {
-                                ui.painter().rect_filled(
-                                    egui::Rect::from_min_size(
-                                        rect.left_top() + egui::vec2(6.0, 9.0),
-                                        egui::vec2(3.0, (rect.height() - 18.0).max(0.0)),
-                                    ),
-                                    2.0,
-                                    ctx.token("accent"),
-                                );
-                            }
-                            ui.painter().hline(
-                                rect.x_range(),
-                                rect.bottom(),
-                                egui::Stroke::new(1.0, border),
+                                                        .size(size)
+                                                        .color(row_text),
+                                                    )
+                                                    .truncate()
+                                                    .selectable(false),
+                                                );
+                                            },
+                                        );
+                                    }
+                                },
                             );
-                            let readable = headers
-                                .iter()
-                                .zip(&columns)
-                                .map(|(header, column)| {
-                                    format!(
-                                        "{header}: {}",
-                                        column.get(index).map(String::as_str).unwrap_or("")
-                                    )
-                                })
-                                .collect::<Vec<_>>()
-                                .join(" · ");
-                            response.widget_info(|| {
-                                egui::WidgetInfo::selected(
-                                    egui::accesskit::Role::Row,
-                                    true,
-                                    is_selected,
-                                    readable.clone(),
-                                )
-                            });
-                            if response.clicked() && !is_disabled {
-                                new_selection = Some(index as i64);
-                                moved_with_keyboard = false;
-                                focus_requested = true;
-                            }
-                            if moved_with_keyboard && is_selected {
-                                response.scroll_to_me(Some(egui::Align::Center));
-                            }
+                            response.response
+                        });
+                        let response = row.response.interact(egui::Sense::click());
+                        let rect = response.rect;
+                        if !is_disabled && response.is_pointer_button_down_on() {
+                            ui.painter().rect_filled(rect, 0.0, pressed_layer);
+                        } else if !is_disabled && response.hovered() && !is_selected {
+                            ui.painter().rect_filled(rect, 0.0, hover_layer);
                         }
-                    });
+                        if is_selected && !is_disabled {
+                            ui.painter().rect_filled(
+                                egui::Rect::from_min_size(
+                                    rect.left_top() + egui::vec2(6.0, 9.0),
+                                    egui::vec2(3.0, (rect.height() - 18.0).max(0.0)),
+                                ),
+                                2.0,
+                                ctx.token("accent"),
+                            );
+                        }
+                        ui.painter().hline(
+                            rect.x_range(),
+                            rect.bottom(),
+                            egui::Stroke::new(1.0, border),
+                        );
+                        let readable = headers
+                            .iter()
+                            .zip(&columns)
+                            .map(|(header, column)| {
+                                format!(
+                                    "{header}: {}",
+                                    column.get(index).map(String::as_str).unwrap_or("")
+                                )
+                            })
+                            .collect::<Vec<_>>()
+                            .join(" · ");
+                        response.widget_info(|| {
+                            egui::WidgetInfo::selected(
+                                egui::accesskit::Role::Row,
+                                true,
+                                is_selected,
+                                readable.clone(),
+                            )
+                        });
+                        if response.clicked() && !is_disabled {
+                            new_selection = Some(index as i64);
+                            moved_with_keyboard = false;
+                            focus_requested = true;
+                        }
+                        if moved_with_keyboard && is_selected {
+                            response.scroll_to_me(Some(egui::Align::Center));
+                        }
+                    }
+                });
             } else {
                 egui::ScrollArea::vertical()
                     .id_salt((
@@ -2895,6 +2906,7 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
     }
 
     let available_width = ui.available_width();
+    let available_height = ui.available_height().max(160.0);
     let card_border = if ctx.themed {
         ctx.token("border")
     } else {
@@ -2913,6 +2925,9 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
 
     card.show(ui, |ui| {
         ui.set_min_width((available_width - 16.0).max(0.0));
+        if !ctx.short_desktop_tables {
+            ui.set_min_height((available_height - 16.0).max(0.0));
+        }
         let header_color = if ctx.themed {
             ctx.token("text-muted")
         } else {
@@ -2950,263 +2965,253 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
             }
         });
         ui.add_space(6.0);
-        egui::ScrollArea::vertical()
-            .id_salt(("apex-table-scroll", node as *const LayoutNode as usize))
-            .max_height(DESKTOP_TASK_TABLE_VIEWPORT_HEIGHT)
-            .min_scrolled_height(DESKTOP_TASK_TABLE_VIEWPORT_HEIGHT)
-            .auto_shrink([false, false])
-            .show(ui, |ui| {
-                let muted = if ctx.themed {
-                    ctx.token("text-muted")
-                } else {
-                    Color32::from_rgb(0x85, 0x99, 0xb3)
-                };
-                if items.is_empty() {
-                    ui.allocate_ui_with_layout(
-                        egui::vec2(ui.available_width(), ui.available_height().max(100.0)),
-                        egui::Layout::top_down(egui::Align::Center),
-                        |ui| {
-                            ui.add_space(30.0);
-                            let empty =
-                                node.empty.as_deref().unwrap_or("Nothing on your list yet.");
-                            ui.add(
-                                egui::Label::new(
-                                    egui::RichText::new(empty).size(size + 4.0).color(
-                                        if ctx.themed {
-                                            color
-                                        } else {
-                                            Color32::from_rgb(0xdb, 0xe6, 0xf4)
-                                        },
-                                    ),
-                                )
-                                .selectable(false),
-                            );
-                            ui.add_space(6.0);
-                            ui.add(
-                                egui::Label::new(
-                                    egui::RichText::new("Add a task above to get started.")
-                                        .size(16.0)
-                                        .color(muted),
-                                )
-                                .selectable(false),
-                            );
-                        },
-                    );
-                } else {
-                    ui.spacing_mut().item_spacing.y = 7.0;
-                    let row_width = ui.available_width();
-                    let title_width = (row_width
-                        - row_margin_x * 2.0
-                        - badge_width
-                        - action_width
-                        - column_gap * 2.0)
-                        .max(80.0);
+        let mut scroll_area = egui::ScrollArea::vertical()
+            .id_salt(("apex-table-scroll", node as *const LayoutNode as usize));
+        if ctx.short_desktop_tables {
+            scroll_area = scroll_area
+                .max_height(DESKTOP_TASK_TABLE_VIEWPORT_HEIGHT)
+                .min_scrolled_height(DESKTOP_TASK_TABLE_VIEWPORT_HEIGHT);
+        }
+        scroll_area.auto_shrink([false, false]).show(ui, |ui| {
+            let muted = if ctx.themed {
+                ctx.token("text-muted")
+            } else {
+                Color32::from_rgb(0x85, 0x99, 0xb3)
+            };
+            if items.is_empty() {
+                ui.allocate_ui_with_layout(
+                    egui::vec2(ui.available_width(), ui.available_height().max(100.0)),
+                    egui::Layout::top_down(egui::Align::Center),
+                    |ui| {
+                        ui.add_space(30.0);
+                        let empty = node.empty.as_deref().unwrap_or("Nothing on your list yet.");
+                        ui.add(
+                            egui::Label::new(egui::RichText::new(empty).size(size + 4.0).color(
+                                if ctx.themed {
+                                    color
+                                } else {
+                                    Color32::from_rgb(0xdb, 0xe6, 0xf4)
+                                },
+                            ))
+                            .selectable(false),
+                        );
+                        ui.add_space(6.0);
+                        ui.add(
+                            egui::Label::new(
+                                egui::RichText::new("Add a task above to get started.")
+                                    .size(16.0)
+                                    .color(muted),
+                            )
+                            .selectable(false),
+                        );
+                    },
+                );
+            } else {
+                ui.spacing_mut().item_spacing.y = 7.0;
+                let row_width = ui.available_width();
+                let title_width = (row_width
+                    - row_margin_x * 2.0
+                    - badge_width
+                    - action_width
+                    - column_gap * 2.0)
+                    .max(80.0);
 
-                    for (index, item) in items.iter().enumerate() {
-                        let checked = checks.get(index).copied().unwrap_or(false);
-                        let is_selected = selected == index as i64;
-                        let is_disabled = disabled.get(index).copied().unwrap_or(false);
-                        let badge = badges.get(index).map(String::as_str).unwrap_or("Normal");
-                        let (badge_background, badge_color) = if is_disabled && ctx.themed {
-                            (ctx.token("disabled-surface"), ctx.token("disabled-text"))
-                        } else if ctx.themed {
-                            themed_priority_colors(badge, ctx)
-                        } else {
-                            priority_colors(badge)
-                        };
+                for (index, item) in items.iter().enumerate() {
+                    let checked = checks.get(index).copied().unwrap_or(false);
+                    let is_selected = selected == index as i64;
+                    let is_disabled = disabled.get(index).copied().unwrap_or(false);
+                    let badge = badges.get(index).map(String::as_str).unwrap_or("Normal");
+                    let (badge_background, badge_color) = if is_disabled && ctx.themed {
+                        (ctx.token("disabled-surface"), ctx.token("disabled-text"))
+                    } else if ctx.themed {
+                        themed_priority_colors(badge, ctx)
+                    } else {
+                        priority_colors(badge)
+                    };
 
-                        let (row_background, row_border) = if is_disabled {
-                            if ctx.themed {
-                                (
-                                    ctx.token("disabled-surface"),
-                                    egui::Stroke::new(1.0, ctx.token("border")),
-                                )
-                            } else {
-                                (
-                                    Color32::from_rgb(0x0b, 0x18, 0x27),
-                                    egui::Stroke::new(1.0, Color32::from_rgb(0x14, 0x26, 0x36)),
-                                )
-                            }
-                        } else if is_selected {
-                            if ctx.themed {
-                                (
-                                    ctx.token("selection"),
-                                    egui::Stroke::new(1.0, ctx.token("accent")),
-                                )
-                            } else {
-                                (
-                                    Color32::from_rgb(0x16, 0x35, 0x49),
-                                    egui::Stroke::new(1.0, Color32::from_rgb(0x2c, 0x76, 0x86)),
-                                )
-                            }
-                        } else if checked {
-                            if ctx.themed {
-                                (
-                                    ctx.token("surface-muted"),
-                                    egui::Stroke::new(1.0, ctx.token("border")),
-                                )
-                            } else {
-                                (
-                                    Color32::from_rgb(0x0b, 0x18, 0x27),
-                                    egui::Stroke::new(1.0, Color32::from_rgb(0x14, 0x26, 0x36)),
-                                )
-                            }
+                    let (row_background, row_border) = if is_disabled {
+                        if ctx.themed {
+                            (
+                                ctx.token("disabled-surface"),
+                                egui::Stroke::new(1.0, ctx.token("border")),
+                            )
                         } else {
-                            if ctx.themed {
-                                (
-                                    ctx.token("surface"),
-                                    egui::Stroke::new(1.0, ctx.token("border")),
-                                )
-                            } else {
-                                (
-                                    Color32::from_rgb(0x10, 0x21, 0x35),
-                                    egui::Stroke::new(1.0, Color32::from_rgb(0x16, 0x2b, 0x40)),
-                                )
-                            }
-                        };
-                        let title_color = if is_disabled && ctx.themed {
-                            ctx.token("disabled-text")
-                        } else if checked {
-                            if ctx.themed {
-                                ctx.token("text-muted")
-                            } else {
-                                Color32::from_rgb(0x7c, 0x90, 0xa8)
-                            }
-                        } else {
-                            color
-                        };
-                        let mut title_text =
-                            egui::RichText::new(item).size(size).color(title_color);
-                        if checked {
-                            title_text = title_text.strikethrough();
+                            (
+                                Color32::from_rgb(0x0b, 0x18, 0x27),
+                                egui::Stroke::new(1.0, Color32::from_rgb(0x14, 0x26, 0x36)),
+                            )
                         }
-                        let (done_label, done_background, done_color) = if checked {
+                    } else if is_selected {
+                        if ctx.themed {
                             (
-                                "Reopen",
-                                if ctx.themed {
-                                    ctx.token("accent-subtle")
-                                } else {
-                                    Color32::from_rgb(0x1e, 0x3a, 0x5f)
-                                },
-                                if ctx.themed {
-                                    ctx.token("accent-text")
-                                } else {
-                                    Color32::from_rgb(0x60, 0xa5, 0xfa)
-                                },
+                                ctx.token("selection"),
+                                egui::Stroke::new(1.0, ctx.token("accent")),
                             )
                         } else {
                             (
-                                "Mark done",
-                                if ctx.themed {
-                                    ctx.token("surface-muted")
-                                } else {
-                                    Color32::from_rgb(0x18, 0x2c, 0x43)
-                                },
-                                if ctx.themed {
-                                    ctx.token("text")
-                                } else {
-                                    Color32::from_rgb(0xd9, 0xe6, 0xf3)
-                                },
+                                Color32::from_rgb(0x16, 0x35, 0x49),
+                                egui::Stroke::new(1.0, Color32::from_rgb(0x2c, 0x76, 0x86)),
                             )
-                        };
-                        let (done_background, done_color) = if is_disabled && ctx.themed {
-                            (ctx.token("disabled-surface"), ctx.token("disabled-text"))
+                        }
+                    } else if checked {
+                        if ctx.themed {
+                            (
+                                ctx.token("surface-muted"),
+                                egui::Stroke::new(1.0, ctx.token("border")),
+                            )
                         } else {
-                            (done_background, done_color)
-                        };
-
-                        let row_frame = egui::Frame::NONE
-                            .fill(row_background)
-                            .corner_radius(if ctx.themed {
-                                THEMED_CONTROL_RADIUS
+                            (
+                                Color32::from_rgb(0x0b, 0x18, 0x27),
+                                egui::Stroke::new(1.0, Color32::from_rgb(0x14, 0x26, 0x36)),
+                            )
+                        }
+                    } else {
+                        if ctx.themed {
+                            (
+                                ctx.token("surface"),
+                                egui::Stroke::new(1.0, ctx.token("border")),
+                            )
+                        } else {
+                            (
+                                Color32::from_rgb(0x10, 0x21, 0x35),
+                                egui::Stroke::new(1.0, Color32::from_rgb(0x16, 0x2b, 0x40)),
+                            )
+                        }
+                    };
+                    let title_color = if is_disabled && ctx.themed {
+                        ctx.token("disabled-text")
+                    } else if checked {
+                        if ctx.themed {
+                            ctx.token("text-muted")
+                        } else {
+                            Color32::from_rgb(0x7c, 0x90, 0xa8)
+                        }
+                    } else {
+                        color
+                    };
+                    let mut title_text = egui::RichText::new(item).size(size).color(title_color);
+                    if checked {
+                        title_text = title_text.strikethrough();
+                    }
+                    let (done_label, done_background, done_color) = if checked {
+                        (
+                            "Reopen",
+                            if ctx.themed {
+                                ctx.token("accent-subtle")
                             } else {
-                                12
+                                Color32::from_rgb(0x1e, 0x3a, 0x5f)
+                            },
+                            if ctx.themed {
+                                ctx.token("accent-text")
+                            } else {
+                                Color32::from_rgb(0x60, 0xa5, 0xfa)
+                            },
+                        )
+                    } else {
+                        (
+                            "Mark done",
+                            if ctx.themed {
+                                ctx.token("surface-muted")
+                            } else {
+                                Color32::from_rgb(0x18, 0x2c, 0x43)
+                            },
+                            if ctx.themed {
+                                ctx.token("text")
+                            } else {
+                                Color32::from_rgb(0xd9, 0xe6, 0xf3)
+                            },
+                        )
+                    };
+                    let (done_background, done_color) = if is_disabled && ctx.themed {
+                        (ctx.token("disabled-surface"), ctx.token("disabled-text"))
+                    } else {
+                        (done_background, done_color)
+                    };
+
+                    let row_frame = egui::Frame::NONE
+                        .fill(row_background)
+                        .corner_radius(if ctx.themed {
+                            THEMED_CONTROL_RADIUS
+                        } else {
+                            12
+                        })
+                        .stroke(row_border)
+                        .inner_margin(egui::Margin {
+                            left: row_margin_x as i8,
+                            right: row_margin_x as i8,
+                            top: 8,
+                            bottom: 8,
+                        });
+                    let row_response = row_frame.show(ui, |ui| {
+                        ui.set_min_width(row_width - row_margin_x * 2.0);
+                        ui.spacing_mut().item_spacing.x = column_gap;
+                        ui.horizontal(|ui| {
+                            let badge_response = ui.add_enabled(
+                                !is_disabled,
+                                egui::Button::new(
+                                    egui::RichText::new(badge).size(14.0).color(badge_color),
+                                )
+                                .min_size(egui::vec2(badge_width, 30.0))
+                                .fill(badge_background)
+                                .stroke(egui::Stroke::NONE)
+                                .corner_radius(if ctx.themed { THEMED_CONTROL_RADIUS } else { 9 }),
+                            );
+                            if badge_response.clicked() && !is_disabled {
+                                next_selection = Some(index as i64);
+                                cycle_index = Some(index as i64);
+                                focus_requested = true;
+                            }
+
+                            let _ = ui.allocate_ui_with_layout(
+                                egui::vec2(title_width, 30.0),
+                                egui::Layout::left_to_right(egui::Align::Center),
+                                |ui| {
+                                    ui.set_min_size(egui::vec2(title_width, 30.0));
+                                    ui.add(
+                                        egui::Label::new(title_text).truncate().selectable(false),
+                                    );
+                                },
+                            );
+
+                            let done_response = ui.add_enabled(
+                                !is_disabled,
+                                egui::Button::new(
+                                    egui::RichText::new(done_label).size(15.0).color(done_color),
+                                )
+                                .min_size(egui::vec2(action_width, 30.0))
+                                .fill(done_background)
+                                .stroke(egui::Stroke::NONE)
+                                .corner_radius(if ctx.themed { THEMED_CONTROL_RADIUS } else { 9 }),
+                            );
+                            if done_response.clicked() && !is_disabled {
+                                next_selection = Some(index as i64);
+                                toggle_index = Some(index as i64);
+                                focus_requested = true;
+                            }
+                        });
+                    });
+                    // Hit-test the row here instead of calling
+                    // `row_response.response.interact`: a second egui
+                    // interaction steals clicks from the badge/done button.
+                    let row_clicked = ui.input(|input| {
+                        input.pointer.primary_clicked()
+                            && input.pointer.interact_pos().is_some_and(|position| {
+                                row_response.response.rect.contains(position)
                             })
-                            .stroke(row_border)
-                            .inner_margin(egui::Margin {
-                                left: row_margin_x as i8,
-                                right: row_margin_x as i8,
-                                top: 8,
-                                bottom: 8,
-                            });
-                        let row_response = row_frame.show(ui, |ui| {
-                            ui.set_min_width(row_width - row_margin_x * 2.0);
-                            ui.spacing_mut().item_spacing.x = column_gap;
-                            ui.horizontal(|ui| {
-                                let badge_response = ui.add_enabled(
-                                    !is_disabled,
-                                    egui::Button::new(
-                                        egui::RichText::new(badge).size(14.0).color(badge_color),
-                                    )
-                                    .min_size(egui::vec2(badge_width, 30.0))
-                                    .fill(badge_background)
-                                    .stroke(egui::Stroke::NONE)
-                                    .corner_radius(
-                                        if ctx.themed { THEMED_CONTROL_RADIUS } else { 9 },
-                                    ),
-                                );
-                                if badge_response.clicked() && !is_disabled {
-                                    next_selection = Some(index as i64);
-                                    cycle_index = Some(index as i64);
-                                    focus_requested = true;
-                                }
+                    });
+                    if row_clicked && !is_disabled {
+                        next_selection = Some(index as i64);
+                        focus_requested = true;
+                    }
 
-                                let _ = ui.allocate_ui_with_layout(
-                                    egui::vec2(title_width, 30.0),
-                                    egui::Layout::left_to_right(egui::Align::Center),
-                                    |ui| {
-                                        ui.set_min_size(egui::vec2(title_width, 30.0));
-                                        ui.add(
-                                            egui::Label::new(title_text)
-                                                .truncate()
-                                                .selectable(false),
-                                        );
-                                    },
-                                );
-
-                                let done_response = ui.add_enabled(
-                                    !is_disabled,
-                                    egui::Button::new(
-                                        egui::RichText::new(done_label)
-                                            .size(15.0)
-                                            .color(done_color),
-                                    )
-                                    .min_size(egui::vec2(action_width, 30.0))
-                                    .fill(done_background)
-                                    .stroke(egui::Stroke::NONE)
-                                    .corner_radius(
-                                        if ctx.themed { THEMED_CONTROL_RADIUS } else { 9 },
-                                    ),
-                                );
-                                if done_response.clicked() && !is_disabled {
-                                    next_selection = Some(index as i64);
-                                    toggle_index = Some(index as i64);
-                                    focus_requested = true;
-                                }
-                            });
-                        });
-                        // Hit-test the row here instead of calling
-                        // `row_response.response.interact`: a second egui
-                        // interaction steals clicks from the badge/done button.
-                        let row_clicked = ui.input(|input| {
-                            input.pointer.primary_clicked()
-                                && input.pointer.interact_pos().is_some_and(|position| {
-                                    row_response.response.rect.contains(position)
-                                })
-                        });
-                        if row_clicked && !is_disabled {
-                            next_selection = Some(index as i64);
-                            focus_requested = true;
-                        }
-
-                        if moved_with_keyboard && is_selected {
-                            row_response
-                                .response
-                                .scroll_to_me(Some(egui::Align::Center));
-                        }
+                    if moved_with_keyboard && is_selected {
+                        row_response
+                            .response
+                            .scroll_to_me(Some(egui::Align::Center));
                     }
                 }
-            });
+            }
+        });
     });
 
     if let Some(index) = next_selection {
