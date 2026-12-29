@@ -66,6 +66,45 @@ The term "headless AppBrowser" refers to App mode.
 
 Navigator and OS entry points reach the same package model through the same loader.
 
+### Local opens and recent apps
+
+#### Android
+
+- The Home picker remains `ActivityResultContracts.OpenDocument()` with `*/*`
+  as the fallback; its folder/ordering is owned by DocumentsUI and is
+  deliberately unchanged.
+- After a local APK reaches App Review **Open app**, the Android host keeps a
+  recent-app entry: URI, app id/name/version, a copied icon, and timestamp.
+  `takePersistableUriPermission` makes the SAF grant survive restarts.
+- Home shows **RECENT APPS** as an app-icon gallery (three columns, newest
+  first, max 6, one entry per app id), with **Clear** to drop entries and their
+  persisted grants. The view is in `docs/images/android-home-recents-gallery.png`.
+- Android now accepts an external **`VIEW`** intent for a `content://` APX URI
+  with MIME **`application/apex`** (also the structured alias
+  `application/apex+zip`). It uses the same size check, loader, and App Review;
+  the OS/file manager supplies the read grant. This is the "Open with" path.
+- Debug builds accept
+  `--es net.kuyawa.apex.DEBUG_APX_PATH <app-files>/debug-open/<file>.apx`
+  on the MainActivity intent. The path must resolve inside that debug folder
+  and is rejected in release. It lets verification push one APX with `run-as`
+  and open it without driving DocumentsUI; it still goes through App Review.
+
+#### macOS
+
+- Local opens still come from Finder, a file path argument, or an open event.
+  After App Review **Open app**, the host records the local source path, app
+  name/id/version, timestamp, and a cached icon.
+- Recents persist at
+  `~/Library/Application Support/APEX/recent-apps.json`; icons are copied to
+  `~/Library/Application Support/APEX/recent-icons/`. Newest first, max 6, one
+  entry per app id. Only local opens are recorded; remote-address history is
+  not included.
+- Home is 760×652 and shows the same centered **RECENT APPS** gallery as
+  Android (three columns, name + version under each icon). Clicking a tile
+  passes its source path through the normal APX loader and App Review;
+  **Clear recent apps** removes the records and cached icons.
+- Capture: `docs/images/appbrowser-0.2.0-macos-recents.png`.
+
 ### Open, install, discard
 
 - A remote app can be **opened temporarily** without being installed. Temporary runs use a temporary package cache, a temporary data store, and session-scoped permissions, and are visibly temporary.

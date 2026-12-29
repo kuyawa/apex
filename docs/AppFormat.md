@@ -59,7 +59,8 @@ format "primary_button" {
   migrating yet.
 - Any token reference or theme block marks the app as token-aware. Literal-only
   formats retain the v1 default rendering, font, and interaction colors.
-  Control Sheet v2 is the first app to opt in.
+  Control Sheet v2, Counter v2, and ToDo v2 have opted in; the other v2 apps
+  remain literal.
 - Theme switching is host-owned and currently per window/session. The app
   selects from System/Light/Dark through the host Appearance bar; app
   preference hints and persistence are not implemented yet.

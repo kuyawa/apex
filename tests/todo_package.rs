@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use apex_appbrowser::apf::{ColorSpec, ControlRole};
 use apex_appbrowser::apx;
 use apex_appbrowser::script::Value;
 
@@ -262,4 +263,62 @@ fn todo_priorities_cycle_and_selection_message_tracks_the_selected_task() {
         app.runtime.value("selection_message"),
         Some(&Value::Text("Buy milk".to_owned()))
     );
+}
+
+#[test]
+fn todo_v2_uses_theme_defaults_and_only_specific_formats() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/v2/todo/todo.apx");
+    let app = apx::load_path(&path).unwrap();
+
+    assert_eq!(app.manifest.version, "0.2.0");
+    assert!(app.formats.is_themed());
+    assert!(
+        app.formats.get("page").is_none(),
+        "page uses the host default"
+    );
+    assert!(
+        app.formats.get("input").is_none(),
+        "field uses the host default"
+    );
+    assert!(
+        app.formats.get("table").is_none(),
+        "table uses the host default"
+    );
+    assert_eq!(
+        app.layout
+            .referenced_formats()
+            .into_iter()
+            .collect::<std::collections::BTreeSet<_>>(),
+        [
+            "button",
+            "caption",
+            "danger_button",
+            "eyebrow",
+            "footer",
+            "primary_button",
+            "title"
+        ]
+        .into_iter()
+        .collect::<std::collections::BTreeSet<_>>()
+    );
+    assert_eq!(
+        app.formats.get("primary_button").unwrap().role,
+        Some(ControlRole::Primary)
+    );
+    assert_eq!(
+        app.formats.get("danger_button").unwrap().role,
+        Some(ControlRole::Destructive)
+    );
+    assert_eq!(app.formats.get("eyebrow").unwrap().weight, Some(600));
+    for name in app.layout.referenced_formats() {
+        let format = app.formats.get(name).unwrap();
+        assert!(
+            matches!(format.background.as_ref(), None | Some(ColorSpec::Token(_))),
+            "format `{name}` has a literal background"
+        );
+        assert!(
+            matches!(format.color.as_ref(), None | Some(ColorSpec::Token(_))),
+            "format `{name}` has a literal color"
+        );
+    }
 }

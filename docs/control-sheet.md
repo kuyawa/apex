@@ -152,6 +152,7 @@ Physical phone — Xiaomi M2101K7BL, Android 11 / API 30, MIUI 12.5,
 | Text field | Placeholder/hint, initial status message, and disabled “Archived record” field render with theme colors; submit path is covered by package tests |
 | Lists | Alpha selected row and list counters; checklist selection and checked visuals render; no duplicate ScrollArea ID warning |
 | Keyboard focus | Tab puts a visible ring on an Appearance choice; activating Count +1 shows its focus ring; Enter increments the count from 1 to 2 |
+| Row hit target (follow-up) | Clicked an empty cell area in the first data row → `Semantic tokens` selected. In the task table, clicked an empty spot in the first row → `Format passes`; clicked a low-priority badge on an unselected row → `Script passes` selected and Low→Normal cycled exactly once |
 | Overflow | Body scroll and pinned header/footer work; no horizontal overflow at 1100 wide. The data table's internal scroll was not separately exercised with all eight rows visible |
 
 Mouse hover and pointer-down were implemented but not separately captured in
@@ -180,6 +181,7 @@ this run. Real trackpad nested scrolling was not re-run.
 | Theme switch | Started from System (dark); tapped Light and it repaints fully; tapped Dark and it repaints fully; System default remained available |
 | State across switch | Tapped Count +1 twice → BUTTON PRESSES 2; switched to Dark; count stayed 2 and the same scroll position remained |
 | Data table | Tapped the first card; selected row used `selection` background, `selection` text and accent outline |
+| Row hit target (follow-up) | Tapped empty padding in the first data-table card → selected `Semantic tokens`; shared task-table rows verified on ToDo Android (blank area, priority badge, Mark done) |
 | Controls | Primary/secondary/quiet/destructive/disabled roles rendered; light and dark both readable |
 | Force-dark regression | MIUI 12.5 force-dark originally rewrote label colors after a switch; fixed by disabling platform force-dark for the host theme, then confirmed in both directions. Phone night mode was restored to **yes** afterwards |
 | Not covered | Validation/error fields, disabled table rows, image/thumbnail states; no automation loop for phone screenshots yet |
@@ -188,10 +190,10 @@ this run. Real trackpad nested scrolling was not re-run.
 
 | Check | Result |
 |---|---|
-| `cargo test --quiet` | **56 passed** — 29 unit tests plus package/version tests |
+| `cargo test --quiet` | **60 passed** — 29 unit tests plus package/version/Counter/ToDo/recents tests |
 | `cargo clippy --all-targets -- -D warnings` | clean |
 | `cargo fmt --check` | clean |
-| `./gradlew testDebugUnitTest` | **16 passed** |
+| `./gradlew testDebugUnitTest` | **19 passed** |
 | `./gradlew assembleDebug` | success (debug APK installed on emulator) |
 | Rust token tests | every named token has both palette values; core AA text pairs ≥ 4.5:1; focus ring and strong border against page/surface ≥ 3:1; parse errors for unknown tokens/roles/weights |
 

@@ -105,8 +105,11 @@ per-app theme preferences are still open.
 ## Theme Lab and coverage
 
 A dedicated **Theme Lab / Style Guide** app is not created yet. In the first
-slice, Control Sheet v2 is the live visual reference. The full matrix should
-eventually show both themes and all states for every control type:
+slice, Control Sheet v2 is the live visual reference; Counter v2 repeats the
+default on a simple interactive app, and ToDo v2 is the default-first
+workspace proof (ordinary labels/fields/table styles omitted where the theme
+defaults suffice). The full matrix should eventually show both themes and all
+states for every control type:
 
 - buttons: primary, secondary, quiet, destructive, disabled, focused, pressed
 - text field: empty, filled, focused, invalid/error, disabled
@@ -124,15 +127,16 @@ disabled-row states are not wired yet. Theme Lab must fill the matrix.
 
 1. **Done for the first slice:** token/component contract in
    [DesignTokens](DesignTokens.md).
-2. **Partial:** Control Sheet v2 is the first rendered matrix; a separate Theme
-   Lab is still to do.
+2. **Partial:** Control Sheet v2 is the rendered matrix; Counter v2 and ToDo v2
+   are two further themed proofs; a separate Theme Lab is still to do.
 3. **Partial:** built-in light/dark palettes, token references, roles, button
    and focus recipes, and host System/Light/Dark switching exist. Validation
    states and app preference/persistence are open.
-4. **Partial:** Control Sheet v2 is restyled on both hosts; not every state is
-   covered.
-5. **Done for Control Sheet only:** it uses tokens with no literal palette.
-   The other apps remain v1 literals in `apps/v2/` until review.
+4. **Partial:** Control Sheet v2, Counter v2, and ToDo v2 are restyled on both
+   hosts; not every state is covered.
+5. **Done for three apps:** Control Sheet, Counter, and ToDo use tokens with no
+   literal palette. The remaining apps still use v1 literals in `apps/v2/`
+   until review.
 6. **Partial:** Rust contrast tests and parser/action tests exist. Android
    has parser/contract tests. Screenshot matrices are being added with the
    first slice, not yet automated.

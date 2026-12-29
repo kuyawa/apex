@@ -3,8 +3,10 @@
 This is the working copy for the design-system migration. It started as a
 byte-for-byte copy of [`../v1/`](../v1/README.md) on 2026-12-29.
 
-Only **Control Sheet** has opted into semantic theme tokens so far. The other
-apps remain deliberately untouched until the new baseline has been reviewed in
-Control Sheet on both hosts.
+**Control Sheet**, **Counter**, and **ToDo** have opted into semantic theme
+tokens so far. ToDo is the default-first example: its format file only keeps
+the seven formats that still add a specific decision, and ordinary labels,
+fields, and the table use themed host defaults. The other apps remain
+deliberately untouched until reviewed and migrated one at a time.
 
 See [`../README.md`](../README.md) for how the two versions relate.

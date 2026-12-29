@@ -1,8 +1,13 @@
 # ToDo — the first-release workspace reference app
 
-A full-window task workspace: a large title and subtitle, a wide add field,
-a table that stretches to fill the center, and a footer bar with the remaining
-count, the current task, and the clear/delete actions.
+A full-window task workspace: title and subtitle, a wide add field, a table
+that stretches to fill the center, and a footer bar with the remaining count,
+the current task, and the clear/delete actions.
+
+This is the **default-first** v2 migration: the host supplies themed page,
+body, field, table, selection, and secondary-button defaults. Its format file
+contains only what still needs a specific decision — hierarchy, button roles,
+captions, and the footer surface. It went from 13 named formats to 7.
 
 Each row has a priority badge button on the left (click to cycle
 **Normal → High → Low → Normal**), a selectable task title, and a **Mark done**
@@ -16,14 +21,15 @@ the window opens. A file-backed fork lives in [ToDo 2](../todo2/README.md).
 
 ## Files
 
-- `todo.apx` — the single-file first-release package (`net.kuyawa.todo`)
+- `todo.apx` — the single-file first-release package (`net.kuyawa.todo` v0.2.0)
 - `source/manifest.json` — app identity, 1000×700 window, entry paths, permissions
 - `source/icon.png` — the 1024 px app icon shown in App Review
 - `source/layout.apl` — Screen, Header, Footer, Sides, add row, and Table
-- `source/format.apf` — ink, mint, priority, button, and footer palette
+- `source/format.apf` — seven specific formats; everything else uses theme defaults
 - `source/script.aps` — aligned task/done/priority lists, the six fixture tasks, and all Actions
 
-See [Prototype 5](../../docs/prototype-5.md) for the design and layout contract.
+The original visual design lives in [Prototype 5](../../docs/prototype-5.md).
+The v2 migration record is [Counter's sibling, ToDo v2](../../docs/todo.md).
 
 ## Baked showcase tasks
 
@@ -47,14 +53,16 @@ closing and reopening resets the list to these fixtures.
 From the repository root:
 
 ```sh
-cargo run -- apps/todo/todo.apx
+cargo run -- apps/v2/todo/todo.apx
 ```
 
-Type a task and press **Enter** (or click **Add task**). Click a title to select
-it; click the priority badge to raise or lower its priority; click **Mark done**
-or **Reopen** to change its state. With the table focused, **Up/Down** moves the
-selection, **Space/Enter** toggles the selected task, and **Delete/Backspace**
-removes it. The footer bar also has **Clear completed** and **Delete selected**.
+Use the host Appearance bar for System / Light / Dark. Type a task and press
+**Enter** (or click **Add task**). Click a title to select it; click the
+priority badge to raise or lower its priority; click **Mark done** or
+**Reopen** to change its state. With the table focused, **Up/Down** moves the
+selection, **Space/Enter** toggles the selected task, and
+**Delete/Backspace** removes it. The footer bar also has **Clear completed**
+and **Delete selected**.
 
 The list fills the available window height and scrolls inside its card if there
 are more rows than fit.
@@ -62,6 +70,6 @@ are more rows than fit.
 ## Edit and repack
 
 ```sh
-cargo run -- apps/todo/source
-python3 scripts/pack_apx.py apps/todo/source apps/todo/todo.apx
+cargo run -- apps/v2/todo/source
+python3 scripts/pack_apx.py apps/v2/todo/source apps/v2/todo/todo.apx
 ```

@@ -7,6 +7,7 @@ pub mod file_picker;
 pub mod install;
 pub mod lexer;
 pub mod manifest;
+pub mod recents;
 pub mod remote_app;
 pub mod script;
 pub mod sqlite_storage;

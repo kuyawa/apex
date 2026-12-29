@@ -1,4 +1,5 @@
 use eframe::egui::{self, Color32};
+use std::path::PathBuf;
 
 use crate::apf::{ControlRole, FormatDef, Formats, Palette, Rgb, ThemeMode};
 use crate::apl::{LayoutKind, LayoutNode};
@@ -342,13 +343,21 @@ pub fn active_scene<'a>(layout: &'a LayoutNode, runtime: &Runtime) -> Option<&'a
 ///
 /// This is not an APX app or built from APL yet. The address bar is the
 /// prototype Navigator: `app://host/path` is visibly rewritten to HTTPS for
-/// the request. Returns true when the user submits the address.
+#[derive(Default)]
+pub struct HomeAction {
+    pub submitted: bool,
+    pub open_recent: Option<PathBuf>,
+    pub clear_recents: bool,
+}
+
+/// the request.
 pub fn draw_home(
     ui: &mut egui::Ui,
     address: &mut String,
     notice: Option<&str>,
     loading: bool,
-) -> bool {
+    recent_apps: &[crate::recents::RecentApp],
+) -> HomeAction {
     const BACKGROUND: Color32 = Color32::from_rgb(0x0b, 0x12, 0x20);
     const TEXT: Color32 = Color32::from_rgb(0xf8, 0xfa, 0xfc);
     const MUTED: Color32 = Color32::from_rgb(0x94, 0xa3, 0xb8);
@@ -361,7 +370,7 @@ pub fn draw_home(
     const FIELD_WIDTH: f32 = 532.0;
     const GO_WIDTH: f32 = 76.0;
 
-    let mut submitted = false;
+    let mut action = HomeAction::default();
     let host_version = env!("CARGO_PKG_VERSION");
     egui::CentralPanel::no_frame()
         .frame(egui::Frame::NONE.fill(BACKGROUND))
@@ -413,7 +422,7 @@ pub fn draw_home(
                             .corner_radius(10)
                             .min_size(egui::vec2(GO_WIDTH, 44.0)),
                         );
-                        submitted = entered || go.clicked();
+                        action.submitted = entered || go.clicked();
                     },
                 );
 
@@ -433,6 +442,10 @@ pub fn draw_home(
                     .size(14.0)
                     .color(MUTED),
                 );
+
+                ui.add_space(20.0);
+                draw_home_recents(ui, recent_apps, &mut action);
+                ui.add_space(4.0);
 
                 if loading {
                     ui.add_space(14.0);
@@ -475,7 +488,131 @@ pub fn draw_home(
                 );
             });
         });
-    submitted
+    action
+}
+
+const HOME_RECENT_TILE_WIDTH: f32 = 148.0;
+const HOME_RECENT_TILE_HEIGHT: f32 = 126.0;
+
+fn draw_home_recents(
+    ui: &mut egui::Ui,
+    recent_apps: &[crate::recents::RecentApp],
+    action: &mut HomeAction,
+) {
+    const MUTED: Color32 = Color32::from_rgb(0x94, 0xa3, 0xb8);
+    const ACCENT: Color32 = Color32::from_rgb(0x60, 0xa5, 0xfa);
+
+    ui.label(egui::RichText::new("RECENT APPS").size(13.0).color(MUTED));
+    if recent_apps.is_empty() {
+        ui.add_space(4.0);
+        ui.label(
+            egui::RichText::new("Apps you open appear here for one-tap access.")
+                .size(14.0)
+                .color(MUTED),
+        );
+        return;
+    }
+    for row in recent_apps.chunks(3) {
+        ui.add_space(7.0);
+        ui.allocate_ui_with_layout(
+            egui::vec2(HOME_RECENT_TILE_WIDTH * 3.0 + 32.0, HOME_RECENT_TILE_HEIGHT),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| {
+                ui.spacing_mut().item_spacing.x = 16.0;
+                for entry in row {
+                    draw_home_recent_tile(ui, entry, &mut action.open_recent);
+                }
+                for _ in row.len()..3 {
+                    let _ = ui.allocate_ui_with_layout(
+                        egui::vec2(HOME_RECENT_TILE_WIDTH, HOME_RECENT_TILE_HEIGHT),
+                        egui::Layout::top_down(egui::Align::Center),
+                        |_ui| {},
+                    );
+                }
+            },
+        );
+    }
+    ui.add_space(8.0);
+    if ui
+        .link(
+            egui::RichText::new("Clear recent apps")
+                .size(13.0)
+                .color(ACCENT),
+        )
+        .clicked()
+    {
+        action.clear_recents = true;
+    }
+}
+
+fn draw_home_recent_tile(
+    ui: &mut egui::Ui,
+    entry: &crate::recents::RecentApp,
+    open_recent: &mut Option<PathBuf>,
+) {
+    const TEXT: Color32 = Color32::from_rgb(0xf8, 0xfa, 0xfc);
+    const MUTED: Color32 = Color32::from_rgb(0x94, 0xa3, 0xb8);
+    const ACCENT: Color32 = Color32::from_rgb(0x60, 0xa5, 0xfa);
+
+    let inner = ui.allocate_ui_with_layout(
+        egui::vec2(HOME_RECENT_TILE_WIDTH, HOME_RECENT_TILE_HEIGHT),
+        egui::Layout::top_down(egui::Align::Center),
+        |ui| {
+            ui.set_min_size(egui::vec2(HOME_RECENT_TILE_WIDTH, HOME_RECENT_TILE_HEIGHT));
+            ui.vertical_centered(|ui| {
+                if let Some(icon) = &entry.icon {
+                    let image = egui::ColorImage::from_rgba_unmultiplied(
+                        [icon.width() as usize, icon.height() as usize],
+                        icon.rgba(),
+                    );
+                    let texture = ui.ctx().load_texture(
+                        format!("apex-app-icon:{}", entry.app_id),
+                        image,
+                        egui::TextureOptions::LINEAR,
+                    );
+                    ui.add(
+                        egui::Image::new((texture.id(), egui::vec2(64.0, 64.0))).corner_radius(14),
+                    );
+                } else {
+                    let initial = entry
+                        .name
+                        .chars()
+                        .find(|character| character.is_alphanumeric())
+                        .unwrap_or('?')
+                        .to_uppercase()
+                        .collect::<String>();
+                    ui.add_space(12.0);
+                    ui.add(
+                        egui::Label::new(egui::RichText::new(initial).size(28.0).color(ACCENT))
+                            .selectable(false),
+                    );
+                }
+                ui.add_space(4.0);
+                ui.add(
+                    egui::Label::new(egui::RichText::new(&entry.name).size(13.0).color(TEXT))
+                        .selectable(false),
+                );
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(format!("v{}", entry.version))
+                            .size(11.0)
+                            .color(MUTED),
+                    )
+                    .selectable(false),
+                );
+            });
+        },
+    );
+    let response = inner.response.interact(egui::Sense::click());
+    if response.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    if response.clicked() {
+        *open_recent = Some(entry.source.clone());
+    }
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, &entry.name)
+    });
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2815,25 +2952,18 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
                                     focus_requested = true;
                                 }
 
-                                let title_response = ui
-                                    .allocate_ui_with_layout(
-                                        egui::vec2(title_width, 30.0),
-                                        egui::Layout::left_to_right(egui::Align::Center),
-                                        |ui| {
-                                            ui.set_min_size(egui::vec2(title_width, 30.0));
-                                            ui.add(
-                                                egui::Label::new(title_text)
-                                                    .truncate()
-                                                    .selectable(false)
-                                                    .sense(egui::Sense::click()),
-                                            )
-                                        },
-                                    )
-                                    .inner;
-                                if title_response.clicked() {
-                                    next_selection = Some(index as i64);
-                                    focus_requested = true;
-                                }
+                                let _ = ui.allocate_ui_with_layout(
+                                    egui::vec2(title_width, 30.0),
+                                    egui::Layout::left_to_right(egui::Align::Center),
+                                    |ui| {
+                                        ui.set_min_size(egui::vec2(title_width, 30.0));
+                                        ui.add(
+                                            egui::Label::new(title_text)
+                                                .truncate()
+                                                .selectable(false),
+                                        );
+                                    },
+                                );
 
                                 let done_response = ui.add_sized(
                                     egui::vec2(action_width, 30.0),
@@ -2855,6 +2985,19 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
                                 }
                             });
                         });
+                        // Hit-test the row here instead of calling
+                        // `row_response.response.interact`: a second egui
+                        // interaction steals clicks from the badge/done button.
+                        let row_clicked = ui.input(|input| {
+                            input.pointer.primary_clicked()
+                                && input.pointer.interact_pos().is_some_and(|position| {
+                                    row_response.response.rect.contains(position)
+                                })
+                        });
+                        if row_clicked {
+                            next_selection = Some(index as i64);
+                            focus_requested = true;
+                        }
 
                         if moved_with_keyboard && is_selected {
                             row_response

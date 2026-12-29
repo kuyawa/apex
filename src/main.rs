@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::Duration;
 
@@ -8,6 +8,7 @@ use apex_appbrowser::apx::{self, LoadedApp};
 use apex_appbrowser::capabilities;
 use apex_appbrowser::file_picker;
 use apex_appbrowser::install;
+use apex_appbrowser::recents;
 use apex_appbrowser::remote_app::{self, RemoteAppUrl};
 use apex_appbrowser::sqlite_storage;
 use apex_appbrowser::todo_store::{self, TodoStore};
@@ -15,7 +16,7 @@ use apex_appbrowser::view;
 
 const HOME_TITLE: &str = concat!("AppBrowser ", env!("CARGO_PKG_VERSION"));
 const HOME_WIDTH: u32 = 760;
-const HOME_HEIGHT: u32 = 470;
+const HOME_HEIGHT: u32 = 620;
 const HOME_APP_ID: &str = "dev.apex.appbrowser";
 
 fn main() {
@@ -79,6 +80,7 @@ fn run() -> Result<()> {
             todo_store: None,
             remote_job: None,
             granted: Vec::new(),
+            recent_apps: recents::load(),
             theme_preference: eframe::egui::ThemePreference::System,
             system_fonts_installed: false,
         };
@@ -275,6 +277,7 @@ struct BrowserApp {
     todo_store: Option<TodoStore>,
     remote_job: Option<RemoteJob>,
     granted: Vec<String>,
+    recent_apps: Vec<recents::RecentApp>,
     /// Host preference. System is the default; an app never locks this.
     theme_preference: eframe::egui::ThemePreference,
     system_fonts_installed: bool,
@@ -324,7 +327,18 @@ impl BrowserApp {
         else {
             return;
         };
-        let PermissionReview { app, choices, .. } = *review;
+        let PermissionReview {
+            app,
+            choices,
+            source,
+            ..
+        } = *review;
+        if Path::new(&source).exists() {
+            match recents::remember(&app, Path::new(&source)) {
+                Ok(entries) => self.recent_apps = entries,
+                Err(error) => eprintln!("apex-appbrowser: could not save recent app: {error:#}"),
+            }
+        }
         self.granted = app
             .manifest
             .permissions
@@ -449,6 +463,11 @@ impl BrowserApp {
             }
         }
         ctx.request_repaint();
+    }
+
+    fn open_recent(&mut self, source: &Path, ctx: &eframe::egui::Context) {
+        let state = BrowserState::from_input(&source.to_string_lossy());
+        self.apply_state(state, ctx);
     }
 
     fn attach_sqlite_store(&mut self) {
@@ -607,7 +626,7 @@ impl eframe::App for BrowserApp {
         self.poll_remote_job(ui.ctx());
 
         let loading = self.remote_job.is_some();
-        let mut address_submitted = false;
+        let mut home_action = view::HomeAction::default();
         let mut permission_action = view::PermissionReviewAction::None;
         let themed = matches!(&self.state, BrowserState::App(app) if app.formats.is_themed());
         let mut theme_mode = if ui.ctx().theme() == eframe::egui::Theme::Dark {
@@ -641,8 +660,13 @@ impl eframe::App for BrowserApp {
                 view::draw(ui, &app.layout, &app.formats, &mut app.runtime, theme_mode);
             }
             BrowserState::Home(home) => {
-                address_submitted =
-                    view::draw_home(ui, &mut home.address, home.notice.as_deref(), loading);
+                home_action = view::draw_home(
+                    ui,
+                    &mut home.address,
+                    home.notice.as_deref(),
+                    loading,
+                    &self.recent_apps,
+                );
             }
             BrowserState::PermissionReview(review) => {
                 let manifest = &review.app.manifest;
@@ -667,8 +691,17 @@ impl eframe::App for BrowserApp {
                 permission_action = view::draw_permission_review(ui, &mut permission_ui);
             }
         }
-        if address_submitted {
+        if home_action.submitted {
             self.open_home_address(ui.ctx());
+        }
+        if home_action.clear_recents {
+            if let Err(error) = recents::clear(&self.recent_apps) {
+                eprintln!("apex-appbrowser: could not clear recent apps: {error:#}");
+            }
+            self.recent_apps.clear();
+        }
+        if let Some(source) = home_action.open_recent {
+            self.open_recent(&source, ui.ctx());
         }
         match permission_action {
             view::PermissionReviewAction::None => {}

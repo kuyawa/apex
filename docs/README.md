@@ -14,8 +14,10 @@ A piece document collects its responsibilities, vocabulary, accepted boundaries,
 | [AppView](AppView.md) | AppView | Runtime UI engine, controls, focus, selection, actions, events | Seed |
 | [AppLayout](AppLayout.md) | AppLayout / APL (`.apl`) | Scene and control layout structure | Seed |
 | [AppFormat](AppFormat.md) | AppFormat / APF (`.apf`) | Themes, states, design tokens, appearance | Seed |
-| [Default design system](DesignSystem.md) | APEX design baseline | Typography, spacing, color roles, control states, theme architecture | Agreed — first slice in Control Sheet v2 |
+| [Default design system](DesignSystem.md) | APEX design baseline | Typography, spacing, color roles, control states, theme architecture | Agreed — Control Sheet, Counter, and ToDo v2 |
 | [Semantic design tokens](DesignTokens.md) | APF token contract | Built-in light/dark palettes, roles, state recipes, data-table contract | Implemented first slice |
+| [Counter v2](counter.md) | Counter — second themed app | Live integer on the default tokens, role hierarchy, equal-width action row | Implemented — macOS + Android |
+| [ToDo v2](todo.md) | ToDo — default-first themed app | Seven-format workspace proof; default text, field, table, selection | Implemented — macOS + Android |
 | [AppScript](AppScript.md) | AppScript / APS (`.aps`) | State, logic, action handlers, AI-first language direction | Working draft |
 | [AppModules](AppModules.md) | AppModule / APM (`.apm`) | Loading, composition, module graph | Seed |
 | [AppPackage](AppPackage.md) | APX (`.apx`) | App package, identity, signature, manifest | Seed |

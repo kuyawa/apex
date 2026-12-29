@@ -1,30 +1,60 @@
-# AppLayout prototype 1 for the Counter app.
+# Counter v2 — the smallest live proof of the APEX default design system.
 scene {
     format "page"
 
-    center {
-        stack {
-            label "Counter" {
-                format "caption"
+    screen {
+        header {
+            label "APEX  /  COUNTER  /  02" {
+                format "eyebrow"
             }
+            label "Counter" {
+                format "title"
+            }
+            label "One live value, three clear actions." {
+                format "subtitle"
+            }
+        }
 
+        stack {
+            label "LIVE VALUE" {
+                format "value_label"
+            }
             label {
                 bind "count"
                 format "number"
             }
-
             row {
+                nowrap "true"
+                fill "true"
                 button "−1" {
                     action "decrement"
-                    format "button"
+                    fill "true"
+                    format "decrement_button"
                 }
                 button "Reset" {
                     action "reset"
-                    format "button"
+                    fill "true"
+                    format "reset_button"
                 }
                 button "+1" {
                     action "increment"
-                    format "button"
+                    fill "true"
+                    format "increment_button"
+                }
+            }
+            label "−1 subtracts one. Reset returns to zero. +1 adds one." {
+                format "caption"
+            }
+        }
+
+        footer {
+            format "footer"
+            sides {
+                label "NO PERMISSIONS REQUESTED" {
+                    format "safe"
+                }
+                label "V0.2.0  ·  COUNTER  ·  V2" {
+                    format "footer_hint"
                 }
             }
         }

@@ -1,7 +1,10 @@
 package net.kuyawa.apex
 
 
+import android.content.Context
+import android.content.Intent
 import android.graphics.BitmapFactory
+import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -86,6 +89,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -107,6 +111,76 @@ private val SafeBg = Color(0xFF0F2A22)
 private val ErrorColor = Color(0xFFFDA4AF)
 private val Basic = Color(0xFFFDE68A)
 private val BasicBg = Color(0xFF3A3218)
+
+private const val RECENTS_PREFS = "apex.recent-apps"
+private const val RECENTS_KEY = "apps"
+
+private fun loadRecentApps(context: Context): List<RecentApp> =
+    decodeRecentApps(
+        context.getSharedPreferences(RECENTS_PREFS, Context.MODE_PRIVATE)
+            .getString(RECENTS_KEY, null)
+    )
+
+private fun saveRecentApps(context: Context, apps: List<RecentApp>) {
+    context.getSharedPreferences(RECENTS_PREFS, Context.MODE_PRIVATE)
+        .edit().putString(RECENTS_KEY, encodeRecentApps(apps)).apply()
+}
+
+private fun rememberRecentApp(
+    context: Context,
+    apps: List<RecentApp>,
+    app: ApxApp,
+    source: String,
+): List<RecentApp> {
+    if (!source.startsWith("content://") && !source.startsWith("file://")) return apps
+    val uri = Uri.parse(source)
+    try {
+        context.contentResolver.takePersistableUriPermission(
+            uri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION,
+        )
+    } catch (_: Exception) {
+        // A VIEW grant may be transient. Keep the entry; a later stale tap
+        // reports an error instead of pretending the file is still readable.
+    }
+    var iconFile: String? = null
+    app.iconPng?.let { bytes ->
+        try {
+            val dir = File(context.filesDir, "recent-icons").apply { mkdirs() }
+            val file = File(dir, "${source.hashCode().toUInt().toString(16)}.png")
+            file.writeBytes(bytes)
+            iconFile = file.absolutePath
+        } catch (_: Exception) {
+            // The tile falls back to the app's initial if the icon cannot be saved.
+        }
+    }
+    val entry = RecentApp(
+        uri = source,
+        name = app.manifest.name,
+        appId = app.manifest.id,
+        version = app.manifest.version,
+        iconFile = iconFile,
+        lastOpenedAt = System.currentTimeMillis(),
+    )
+    val next = addRecentApp(apps, entry)
+    saveRecentApps(context, next)
+    return next
+}
+
+private fun clearRecentApps(context: Context, apps: List<RecentApp>) {
+    for (entry in apps) {
+        try {
+            context.contentResolver.releasePersistableUriPermission(
+                Uri.parse(entry.uri),
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        } catch (_: Exception) {
+            // A transient VIEW grant was never persisted; nothing to release.
+        }
+        entry.iconFile?.let { File(it).delete() }
+    }
+    saveRecentApps(context, emptyList())
+}
 
 /** Matches Rust's THEMED_CONTROL_RADIUS: buttons, fields, row surfaces, chips. */
 private val ControlCornerRadius = 6.dp
@@ -175,13 +249,18 @@ private sealed interface Screen {
 }
 
 @Composable
-fun ApexBrowserApp(initialAddress: String? = null) {
+fun ApexBrowserApp(
+    initialAddress: String? = null,
+    initialViewUri: Uri? = null,
+    onViewUriHandled: () -> Unit = {},
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     var address by remember { mutableStateOf(initialAddress.orEmpty()) }
     var loading by remember { mutableStateOf(false) }
     var homeError by remember { mutableStateOf<String?>(null) }
+    var recentApps by remember { mutableStateOf(loadRecentApps(context)) }
     var themePreference by remember { mutableStateOf(ThemePreference.SYSTEM) }
     val systemDark = isSystemInDarkTheme()
     val effectiveDark = when (val currentScreen = screen) {
@@ -265,23 +344,32 @@ fun ApexBrowserApp(initialAddress: String? = null) {
         }
     }
 
+    suspend fun openLocalUri(uri: Uri) {
+        try {
+            val bytes = withContext(Dispatchers.IO) {
+                context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: throw ApexError("Could not read the selected file")
+            }
+            if (bytes.size > MAX_DOWNLOAD_BYTES) throw ApexError("APX is larger than 8 MiB")
+            val app = loadApx(bytes, uri.toString())
+            homeError = null
+            screen = Screen.Review(app, uri.toString(), null)
+        } catch (e: Exception) {
+            homeError = "Could not open the selected APX.\n${e.message ?: "Unknown error"}"
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            scope.launch {
-                try {
-                    val bytes = withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                            ?: throw ApexError("Could not read the selected file")
-                    }
-                    if (bytes.size > MAX_DOWNLOAD_BYTES) throw ApexError("APX is larger than 8 MiB")
-                    val app = loadApx(bytes, uri.toString())
-                    homeError = null
-                    screen = Screen.Review(app, uri.toString(), null)
-                } catch (e: Exception) {
-                    homeError = "Could not open the selected APX.\n${e.message ?: "Unknown error"}"
-                }
-            }
+            scope.launch { openLocalUri(uri) }
         }
+    }
+
+    LaunchedEffect(initialViewUri) {
+        val uri = initialViewUri ?: return@LaunchedEffect
+        returnHome()
+        openLocalUri(uri)
+        onViewUriHandled()
     }
 
     MaterialTheme(
@@ -305,12 +393,19 @@ fun ApexBrowserApp(initialAddress: String? = null) {
                 error = homeError,
                 onSubmit = ::submitAddress,
                 onPickFile = { picker.launch(arrayOf("*/*")) },
+                recentApps = recentApps,
+                onOpenRecent = { entry -> scope.launch { openLocalUri(Uri.parse(entry.uri)) } },
+                onClearRecents = {
+                    clearRecentApps(context, recentApps)
+                    recentApps = emptyList()
+                },
             )
             is Screen.Review -> AppReviewScreen(
                 app = current.app,
                 source = current.source,
                 onCancel = ::returnHome,
                 onOpen = { choices ->
+                    recentApps = rememberRecentApp(context, recentApps, current.app, current.source)
                     SupportResources.install(context, current.app.manifest.id, current.app.supportImages)
                     val runtime = ScriptRuntime.fromScript(current.app.script)
                     val storageGranted = choices["storage"] == true
@@ -389,6 +484,9 @@ private fun HomeScreen(
     error: String?,
     onSubmit: () -> Unit,
     onPickFile: () -> Unit,
+    recentApps: List<RecentApp>,
+    onOpenRecent: (RecentApp) -> Unit,
+    onClearRecents: () -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -443,6 +541,46 @@ private fun HomeScreen(
                 color = Muted,
                 fontSize = 13.sp,
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "RECENT APPS",
+                    color = Muted,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                )
+                if (recentApps.isNotEmpty()) {
+                    TextButton(onClick = onClearRecents) {
+                        Text("Clear", color = Accent, fontSize = 12.sp)
+                    }
+                }
+            }
+            if (recentApps.isEmpty()) {
+                Text(
+                    "Apps you open appear here for one-tap access.",
+                    color = Muted,
+                    fontSize = 13.sp,
+                )
+            } else {
+                recentApps.chunked(3).forEach { rowApps ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        rowApps.forEach { entry ->
+                            RecentAppTile(
+                                entry = entry,
+                                onOpen = { onOpenRecent(entry) },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        repeat(3 - rowApps.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
             if (loading) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -471,6 +609,59 @@ private fun HomeScreen(
             }
             Text("APEX prototype", color = Muted, fontSize = 12.sp)
         }
+    }
+}
+
+@Composable
+private fun RecentAppTile(
+    entry: RecentApp,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val icon = remember(entry.iconFile) {
+        entry.iconFile
+            ?.let(::File)
+            ?.takeIf { it.isFile }
+            ?.let { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() }
+    }
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClick = onOpen)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(68.dp)
+                .clip(RoundedCornerShape(17.dp))
+                .background(Panel),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (icon != null) {
+                Image(
+                    bitmap = icon,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Text(
+                    entry.name.take(1).uppercase(),
+                    color = Accent,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        Text(
+            entry.name,
+            color = TextLight,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+        )
+        Text("v${entry.version}", color = Muted, fontSize = 10.sp)
     }
 }
 
@@ -1620,6 +1811,8 @@ private fun TableNode(
                         else -> palette.orLegacy("accent-subtle", Color(0xFF18324A)) to
                             palette.orLegacy("accent-text", Color(0xFFBAE6FD))
                     }
+                    // The row-level click covers empty space; child buttons
+                    // consume their own taps and still call selectRow first.
                     Surface(
                         color = rowBg,
                         shape = RoundedCornerShape(
@@ -1631,7 +1824,7 @@ private fun TableNode(
                             RoundedCornerShape(
                                 if (palette.themed) ControlCornerRadius else 12.dp
                             ),
-                        ),
+                        ).clickable { selectRow(index, null) },
                     ) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(10.dp),
@@ -1659,7 +1852,7 @@ private fun TableNode(
                                     fontSize = textSize,
                                     fontWeight = fmt.fontWeight(),
                                     textDecoration = if (checked) TextDecoration.LineThrough else null,
-                                    modifier = Modifier.weight(1f).clickable { selectRow(index, null) },
+                                    modifier = Modifier.weight(1f),
                                 )
                             }
                             Row(

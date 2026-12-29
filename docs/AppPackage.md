@@ -59,6 +59,11 @@ future `/apex/` server route or static `setHeaders` hook can send the type and
 `X-Content-Type-Options: nosniff`. The prototype client should accept the
 dedicated type once defined; for now it does not rely on the MIME header.
 
+The Android host now registers the provisional **`application/apex`** MIME for
+`content://` VIEW intents (plus `application/apex+zip` as an alias). Files or
+other hosts can hand it an APX content URI without an app picker; App Browser
+still validates the package bytes and shows App Review before opening it.
+
 ## Open questions
 
 - APX archive/container layout, compression, and content-addressed storage.

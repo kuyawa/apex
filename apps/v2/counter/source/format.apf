@@ -1,19 +1,73 @@
+# Counter v2 — the second APEX semantic-theme consumer.
+# All colors resolve through the built-in light/dark palette; buttons use
+# semantic roles so the host owns rest, hover, pressed, focus, and disabled.
+
 format "page" {
-    background "#0b1220"
+    background "background"
 }
 
-format "caption" {
-    color "#94a3b8"
-    size 18
+format "eyebrow" {
+    color "accent-text"
+    size 12
+    weight 600
+}
+
+format "title" {
+    color "text"
+    size 30
+    weight 600
+}
+
+format "subtitle" {
+    color "text-muted"
+    size 16
+}
+
+format "value_label" {
+    color "accent-text"
+    size 12
+    weight 600
 }
 
 format "number" {
-    color "#f8fafc"
+    color "text"
     size 88
+    weight 600
 }
 
-format "button" {
-    background "#1e293b"
-    color "#e2e8f0"
-    size 20
+format "caption" {
+    color "text-muted"
+    size 12
+}
+
+format "decrement_button" {
+    role "secondary"
+    size 16
+    weight 600
+}
+
+format "reset_button" {
+    role "quiet"
+    size 16
+    weight 600
+}
+
+format "increment_button" {
+    role "primary"
+    size 16
+    weight 600
+}
+
+format "footer" {
+    background "surface"
+}
+
+format "safe" {
+    color "success"
+    size 12
+}
+
+format "footer_hint" {
+    color "text-muted"
+    size 12
 }

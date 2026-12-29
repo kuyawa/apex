@@ -1,7 +1,8 @@
 # Semantic design tokens — first slice
 
 **Status:** Implemented in the Rust and Kotlin hosts, consumed by Control Sheet
-v2. The rest of the app suite still uses literal APF colors.
+v2, Counter v2, and ToDo v2. The rest of the app suite still uses literal APF
+colors.
 
 **Related:** [DesignSystem](DesignSystem.md) · [AppFormat](AppFormat.md) ·
 [Control Sheet](control-sheet.md)
@@ -47,8 +48,9 @@ format "primary_button" {
   adjusts the built-in palette for that mode.
 - **Adoption is opt-in.** A format file that mentions a token or declares a
   theme is themed; a file containing only literal colors keeps the v1
-  rendering, defaults, fonts, and control states. Control Sheet v2 is themed;
-  the other v2 apps are deliberately untouched copies of v1.
+  rendering, defaults, fonts, and control states. Control Sheet v2, Counter v2,
+  and ToDo v2 are themed; the other v2 apps are deliberately untouched copies
+  of v1.
 
 ## Built-in color tokens
 
@@ -135,6 +137,9 @@ well as buttons.
   and a `border-strong`/`accent` outline on Android cards.
 - Keyboard focus: 2px `focus-ring` around the table; Up/Down/Home/End/Page
   Up/Page Down move selection; Enter emits the table action.
+- **Row hit target:** the whole row surface selects on a click/tap; clicking a
+  row button selects that row first and then performs that button action once.
+  Applied to both `datatable` and the older task-shaped `table` on both hosts.
 - Disabled rows are not implemented yet.
 
 ## Control shape — 6px default
