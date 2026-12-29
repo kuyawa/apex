@@ -1926,13 +1926,18 @@ fn draw_image(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
         .clamp(0.25, 4.0);
     let base_width = ui.available_width().max(120.0);
     let preview_min_height = if ctx.tall_image_preview { 360.0 } else { 220.0 };
-    let base_height = ui.available_height().clamp(preview_min_height, 520.0);
+    let available_preview_height = ui.available_height().clamp(preview_min_height, 520.0);
     let decoded = match image::open(&path) {
         Ok(image) => image,
         Err(error) => {
             ui.colored_label(color, format!("Could not decode image: {error}"));
             return;
         }
+    };
+    let base_height = if node.fill.as_deref() == Some("true") {
+        (base_width * decoded.height() as f32 / decoded.width().max(1) as f32).max(120.0)
+    } else {
+        available_preview_height
     };
     let zoom_rect = ui.available_rect_before_wrap();
     if ui.rect_contains_pointer(zoom_rect) {

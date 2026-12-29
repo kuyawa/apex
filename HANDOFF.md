@@ -44,6 +44,12 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
   task-table buttons remain 30pt; fields remain 44. Screens:
   `docs/images/control-sheet-v2-trim-*.png`; detail in DesignTokens
   “Button density trial”.
+- **Gallery 0.3.0 redesign (2026-12-29):** Gallery is now two scenes. The
+  initial scene is thumbnails only plus Add photo; selecting a thumbnail opens
+  a preview with page-width image scaling (image `fill "true"`), zoom controls,
+  a Back button, and Escape/Back returning to the still-selected gallery.
+  Desktop Escape runs any app's script `back` action. Docs and v0.3 screenshots:
+  [gallery](docs/gallery.md).
 - **Remembered App Review (2026-12-29):** after **Open app**, the host stores
   the approved permission switches per app id, bound to manifest version and
   full package SHA-256. Reopening the unchanged package goes straight to App

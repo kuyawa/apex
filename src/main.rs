@@ -784,6 +784,12 @@ impl eframe::App for BrowserApp {
         }
         match &mut self.state {
             BrowserState::App(app) => {
+                if ui.input(|input| input.key_pressed(eframe::egui::Key::Escape))
+                    && app.runtime.has_action("back")
+                    && let Err(error) = app.runtime.perform("back")
+                {
+                    eprintln!("apex-appbrowser: could not run back action: {error:#}");
+                }
                 view::draw(
                     ui,
                     &app.layout,

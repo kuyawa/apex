@@ -105,6 +105,14 @@ Navigator and OS entry points reach the same package model through the same load
   **Clear recent apps** removes the records and cached icons.
 - Capture: `docs/images/appbrowser-0.2.0-macos-recents.png`.
 
+### Desktop Escape and Android Back
+
+App windows keep the script-level `back` action. On Android, the system Back
+gesture/button runs it first and only leaves the app when the active scene did
+not change. On macOS, pressing **Escape** runs the same `back` action for any
+app that defines one. Gallery uses this to leave its preview scene; apps without
+a `back` action ignore Escape.
+
 ### Remembered App Review
 
 App Review remembers the user's choice per app only for the exact package they

@@ -1717,14 +1717,21 @@ private fun ImageNode(
                 Button(onClick = { scale = (scale * 1.25f).coerceAtMost(4f) }) { Text("+") }
                 Button(onClick = { scale = 1f; offset = Offset.Zero }) { Text("Fit") }
             }
+            val mediaFrame = if (node.fill) {
+                Modifier.fillMaxWidth().aspectRatio(
+                    bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1),
+                )
+            } else {
+                Modifier.fillMaxWidth().heightIn(max = 520.dp)
+            }
             Box(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).clipToBounds().transformable(transform),
+                modifier = mediaFrame.clipToBounds().transformable(transform),
                 contentAlignment = androidx.compose.ui.Alignment.Center,
             ) {
                 Image(
                     bitmap = bitmap,
                     contentDescription = "Selected photo",
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).graphicsLayer(
+                    modifier = mediaFrame.graphicsLayer(
                         scaleX = scale, scaleY = scale,
                         translationX = offset.x, translationY = offset.y,
                     ),

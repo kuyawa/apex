@@ -484,10 +484,10 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
     if node.fill.is_some()
         && !matches!(
             node.kind,
-            LayoutKind::Row | LayoutKind::TextField | LayoutKind::Button
+            LayoutKind::Row | LayoutKind::TextField | LayoutKind::Button | LayoutKind::Image
         )
     {
-        bail!("`fill` is only valid on `row`, `textfield` and `button` nodes");
+        bail!("`fill` is only valid on `row`, `textfield`, `button` and `image` nodes");
     }
     if node
         .fill

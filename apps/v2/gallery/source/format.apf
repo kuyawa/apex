@@ -52,6 +52,12 @@ format "primary_button" {
     weight 600
 }
 
+format "quiet_button" {
+    role "quiet"
+    size 16
+    weight 600
+}
+
 format "footer" {
     background "surface"
 }
