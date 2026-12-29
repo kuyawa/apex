@@ -172,6 +172,11 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
   four bundled thumbnails + preview, and image zoom. Docs: `docs/theme-lab.md`;
   captures: `docs/images/theme-lab-{macos-dark-states,android-states}.png`.
   Verified on macOS and phone; package test loads it and checks the matrix.
+- **Screenshot harness (2026-12-29):** `scripts/capture_evidence.sh` captures a
+  named on-screen macOS AppBrowser window via CGWindow id + shadowless
+  `screencapture -l`, or Android via `adb exec-out screencap -p`
+  (`ANDROID_SERIAL` optional). `scripts/macos_window.swift` does CGWindow
+  lookup. Docs: `docs/ScreenshotHarness.md`. Smoke-tested both paths.
 - **Host implementation**:
   - Rust `src/apf.rs`: ColorSpec (hex or token), 31 built-in color tokens in
     light/dark, theme blocks, `role`, `weight` (400/600), `Formats::palette`,
