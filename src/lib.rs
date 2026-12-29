@@ -8,6 +8,8 @@ pub mod geometry;
 pub mod install;
 pub mod lexer;
 pub mod manifest;
+pub mod permission_grants;
+
 pub mod recents;
 pub mod remote_app;
 pub mod script;

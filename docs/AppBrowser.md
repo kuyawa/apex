@@ -105,6 +105,23 @@ Navigator and OS entry points reach the same package model through the same load
   **Clear recent apps** removes the records and cached icons.
 - Capture: `docs/images/appbrowser-0.2.0-macos-recents.png`.
 
+### Remembered App Review
+
+App Review remembers the user's choice per app only for the exact package they
+approved. On **Open app**, the host stores the app id, manifest version, and a
+SHA-256 fingerprint of the whole APX package (archive bytes, or all sorted files
+of a source directory), plus every permission switch as approved or denied.
+A later open of the same id with the same version and fingerprint opens the app
+directly with those saved choices; it does not show App Review again. Denied
+choices stay denied. A changed version, a changed checksum, or a new app id
+shows App Review again. **Cancel** never records a choice.
+
+- macOS: `~/Library/Application Support/APEX/permission-grants.json`
+  (`APEX_PERMISSION_GRANTS` overrides the path for tests).
+- Android: SharedPreferences file `apex.permission-grants`, keyed by app id.
+- Delete the record (or the host's app data) to make that app ask again. There
+  is no separate permission-management UI yet.
+
 ### Open, install, discard
 
 - A remote app can be **opened temporarily** without being installed. Temporary runs use a temporary package cache, a temporary data store, and session-scoped permissions, and are visibly temporary.

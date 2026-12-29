@@ -44,6 +44,13 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
   task-table buttons remain 30pt; fields remain 44. Screens:
   `docs/images/control-sheet-v2-trim-*.png`; detail in DesignTokens
   “Button density trial”.
+- **Remembered App Review (2026-12-29):** after **Open app**, the host stores
+  the approved permission switches per app id, bound to manifest version and
+  full package SHA-256. Reopening the unchanged package goes straight to App
+  mode with the same granted/denied choices; changed version/checksum returns
+  to App Review. macOS store: `~/Library/Application Support/APEX/permission-grants.json`;
+  Android `apex.permission-grants` SharedPreferences. See
+  [AppBrowser](docs/AppBrowser.md#remembered-app-review).
 - All apps were snapshotted before redesign:
   - `apps/v1/` — frozen byte-for-byte pre-design-system snapshot.
   - `apps/v2/` — working suite. All apps are migrated to semantic tokens at
@@ -204,9 +211,9 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
     ApexBrowserApp, system-bar style follow-through, theme-aware Material
     color scheme for themed Run screens.
 - **Verification passed** (see docs/control-sheet.md for dated evidence):
-  - `cargo test --quiet` — **72 passed**
+  - `cargo test --quiet` — **75 passed**
   - `cargo clippy --all-targets -- -D warnings` clean; `cargo fmt --check` clean
-  - `cd android && ./gradlew testDebugUnitTest` — **24 passed**
+  - `cd android && ./gradlew testDebugUnitTest` — **28 passed**
     (set `ANDROID_HOME=$HOME/Library/Android/sdk` and SDK_ROOT if Gradle cannot
     find SDK; no android/local.properties is committed)
   - Android `assembleDebug` success. Verified on a temporary API 35 emulator

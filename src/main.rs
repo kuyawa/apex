@@ -10,6 +10,7 @@ use apex_appbrowser::capabilities;
 use apex_appbrowser::file_picker;
 use apex_appbrowser::install;
 use apex_appbrowser::manifest::{Manifest, ThemeHint};
+use apex_appbrowser::permission_grants;
 use apex_appbrowser::recents;
 use apex_appbrowser::remote_app::{self, RemoteAppUrl};
 use apex_appbrowser::sqlite_storage;
@@ -68,7 +69,7 @@ fn run() -> Result<()> {
         ..Default::default()
     };
 
-    let app_creator: eframe::AppCreator<'_> = Box::new(move |_creation_context| {
+    let app_creator: eframe::AppCreator<'_> = Box::new(move |creation_context| {
         #[cfg(target_os = "macos")]
         apex_appbrowser::macos::install_open_delegate().map_err(
             |error| -> Box<dyn std::error::Error + Send + Sync> {
@@ -94,9 +95,11 @@ fn run() -> Result<()> {
             recent_apps: recents::load(),
             theme_preference: initial_theme,
             theme_preferences,
+            permission_grants: permission_grants::load(),
             high_contrast,
             system_fonts_installed: false,
         };
+        browser.maybe_resume_remembered(&creation_context.egui_ctx);
         browser.attach_todo_store();
         Ok(Box::new(browser))
     });
@@ -325,6 +328,7 @@ struct BrowserApp {
     theme_preference: eframe::egui::ThemePreference,
     /// Host-chosen Light/Dark preference per app id; System is stored as absent.
     theme_preferences: HashMap<String, String>,
+    permission_grants: permission_grants::PermissionGrants,
     high_contrast: bool,
     system_fonts_installed: bool,
 }
@@ -371,6 +375,54 @@ impl BrowserApp {
     ) {
         self.granted.clear();
         self.apply_state(BrowserState::from_loaded(app, source, return_address), ctx);
+        self.maybe_resume_remembered(ctx);
+    }
+
+    /// Open an approved package without App Review when its id, version, and
+    /// complete package fingerprint match a previously saved granting choice.
+    fn maybe_resume_remembered(&mut self, ctx: &eframe::egui::Context) {
+        let choices = match &self.state {
+            BrowserState::PermissionReview(review) => self.permission_grants.choices_for(
+                &review.app.manifest.id,
+                &review.app.manifest.version,
+                &review.app.fingerprint,
+                &review.app.manifest.permissions,
+            ),
+            _ => return,
+        };
+        let Some(choices) = choices else {
+            return;
+        };
+        let BrowserState::PermissionReview(review) =
+            std::mem::replace(&mut self.state, BrowserState::home())
+        else {
+            return;
+        };
+        self.open_approved_review(review.app, review.source, &choices, ctx);
+    }
+
+    fn open_approved_review(
+        &mut self,
+        app: Box<LoadedApp>,
+        source: String,
+        choices: &[bool],
+        ctx: &eframe::egui::Context,
+    ) {
+        if Path::new(&source).exists() {
+            match recents::remember(&app, Path::new(&source)) {
+                Ok(entries) => self.recent_apps = entries,
+                Err(error) => eprintln!("apex-appbrowser: could not save recent app: {error:#}"),
+            }
+        }
+        self.granted = app
+            .manifest
+            .permissions
+            .iter()
+            .zip(choices)
+            .filter(|(_, granted)| **granted)
+            .map(|(permission, _)| permission.clone())
+            .collect();
+        self.apply_state(BrowserState::App(app), ctx);
     }
 
     fn confirm_permission_review(&mut self, ctx: &eframe::egui::Context) {
@@ -385,21 +437,17 @@ impl BrowserApp {
             source,
             ..
         } = *review;
-        if Path::new(&source).exists() {
-            match recents::remember(&app, Path::new(&source)) {
-                Ok(entries) => self.recent_apps = entries,
-                Err(error) => eprintln!("apex-appbrowser: could not save recent app: {error:#}"),
-            }
+        self.permission_grants.remember(
+            &app.manifest.id,
+            &app.manifest.version,
+            &app.fingerprint,
+            &app.manifest.permissions,
+            &choices,
+        );
+        if let Err(error) = permission_grants::save(&self.permission_grants) {
+            eprintln!("apex-appbrowser: could not save permission grants: {error:#}");
         }
-        self.granted = app
-            .manifest
-            .permissions
-            .iter()
-            .zip(choices)
-            .filter(|(_, granted)| *granted)
-            .map(|(permission, _)| permission.clone())
-            .collect();
-        self.apply_state(BrowserState::App(app), ctx);
+        self.open_approved_review(app, source, &choices, ctx);
     }
 
     fn cancel_permission_review(&mut self, ctx: &eframe::egui::Context) {
@@ -520,6 +568,7 @@ impl BrowserApp {
     fn open_recent(&mut self, source: &Path, ctx: &eframe::egui::Context) {
         let state = BrowserState::from_input(&source.to_string_lossy());
         self.apply_state(state, ctx);
+        self.maybe_resume_remembered(ctx);
     }
 
     fn attach_sqlite_store(&mut self) {

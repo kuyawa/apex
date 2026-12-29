@@ -376,6 +376,53 @@ fun ApexBrowserApp(
         returnHome()
     }
 
+    fun openApproved(
+        app: ApxApp,
+        source: String,
+        choices: Map<String, Boolean>,
+        returnAddress: String?,
+    ) {
+        recentApps = rememberRecentApp(context, recentApps, app, source)
+        SupportResources.install(context, app.manifest.id, app.supportImages)
+        val runtime = ScriptRuntime.fromScript(app.script)
+        val storageGranted = choices["storage"] == true
+        var initialError: String? = null
+        if (storageGranted && app.manifest.id == TODO2_APP_ID) {
+            try {
+                loadTodo2Store(runtime, todoFile(context, app.manifest.id))
+            } catch (e: Exception) {
+                initialError = "Could not load saved tasks: ${e.message ?: "Unknown error"}"
+            }
+        }
+        if (storageGranted && app.manifest.modules.any { it.name == "sqlite" }) {
+            try {
+                SqliteHost.open(context, app.manifest.id)
+                if (!runtime.perform("on_open")) throw ApexError("The app has no on_open action")
+            } catch (e: Exception) {
+                SqliteHost.close()
+                initialError = "Could not open SQLite storage: ${e.message ?: "Unknown error"}"
+            }
+        }
+        HostFilePicker.reset()
+        screen = Screen.Run(
+            app,
+            runtime,
+            storageGranted,
+            choices["files"] == true,
+            returnAddress,
+            initialError,
+        )
+    }
+
+    fun showLoaded(app: ApxApp, source: String, returnAddress: String?) {
+        val remembered = rememberedPermissionChoices(context, app)
+        if (remembered != null) {
+            openApproved(app, source, remembered, returnAddress)
+        } else {
+            screen = Screen.Review(app, source, returnAddress)
+        }
+    }
+
     fun submitAddress() {
         if (loading) return
         val request = try {
@@ -392,7 +439,7 @@ fun ApexBrowserApp(
                 val bytes = fetchApx(request)
                 val app = loadApx(bytes, request.fetchUrl)
                 loading = false
-                screen = Screen.Review(app, request.fetchUrl, request.displayAddress)
+                showLoaded(app, request.fetchUrl, request.displayAddress)
             } catch (e: Exception) {
                 loading = false
                 homeError = "Could not open ${request.fetchUrl}.\n${e.message ?: "Unknown error"}"
@@ -409,7 +456,7 @@ fun ApexBrowserApp(
             if (bytes.size > MAX_DOWNLOAD_BYTES) throw ApexError("APX is larger than 8 MiB")
             val app = loadApx(bytes, uri.toString())
             homeError = null
-            screen = Screen.Review(app, uri.toString(), null)
+            showLoaded(app, uri.toString(), null)
         } catch (e: Exception) {
             homeError = "Could not open the selected APX.\n${e.message ?: "Unknown error"}"
         }
@@ -461,36 +508,8 @@ fun ApexBrowserApp(
                 source = current.source,
                 onCancel = ::returnHome,
                 onOpen = { choices ->
-                    recentApps = rememberRecentApp(context, recentApps, current.app, current.source)
-                    SupportResources.install(context, current.app.manifest.id, current.app.supportImages)
-                    val runtime = ScriptRuntime.fromScript(current.app.script)
-                    val storageGranted = choices["storage"] == true
-                    var initialError: String? = null
-                    if (storageGranted && current.app.manifest.id == TODO2_APP_ID) {
-                        try {
-                            loadTodo2Store(runtime, todoFile(context, current.app.manifest.id))
-                        } catch (e: Exception) {
-                            initialError = "Could not load saved tasks: ${e.message ?: "Unknown error"}"
-                        }
-                    }
-                    if (storageGranted && current.app.manifest.modules.any { it.name == "sqlite" }) {
-                        try {
-                            SqliteHost.open(context, current.app.manifest.id)
-                            if (!runtime.perform("on_open")) throw ApexError("The app has no on_open action")
-                        } catch (e: Exception) {
-                            SqliteHost.close()
-                            initialError = "Could not open SQLite storage: ${e.message ?: "Unknown error"}"
-                        }
-                    }
-                    HostFilePicker.reset()
-                    screen = Screen.Run(
-                        current.app,
-                        runtime,
-                        storageGranted,
-                        choices["files"] == true,
-                        current.returnAddress,
-                        initialError,
-                    )
+                    rememberPermissionChoices(context, current.app, choices)
+                    openApproved(current.app, current.source, choices, current.returnAddress)
                 },
             )
             is Screen.Run -> {

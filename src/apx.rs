@@ -4,6 +4,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
+use sha2::{Digest, Sha256};
 use zip::ZipArchive;
 
 use crate::apf::{self, Formats};
@@ -25,6 +26,8 @@ pub struct LoadedApp {
     pub runtime: Runtime,
     pub source: PathBuf,
     pub icon: Option<AppIcon>,
+    /// SHA-256 of the complete APX archive, or of every file in a source folder.
+    pub fingerprint: String,
 }
 
 /// Load a prototype APX.
@@ -35,6 +38,7 @@ pub struct LoadedApp {
 pub fn load_path(path: &Path) -> Result<LoadedApp> {
     let source = fs::canonicalize(path)
         .with_context(|| format!("could not find app package {}", path.display()))?;
+    let fingerprint = package_fingerprint(&source)?;
 
     let manifest_bytes = read_package_file(&source, "manifest.json", MAX_MANIFEST_BYTES)
         .context("reading manifest.json")?;
@@ -104,7 +108,52 @@ pub fn load_path(path: &Path) -> Result<LoadedApp> {
         runtime,
         source,
         icon,
+        fingerprint,
     })
+}
+
+fn package_fingerprint(source: &Path) -> Result<String> {
+    let mut hasher = Sha256::new();
+    if source.is_dir() {
+        let mut files = Vec::new();
+        collect_package_files(source, source, &mut files)?;
+        files.sort_by(|a, b| a.0.cmp(&b.0));
+        for (relative, path) in files {
+            let bytes = fs::read(&path)
+                .with_context(|| format!("reading {} for its fingerprint", path.display()))?;
+            hasher.update(relative.as_bytes());
+            hasher.update([0]);
+            hasher.update((bytes.len() as u64).to_le_bytes());
+            hasher.update(bytes);
+        }
+    } else {
+        let bytes = fs::read(source)
+            .with_context(|| format!("reading {} for its fingerprint", source.display()))?;
+        hasher.update(bytes);
+    }
+    Ok(format!("{:x}", hasher.finalize()))
+}
+
+fn collect_package_files(
+    root: &Path,
+    directory: &Path,
+    files: &mut Vec<(String, PathBuf)>,
+) -> Result<()> {
+    for entry in
+        fs::read_dir(directory).with_context(|| format!("reading {}", directory.display()))?
+    {
+        let entry = entry?;
+        let path = entry.path();
+        if path.is_dir() {
+            collect_package_files(root, &path, files)?;
+        } else if path.is_file() {
+            let relative = path
+                .strip_prefix(root)
+                .context("package file escaped its source directory")?;
+            files.push((relative.to_string_lossy().replace('\\', "/"), path));
+        }
+    }
+    Ok(())
 }
 
 fn resolve_module_imports(
@@ -578,4 +627,29 @@ fn read_zip_file(path: &Path, name: &str, limit: u64) -> Result<Vec<u8>> {
         bail!("`{name}` exceeds the prototype limit of {limit} bytes");
     }
     Ok(data)
+}
+
+#[cfg(test)]
+mod fingerprint_tests {
+    use super::*;
+
+    #[test]
+    fn source_directory_fingerprint_is_stable_and_changes_with_content() {
+        let root = std::env::temp_dir().join(format!(
+            "apex-fingerprint-{}-{}",
+            std::process::id(),
+            std::thread::current().name().unwrap_or("test")
+        ));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("nested")).unwrap();
+        fs::write(root.join("manifest.json"), b"one").unwrap();
+        fs::write(root.join("nested/data.txt"), b"same").unwrap();
+
+        let before = package_fingerprint(&root).unwrap();
+        assert_eq!(before, package_fingerprint(&root).unwrap());
+        assert_eq!(before.len(), 64);
+        fs::write(root.join("nested/data.txt"), b"changed").unwrap();
+        assert_ne!(before, package_fingerprint(&root).unwrap());
+        let _ = fs::remove_dir_all(root);
+    }
 }
