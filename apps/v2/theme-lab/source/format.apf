@@ -1,0 +1,150 @@
+# Control Sheet v2 — first semantic theme consumer.
+# One palette, two modes. Built-in token values live in docs/DesignSystem.md.
+# Every literal from v1 is gone: labels use tokens, buttons use roles, and the
+# runtime supplies hover, pressed, focus, and disabled recipes.
+
+format "page" {
+    background "background"
+}
+
+format "eyebrow" {
+    color "accent-text"
+    size 12
+    weight 600
+}
+
+format "title" {
+    color "text"
+    size 30
+    weight 600
+}
+
+format "subtitle" {
+    color "text-muted"
+    size 16
+}
+
+format "section" {
+    color "text"
+    size 20
+    weight 600
+}
+
+format "body" {
+    color "text"
+    size 16
+}
+
+format "caption" {
+    color "text-muted"
+    size 12
+}
+
+format "value" {
+    color "text"
+    size 16
+}
+
+format "number" {
+    color "accent-text"
+    size 28
+}
+
+format "color_only" {
+    color "accent-text"
+}
+
+format "size_only" {
+    size 16
+}
+
+format "echo" {
+    color "accent-text"
+    size 16
+}
+
+format "input" {
+    background "surface"
+    color "text"
+    size 16
+}
+
+format "primary_button" {
+    role "primary"
+    size 16
+    weight 600
+}
+
+format "button" {
+    role "secondary"
+    size 16
+    weight 600
+}
+
+format "quiet_button" {
+    role "quiet"
+    size 16
+    weight 600
+}
+
+format "danger_button" {
+    role "destructive"
+    size 16
+    weight 600
+}
+
+format "list" {
+    color "text"
+    size 16
+}
+
+format "checklist" {
+    color "text"
+    size 16
+}
+
+format "datatable" {
+    color "text"
+    size 14
+    weight 400
+}
+
+format "table" {
+    background "surface"
+    color "text"
+    size 16
+}
+
+format "footer" {
+    background "surface"
+}
+
+format "safe" {
+    color "success"
+    size 12
+}
+
+format "footer_hint" {
+    color "text-muted"
+    size 12
+}
+
+format "accent_message" {
+    color "accent-text"
+    size 14
+}
+
+format "success_message" {
+    color "success"
+    size 14
+}
+
+format "warning_message" {
+    color "warning"
+    size 14
+}
+
+format "danger_message" {
+    color "danger"
+    size 14
+}

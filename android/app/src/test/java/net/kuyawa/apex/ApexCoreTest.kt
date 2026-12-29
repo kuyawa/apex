@@ -432,4 +432,13 @@ class ApexCoreTest {
         assertEquals("name_bad", field.invalid)
     }
 
+
+    @Test
+    fun themeLabLoadsWithHintAndBundledThumbnails() {
+        val app = load("theme-lab")
+        assertEquals("net.kuyawa.themelab", app.manifest.id)
+        assertEquals("dark", app.manifest.themeHint)
+        assertEquals(4, app.supportImages.size)
+        assertTrue(app.formats.themed)
+    }
 }

@@ -18,6 +18,7 @@ A piece document collects its responsibilities, vocabulary, accepted boundaries,
 | [Semantic design tokens](DesignTokens.md) | APF token contract | Built-in light/dark palettes, roles, state recipes, data-table contract | Implemented first slice |
 | [Counter v2](counter.md) | Counter — second themed app | Live integer on the default tokens, role hierarchy, equal-width action row | Implemented — macOS + Android |
 | [ToDo v2](todo.md) | ToDo — default-first themed app | Seven-format workspace proof; default text, field, table, selection | Implemented — macOS + Android |
+| [Theme Lab](theme-lab.md) | Theme Lab — state matrix | Roles, field states, disabled rows, thumbnails, theme hint | Implemented — macOS + Android |
 | [AppScript](AppScript.md) | AppScript / APS (`.aps`) | State, logic, action handlers, AI-first language direction | Working draft |
 | [AppModules](AppModules.md) | AppModule / APM (`.apm`) | Loading, composition, module graph | Seed |
 | [AppPackage](AppPackage.md) | APX (`.apx`) | App package, identity, signature, manifest | Seed |
@@ -72,6 +73,8 @@ memo about demo and permission-testing apps. It is not a roadmap or a spec.
   themed first slice, verified on macOS and Android; coverage, permission
   ledger, verification log, and findings. The frozen
   [v1 record](control-sheet-v1.md) is kept for comparison.
+- [Theme Lab](theme-lab.md) — the design-system state-matrix coverage app:
+  roles, fields, messages, disabled rows, thumbnails, and theme hint.
 - [Tic-Tac-Toe — APEX game app](tic-tac-toe.md) — a zero-permission two-player
   game; responsive square board, bound captions, enabled cells, win/draw
   detection, and the new APL fields it introduced.

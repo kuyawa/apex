@@ -166,6 +166,12 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
   accents stay. Tests assert >=7:1 for core text and outlines; verified toggled
   and restored on macOS and phone. No animations exist; reduced motion is
   satisfied by discrete state changes.
+- **Theme Lab (2026-12-29):** new zero-permission coverage app
+  `net.kuyawa.themelab` 0.2.0 (`apps/v2/theme-lab`), manifest hint `dark`;
+  covers button roles, fields/messages, disabled rows in all row widgets,
+  four bundled thumbnails + preview, and image zoom. Docs: `docs/theme-lab.md`;
+  captures: `docs/images/theme-lab-{macos-dark-states,android-states}.png`.
+  Verified on macOS and phone; package test loads it and checks the matrix.
 - **Host implementation**:
   - Rust `src/apf.rs`: ColorSpec (hex or token), 31 built-in color tokens in
     light/dark, theme blocks, `role`, `weight` (400/600), `Formats::palette`,
@@ -184,9 +190,9 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
     ApexBrowserApp, system-bar style follow-through, theme-aware Material
     color scheme for themed Run screens.
 - **Verification passed** (see docs/control-sheet.md for dated evidence):
-  - `cargo test --quiet` — **69 passed**
+  - `cargo test --quiet` — **70 passed**
   - `cargo clippy --all-targets -- -D warnings` clean; `cargo fmt --check` clean
-  - `cd android && ./gradlew testDebugUnitTest` — **22 passed**
+  - `cd android && ./gradlew testDebugUnitTest` — **23 passed**
     (set `ANDROID_HOME=$HOME/Library/Android/sdk` and SDK_ROOT if Gradle cannot
     find SDK; no android/local.properties is committed)
   - Android `assembleDebug` success. Verified on a temporary API 35 emulator
