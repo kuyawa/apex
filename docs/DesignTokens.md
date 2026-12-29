@@ -99,7 +99,8 @@ The Rust built-in palette is the source of truth for these values in
 Interaction, validation, and selection are separate axes. This first slice
 implements the **interaction** axis for buttons, text fields, list/checklist
 rows, and the data table; **selection** is implemented for rows and the data
-table. Validation/error fields are not implemented yet.
+table, and an opt-in invalid binding covers text-field errors. Disabled-row
+masks apply to list, checklist, table, and datatable rows.
 
 ### Buttons
 
@@ -146,7 +147,10 @@ empty Submit demonstrates it.
 - **Row hit target:** the whole row surface selects on a click/tap; clicking a
   row button selects that row first and then performs that button action once.
   Applied to both `datatable` and the older task-shaped `table` on both hosts.
-- Disabled rows are not implemented yet.
+- **Disabled rows:** add `disabled "mask"` to a `list`, `checklist`, `table`, or
+  `datatable`. The mask is a boolean list with one flag per row. True rows use
+  `disabled-surface` / `disabled-text`, ignore hover and activation (select,
+  toggle, cycle, delete, Enter), and are skipped by keyboard navigation.
 
 ## Control shape — 6px default
 
@@ -253,7 +257,7 @@ node. It keeps its priority badge/cycle, mark-done/toggle, and delete actions.
 - Validation/error and warning treatment of actual controls (messages use
   status tokens now). Text fields have the `invalid` binding; automatic
   validation, helper-text components, and warning-field treatment remain open.
-- Image/thumbnail selection states and disabled rows in the data table.
+- Image/thumbnail selection states.
 - App-declared theme hints, shared themes, high contrast, and reduced motion.
 - Token scoping beyond one app, custom non-built-in tokens, and component
   token extensions.

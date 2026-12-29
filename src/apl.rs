@@ -43,6 +43,7 @@ pub struct LayoutNode {
     pub fill: Option<String>,
     pub enabled: Option<String>,
     pub invalid: Option<String>,
+    pub disabled: Option<String>,
     pub nowrap: Option<String>,
     pub square: Option<String>,
     pub when: Option<String>,
@@ -96,6 +97,9 @@ impl LayoutNode {
             result.push(name);
         }
         if let Some(name) = &self.invalid {
+            result.push(name);
+        }
+        if let Some(name) = &self.disabled {
             result.push(name);
         }
         if let Some(name) = &self.when {
@@ -209,6 +213,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
     let mut fill = None;
     let mut enabled = None;
     let mut invalid = None;
+    let mut disabled = None;
     let mut nowrap = None;
     let mut square = None;
     let mut when = None;
@@ -229,8 +234,8 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                     match property.as_str() {
                         "format" | "bind" | "action" | "submit" | "placeholder" | "select"
                         | "checked" | "toggle" | "delete" | "badge" | "cycle" | "onselect"
-                        | "empty" | "fill" | "enabled" | "invalid" | "nowrap" | "square"
-                        | "when" | "headers" | "bindings" => {
+                        | "empty" | "fill" | "enabled" | "invalid" | "disabled" | "nowrap"
+                        | "square" | "when" | "headers" | "bindings" => {
                             let (_, property_line) = cursor.expect_ident("a node property")?;
                             let (value, _) =
                                 cursor.expect_string("a string value for the property")?;
@@ -359,6 +364,14 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                                     }
                                     invalid = Some(value);
                                 }
+                                "disabled" => {
+                                    if disabled.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `disabled` on `{word}`"
+                                        );
+                                    }
+                                    disabled = Some(value);
+                                }
                                 "nowrap" => {
                                     if nowrap.is_some() {
                                         bail!(
@@ -435,6 +448,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         fill,
         enabled,
         invalid,
+        disabled,
         nowrap,
         square,
         when,
@@ -487,6 +501,14 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
     }
     if node.invalid.is_some() && node.kind != LayoutKind::TextField {
         bail!("`invalid` is only valid on `textfield` nodes");
+    }
+    if node.disabled.is_some()
+        && !matches!(
+            node.kind,
+            LayoutKind::List | LayoutKind::Checklist | LayoutKind::Table | LayoutKind::DataTable
+        )
+    {
+        bail!("`disabled` is only valid on `list`, `checklist`, `table` and `datatable` nodes");
     }
     if node.nowrap.is_some() && node.kind != LayoutKind::Row {
         bail!("`nowrap` is only valid on `row` nodes");
@@ -1153,6 +1175,22 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(bad_fill.contains("fill"), "{bad_fill}");
+    }
+
+    #[test]
+    fn disabled_is_a_row_mask_on_row_widgets_only() {
+        let root = parse(
+            r#"scene { datatable { headers "A" bindings "rows" select "sel" disabled "off" } }"#,
+        )
+        .unwrap();
+        let table = &root.children[0];
+        assert_eq!(table.disabled.as_deref(), Some("off"));
+        assert_eq!(root.referenced_bindings(), vec!["sel", "off", "rows"]);
+
+        let error = parse(r#"scene { textfield { bind "name" disabled "off" } }"#)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("disabled"), "{error}");
     }
 
     #[test]

@@ -207,6 +207,7 @@ fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
                     None => {}
                 }
             }
+            validate_disabled_mask(node, runtime, row_count)?;
             if let Some(select) = &node.select
                 && !matches!(runtime.value(select), Some(Value::Int(_)))
             {
@@ -275,6 +276,11 @@ fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
             {
                 bail!("textfield binding `{binding}` must be a text state variable");
             }
+            if let Some(binding) = &node.invalid
+                && !matches!(runtime.value(binding), Some(Value::Bool(_)))
+            {
+                bail!("textfield invalid binding `{binding}` must be a boolean state variable");
+            }
         }
         LayoutKind::List => {
             if let Some(binding) = &node.bind {
@@ -293,6 +299,15 @@ fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
                     None => {}
                 }
             }
+            let item_count = match node
+                .bind
+                .as_deref()
+                .and_then(|binding| runtime.value(binding))
+            {
+                Some(Value::List(items)) => Some(items.len()),
+                _ => None,
+            };
+            validate_disabled_mask(node, runtime, item_count)?;
             if let Some(selection) = &node.select
                 && !matches!(runtime.value(selection), Some(Value::Int(_)))
             {
@@ -320,6 +335,7 @@ fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
                     None => {}
                 }
             }
+            validate_disabled_mask(node, runtime, item_count)?;
             if let Some(checked) = &node.checked {
                 match runtime.value(checked) {
                     Some(Value::List(flags))
@@ -408,6 +424,7 @@ fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
                     }
                 }
             }
+            validate_disabled_mask(node, runtime, item_count)?;
             if let Some(selection) = &node.select
                 && !matches!(runtime.value(selection), Some(Value::Int(_)))
             {
@@ -419,6 +436,37 @@ fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
 
     for child in &node.children {
         validate_binding_types(child, runtime)?;
+    }
+    Ok(())
+}
+
+fn validate_disabled_mask(
+    node: &LayoutNode,
+    runtime: &Runtime,
+    count: Option<usize>,
+) -> Result<()> {
+    let Some(binding) = node.disabled.as_deref() else {
+        return Ok(());
+    };
+    match runtime.value(binding) {
+        Some(Value::List(values)) if values.iter().all(|value| matches!(value, Value::Bool(_))) => {
+            if let Some(count) = count
+                && values.len() != count
+            {
+                bail!(
+                    "disabled binding `{binding}` has {} flags for {count} rows",
+                    values.len()
+                );
+            }
+        }
+        Some(Value::List(_)) => bail!("disabled binding `{binding}` must contain only booleans"),
+        Some(other) => {
+            bail!(
+                "disabled binding `{binding}` must be a list, got {}",
+                other.type_name()
+            )
+        }
+        None => {}
     }
     Ok(())
 }

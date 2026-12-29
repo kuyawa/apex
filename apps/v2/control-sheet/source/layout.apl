@@ -19,7 +19,7 @@ scene {
         label "DATA TABLE" {
             format "section"
         }
-        label "A real four-column dataset: text, selection, hover, keyboard focus, and an internal scroll for the desktop." {
+        label "A real four-column dataset: text, selection, hover, keyboard focus, and two disabled Next rows." {
             format "body"
         }
         datatable {
@@ -28,6 +28,7 @@ scene {
             select "data_selected"
             onselect "select_data"
             action "select_data"
+            disabled "data_disabled"
             empty "No rows yet. Select another dataset to start over."
             format "datatable"
         }
@@ -162,12 +163,13 @@ scene {
         label "LIST" {
             format "section"
         }
-        label "Six selectable rows, then clear and restore the list." {
+        label "Six rows, clear and restore; Delta is a disabled row." {
             format "body"
         }
         list {
             bind "list_items"
             select "list_selected"
+            disabled "list_disabled"
             format "list"
         }
         row {
@@ -197,7 +199,7 @@ scene {
         label "CHECKLIST" {
             format "section"
         }
-        label "Select a row or toggle a box. Arrow keys move; Space or Enter toggles." {
+        label "Select a row or toggle a box. Script is disabled; arrows skip it." {
             format "body"
         }
         checklist {
@@ -205,13 +207,14 @@ scene {
             checked "check_flags"
             select "check_selected"
             toggle "toggle_check"
+            disabled "check_disabled"
             format "checklist"
         }
 
         label "TASK TABLE" {
             format "section"
         }
-        label "The specialized task table keeps its priority, done, and delete actions." {
+        label "The task table keeps its priority, done, and delete actions; Script passes is disabled." {
             format "body"
         }
         table {
@@ -223,6 +226,7 @@ scene {
             cycle "cycle_table"
             delete "delete_table"
             onselect "select_table"
+            disabled "table_disabled"
             empty "No table rows — reload to start over."
             format "table"
         }

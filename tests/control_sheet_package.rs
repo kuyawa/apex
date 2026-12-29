@@ -232,3 +232,25 @@ fn control_sheet_invalid_index_fails_without_changing_state() {
     assert_eq!(app.runtime.value("guard").cloned(), guard);
     assert_eq!(app.runtime.value("table_items").cloned(), table);
 }
+
+#[test]
+fn control_sheet_disabled_row_masks_are_declared_and_loaded() {
+    let app = apx::load_path(&package_path()).unwrap();
+
+    assert_eq!(
+        bool_list(&app.runtime, "data_disabled"),
+        vec![false, false, false, false, false, false, true, true]
+    );
+    assert_eq!(
+        bool_list(&app.runtime, "list_disabled"),
+        vec![false, false, false, true, false, false]
+    );
+    assert_eq!(
+        bool_list(&app.runtime, "check_disabled"),
+        vec![false, false, true, false]
+    );
+    assert_eq!(
+        bool_list(&app.runtime, "table_disabled"),
+        vec![false, false, true]
+    );
+}

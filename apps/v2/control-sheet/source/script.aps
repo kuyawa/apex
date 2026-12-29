@@ -20,21 +20,25 @@ state {
     data_platform_notice = "-"
     data_owner_notice = "-"
     data_status_notice = "-"
+    data_disabled = [false, false, false, false, false, false, true, true]
 
     list_items = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"]
     list_backup = ["Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"]
     list_selected = 0
+    list_disabled = [false, false, false, true, false, false]
 
     check_items = ["Layout", "Format", "Script", "Table"]
     check_flags = [true, false, true, false]
     check_selected = 0
     check_count = 2
+    check_disabled = [false, false, true, false]
 
     table_items = ["Layout passes", "Format passes", "Script passes"]
     table_done = [false, true, false]
     table_badges = ["High", "Normal", "Low"]
     table_selected = -1
     table_notice = "No row selected"
+    table_disabled = [false, false, true]
     guard = "Guard: unchanged after invalid index"
 }
 

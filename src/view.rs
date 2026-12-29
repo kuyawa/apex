@@ -1314,6 +1314,7 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
                     .collect(),
                 _ => Vec::new(),
             };
+            let disabled = disabled_mask(node, runtime);
             let selected = node
                 .select
                 .as_deref()
@@ -1356,17 +1357,20 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
                             } else {
                                 for (index, item) in items.iter().enumerate() {
                                     let is_selected = selected == index as i64;
-                                    let text_color = if ctx.themed && is_selected {
+                                    let is_disabled = disabled.get(index).copied().unwrap_or(false);
+                                    let text_color = if is_disabled && ctx.themed {
+                                        ctx.token("disabled-text")
+                                    } else if ctx.themed && is_selected {
                                         ctx.token("selection-text")
                                     } else {
                                         color
                                     };
                                     let row = egui::Button::selectable(
-                                        is_selected,
+                                        is_selected && !is_disabled,
                                         egui::RichText::new(item).size(size).color(text_color),
                                     )
                                     .min_size(egui::vec2(LIST_WIDTH, LIST_ROW_HEIGHT));
-                                    if ui.add(row).clicked() {
+                                    if ui.add_enabled(!is_disabled, row).clicked() {
                                         new_selection = Some(index as i64);
                                     }
                                 }
@@ -1419,6 +1423,7 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
                 .as_deref()
                 .and_then(|name| runtime.int(name))
                 .unwrap_or(-1);
+            let disabled = disabled_mask(node, runtime);
             let focus_id =
                 ui.make_persistent_id(("apex-checklist", node as *const LayoutNode as usize));
             let mut next_selection = None;
@@ -1456,28 +1461,28 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
                     )
                 });
                 if !items.is_empty() && (down || up) {
-                    let last = items.len() as i64 - 1;
-                    let target = if down {
-                        if selected < 0 {
-                            0
-                        } else {
-                            (selected + 1).min(last)
-                        }
-                    } else if selected < 0 {
-                        last
-                    } else {
-                        (selected - 1).max(0)
-                    };
-                    if target != selected {
+                    let movement = if down { RowMove::Down } else { RowMove::Up };
+                    if let Some(target) =
+                        row_navigation_target(&disabled, items.len(), selected, movement)
+                        && target != selected
+                    {
                         next_selection = Some(target);
                         selected = target;
                         moved_with_keyboard = true;
                     }
                 }
-                if activate && selected >= 0 && (selected as usize) < items.len() {
+                if activate
+                    && selected >= 0
+                    && (selected as usize) < items.len()
+                    && !disabled.get(selected as usize).copied().unwrap_or(false)
+                {
                     toggle_index = Some(selected);
                 }
-                if remove && selected >= 0 && (selected as usize) < items.len() {
+                if remove
+                    && selected >= 0
+                    && (selected as usize) < items.len()
+                    && !disabled.get(selected as usize).copied().unwrap_or(false)
+                {
                     delete_pressed = true;
                 }
             }
@@ -1518,16 +1523,21 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
                                 for (index, item) in items.iter().enumerate() {
                                     let checked = checks.get(index).copied().unwrap_or(false);
                                     let is_selected = selected == index as i64;
+                                    let is_disabled = disabled.get(index).copied().unwrap_or(false);
                                     ui.horizontal(|ui| {
                                         let mut flag = checked;
-                                        let checkbox =
-                                            ui.add(egui::Checkbox::without_text(&mut flag));
-                                        if checkbox.changed() {
+                                        let checkbox = ui.add_enabled(
+                                            !is_disabled,
+                                            egui::Checkbox::without_text(&mut flag),
+                                        );
+                                        if checkbox.changed() && !is_disabled {
                                             toggle_index = Some(index as i64);
                                             focus_requested = true;
                                         }
 
-                                        let text_color = if ctx.themed && is_selected {
+                                        let text_color = if ctx.themed && is_disabled {
+                                            ctx.token("disabled-text")
+                                        } else if ctx.themed && is_selected {
                                             ctx.token("selection-text")
                                         } else if ctx.themed && checked {
                                             ctx.token("text-muted")
@@ -1539,8 +1549,12 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
                                         if checked {
                                             text = text.strikethrough();
                                         }
-                                        let row = ui.selectable_label(is_selected, text);
-                                        if row.clicked() {
+                                        let row = if is_disabled {
+                                            ui.add(egui::Label::new(text).selectable(false))
+                                        } else {
+                                            ui.selectable_label(is_selected, text)
+                                        };
+                                        if row.clicked() && !is_disabled {
                                             next_selection = Some(index as i64);
                                             focus_requested = true;
                                         }
@@ -1960,6 +1974,7 @@ fn draw_datatable(
         })
         .collect();
     let row_count = columns.iter().map(Vec::len).min().unwrap_or(0);
+    let disabled = disabled_mask(node, runtime);
     let mut selected = node
         .select
         .as_deref()
@@ -2014,43 +2029,35 @@ fn draw_datatable(
                     input.key_pressed(egui::Key::Enter),
                 )
             });
-            let last = row_count as i64 - 1;
-            let page = 10i64;
-            if down || up || home || end || page_up || page_down {
-                let target = if down {
-                    if selected < 0 {
-                        0
-                    } else {
-                        (selected + 1).min(last)
-                    }
-                } else if up {
-                    if selected < 0 {
-                        last
-                    } else {
-                        (selected - 1).max(0)
-                    }
-                } else if home {
-                    0
-                } else if end {
-                    last
-                } else if page_down {
-                    if selected < 0 {
-                        0
-                    } else {
-                        (selected + page).min(last)
-                    }
-                } else if selected < 0 {
-                    last
-                } else {
-                    (selected - page).max(0)
-                };
-                if target != selected || selected < 0 {
-                    selected = target;
-                    new_selection = Some(target);
-                    moved_with_keyboard = true;
-                }
+            let movement = if down {
+                Some(RowMove::Down)
+            } else if up {
+                Some(RowMove::Up)
+            } else if home {
+                Some(RowMove::Home)
+            } else if end {
+                Some(RowMove::End)
+            } else if page_down {
+                Some(RowMove::PageDown)
+            } else if page_up {
+                Some(RowMove::PageUp)
+            } else {
+                None
+            };
+            if let Some(movement) = movement
+                && let Some(target) =
+                    row_navigation_target(&disabled, row_count, selected, movement)
+                && (target != selected || selected < 0)
+            {
+                selected = target;
+                new_selection = Some(target);
+                moved_with_keyboard = true;
             }
-            if activate && selected >= 0 && (selected as usize) < row_count {
+            if activate
+                && selected >= 0
+                && (selected as usize) < row_count
+                && !disabled.get(selected as usize).copied().unwrap_or(false)
+            {
                 activate_requested = true;
             }
         }
@@ -2081,7 +2088,15 @@ fn draw_datatable(
                 ui.add_space(4.0);
                 for index in 0..row_count {
                     let is_selected = selected == index as i64;
-                    let fill = if is_selected {
+                    let is_disabled = disabled.get(index).copied().unwrap_or(false);
+                    let row_color = if is_disabled {
+                        color.gamma_multiply(0.5)
+                    } else {
+                        color
+                    };
+                    let fill = if is_disabled {
+                        Color32::from_rgb(0x0b, 0x18, 0x27)
+                    } else if is_selected {
                         Color32::from_rgb(0x1f, 0x3b, 0x40)
                     } else if index % 2 == 1 {
                         Color32::from_rgb(0x11, 0x18, 0x20)
@@ -2101,7 +2116,7 @@ fn draw_datatable(
                                                 column.get(index).map(String::as_str).unwrap_or(""),
                                             )
                                             .size(size)
-                                            .color(color),
+                                            .color(row_color),
                                         )
                                         .selectable(false),
                                     );
@@ -2128,7 +2143,7 @@ fn draw_datatable(
                             readable.clone(),
                         )
                     });
-                    if response.clicked() {
+                    if response.clicked() && !is_disabled {
                         new_selection = Some(index as i64);
                         moved_with_keyboard = false;
                         focus_requested = true;
@@ -2139,6 +2154,7 @@ fn draw_datatable(
                 }
             } else {
                 for index in 0..row_count {
+                    let is_disabled = disabled.get(index).copied().unwrap_or(false);
                     let text = headers
                         .iter()
                         .zip(&columns)
@@ -2153,11 +2169,15 @@ fn draw_datatable(
                     let response = ui.add(
                         egui::Button::selectable(
                             selected == index as i64,
-                            egui::RichText::new(text).size(size).color(color),
+                            egui::RichText::new(text).size(size).color(if is_disabled {
+                                color.gamma_multiply(0.5)
+                            } else {
+                                color
+                            }),
                         )
                         .min_size(egui::vec2(ui.available_width(), 0.0)),
                     );
-                    if response.clicked() {
+                    if response.clicked() && !is_disabled {
                         new_selection = Some(index as i64);
                     }
                 }
@@ -2189,6 +2209,91 @@ fn draw_datatable(
     if new_selection.is_some() || activate_requested || focus_requested {
         ui.ctx().request_repaint();
     }
+}
+
+#[derive(Clone, Copy)]
+enum RowMove {
+    Down,
+    Up,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+}
+
+fn disabled_mask(node: &LayoutNode, runtime: &Runtime) -> Vec<bool> {
+    match node
+        .disabled
+        .as_deref()
+        .and_then(|binding| runtime.value(binding))
+    {
+        Some(Value::List(values)) => values
+            .iter()
+            .map(|value| matches!(value, Value::Bool(true)))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn next_enabled_row(disabled: &[bool], count: usize, start: isize, step: isize) -> Option<usize> {
+    let mut index = start;
+    while index >= 0 && (index as usize) < count {
+        let candidate = index as usize;
+        if !disabled.get(candidate).copied().unwrap_or(false) {
+            return Some(candidate);
+        }
+        index += step;
+    }
+    None
+}
+
+fn row_navigation_target(
+    disabled: &[bool],
+    count: usize,
+    selected: i64,
+    movement: RowMove,
+) -> Option<i64> {
+    if count == 0 {
+        return None;
+    }
+    let last = count as isize - 1;
+    let (start, step) = match movement {
+        RowMove::Down => (
+            if selected < 0 {
+                0
+            } else {
+                selected as isize + 1
+            },
+            1,
+        ),
+        RowMove::Up => (
+            if selected < 0 {
+                last
+            } else {
+                selected as isize - 1
+            },
+            -1,
+        ),
+        RowMove::Home => (0, 1),
+        RowMove::End => (last, -1),
+        RowMove::PageDown => (
+            if selected < 0 {
+                0
+            } else {
+                (selected as isize + 10).min(last)
+            },
+            1,
+        ),
+        RowMove::PageUp => (
+            if selected < 0 {
+                last
+            } else {
+                (selected as isize - 10).max(0)
+            },
+            -1,
+        ),
+    };
+    next_enabled_row(disabled, count, start, step).map(|index| index as i64)
 }
 
 fn draw_themed_datatable(
@@ -2230,6 +2335,7 @@ fn draw_themed_datatable(
         })
         .collect();
     let row_count = columns.iter().map(Vec::len).min().unwrap_or(0);
+    let disabled = disabled_mask(node, runtime);
 
     if row_count == 0 {
         egui::Frame::NONE
@@ -2286,43 +2392,35 @@ fn draw_themed_datatable(
                     input.key_pressed(egui::Key::Enter),
                 )
             });
-            let last = row_count as i64 - 1;
-            let page = 10i64;
-            if down || up || home || end || page_up || page_down {
-                let target = if down {
-                    if selected < 0 {
-                        0
-                    } else {
-                        (selected + 1).min(last)
-                    }
-                } else if up {
-                    if selected < 0 {
-                        last
-                    } else {
-                        (selected - 1).max(0)
-                    }
-                } else if home {
-                    0
-                } else if end {
-                    last
-                } else if page_down {
-                    if selected < 0 {
-                        0
-                    } else {
-                        (selected + page).min(last)
-                    }
-                } else if selected < 0 {
-                    last
-                } else {
-                    (selected - page).max(0)
-                };
-                if target != selected || selected < 0 {
-                    selected = target;
-                    new_selection = Some(target);
-                    moved_with_keyboard = true;
-                }
+            let movement = if down {
+                Some(RowMove::Down)
+            } else if up {
+                Some(RowMove::Up)
+            } else if home {
+                Some(RowMove::Home)
+            } else if end {
+                Some(RowMove::End)
+            } else if page_down {
+                Some(RowMove::PageDown)
+            } else if page_up {
+                Some(RowMove::PageUp)
+            } else {
+                None
+            };
+            if let Some(movement) = movement
+                && let Some(target) =
+                    row_navigation_target(&disabled, row_count, selected, movement)
+                && (target != selected || selected < 0)
+            {
+                selected = target;
+                new_selection = Some(target);
+                moved_with_keyboard = true;
             }
-            if activate && selected >= 0 && (selected as usize) < row_count {
+            if activate
+                && selected >= 0
+                && (selected as usize) < row_count
+                && !disabled.get(selected as usize).copied().unwrap_or(false)
+            {
                 activate_requested = true;
             }
         }
@@ -2412,12 +2510,21 @@ fn draw_themed_datatable(
                         ui.spacing_mut().item_spacing.y = 0.0;
                         for index in 0..row_count {
                             let is_selected = selected == index as i64;
-                            let row_fill = if is_selected {
+                            let is_disabled = disabled.get(index).copied().unwrap_or(false);
+                            let row_fill = if is_disabled {
+                                ctx.token("disabled-surface")
+                            } else if is_selected {
                                 selection_bg
                             } else {
                                 Color32::TRANSPARENT
                             };
-                            let row_text = if is_selected { selection_text } else { text };
+                            let row_text = if is_disabled {
+                                ctx.token("disabled-text")
+                            } else if is_selected {
+                                selection_text
+                            } else {
+                                text
+                            };
                             let row = egui::Frame::NONE.fill(row_fill).show(ui, |ui| {
                                 ui.spacing_mut().item_spacing.x = 0.0;
                                 let response = ui.allocate_ui_with_layout(
@@ -2455,12 +2562,12 @@ fn draw_themed_datatable(
                             });
                             let response = row.response.interact(egui::Sense::click());
                             let rect = response.rect;
-                            if response.is_pointer_button_down_on() {
+                            if !is_disabled && response.is_pointer_button_down_on() {
                                 ui.painter().rect_filled(rect, 0.0, pressed_layer);
-                            } else if response.hovered() && !is_selected {
+                            } else if !is_disabled && response.hovered() && !is_selected {
                                 ui.painter().rect_filled(rect, 0.0, hover_layer);
                             }
-                            if is_selected {
+                            if is_selected && !is_disabled {
                                 ui.painter().rect_filled(
                                     egui::Rect::from_min_size(
                                         rect.left_top() + egui::vec2(6.0, 9.0),
@@ -2494,7 +2601,7 @@ fn draw_themed_datatable(
                                     readable.clone(),
                                 )
                             });
-                            if response.clicked() {
+                            if response.clicked() && !is_disabled {
                                 new_selection = Some(index as i64);
                                 moved_with_keyboard = false;
                                 focus_requested = true;
@@ -2516,8 +2623,11 @@ fn draw_themed_datatable(
                         ui.spacing_mut().item_spacing.y = 8.0;
                         for index in 0..row_count {
                             let is_selected = selected == index as i64;
+                            let is_disabled = disabled.get(index).copied().unwrap_or(false);
                             let mut frame = egui::Frame::NONE
-                                .fill(if is_selected {
+                                .fill(if is_disabled {
+                                    ctx.token("disabled-surface")
+                                } else if is_selected {
                                     selection_bg
                                 } else {
                                     ctx.token("surface")
@@ -2525,7 +2635,7 @@ fn draw_themed_datatable(
                                 .corner_radius(THEMED_CONTROL_RADIUS)
                                 .stroke(egui::Stroke::new(1.0, border))
                                 .inner_margin(egui::Margin::symmetric(12, 10));
-                            if is_selected {
+                            if is_selected && !is_disabled {
                                 frame = frame.stroke(egui::Stroke::new(1.0, ctx.token("accent")));
                             }
                             let card = frame.show(ui, |ui| {
@@ -2537,7 +2647,9 @@ fn draw_themed_datatable(
                                                 egui::vec2(96.0, 22.0),
                                                 egui::Label::new(
                                                     egui::RichText::new(*header).size(12.0).color(
-                                                        if is_selected {
+                                                        if is_disabled {
+                                                            ctx.token("disabled-text")
+                                                        } else if is_selected {
                                                             selection_text
                                                         } else {
                                                             ctx.token("text-muted")
@@ -2555,7 +2667,9 @@ fn draw_themed_datatable(
                                                             .unwrap_or(""),
                                                     )
                                                     .size(size)
-                                                    .color(if is_selected {
+                                                    .color(if is_disabled {
+                                                        ctx.token("disabled-text")
+                                                    } else if is_selected {
                                                         selection_text
                                                     } else {
                                                         text
@@ -2568,7 +2682,7 @@ fn draw_themed_datatable(
                                 });
                             });
                             let response = card.response.interact(egui::Sense::click());
-                            if response.clicked() {
+                            if response.clicked() && !is_disabled {
                                 new_selection = Some(index as i64);
                                 focus_requested = true;
                             }
@@ -2664,6 +2778,7 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
             .collect(),
         _ => Vec::new(),
     };
+    let disabled = disabled_mask(node, runtime);
     let mut selected = node
         .select
         .as_deref()
@@ -2702,28 +2817,27 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
             )
         });
         if !items.is_empty() && (down || up) {
-            let last = items.len() as i64 - 1;
-            let target = if down {
-                if selected < 0 {
-                    0
-                } else {
-                    (selected + 1).min(last)
-                }
-            } else if selected < 0 {
-                last
-            } else {
-                (selected - 1).max(0)
-            };
-            if target != selected {
+            let movement = if down { RowMove::Down } else { RowMove::Up };
+            if let Some(target) = row_navigation_target(&disabled, items.len(), selected, movement)
+                && target != selected
+            {
                 next_selection = Some(target);
                 selected = target;
                 moved_with_keyboard = true;
             }
         }
-        if activate && selected >= 0 && (selected as usize) < items.len() {
+        if activate
+            && selected >= 0
+            && (selected as usize) < items.len()
+            && !disabled.get(selected as usize).copied().unwrap_or(false)
+        {
             toggle_index = Some(selected);
         }
-        if remove && selected >= 0 && (selected as usize) < items.len() {
+        if remove
+            && selected >= 0
+            && (selected as usize) < items.len()
+            && !disabled.get(selected as usize).copied().unwrap_or(false)
+        {
             delete_pressed = true;
         }
     }
@@ -2839,14 +2953,29 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
                     for (index, item) in items.iter().enumerate() {
                         let checked = checks.get(index).copied().unwrap_or(false);
                         let is_selected = selected == index as i64;
+                        let is_disabled = disabled.get(index).copied().unwrap_or(false);
                         let badge = badges.get(index).map(String::as_str).unwrap_or("Normal");
-                        let (badge_background, badge_color) = if ctx.themed {
+                        let (badge_background, badge_color) = if is_disabled && ctx.themed {
+                            (ctx.token("disabled-surface"), ctx.token("disabled-text"))
+                        } else if ctx.themed {
                             themed_priority_colors(badge, ctx)
                         } else {
                             priority_colors(badge)
                         };
 
-                        let (row_background, row_border) = if is_selected {
+                        let (row_background, row_border) = if is_disabled {
+                            if ctx.themed {
+                                (
+                                    ctx.token("disabled-surface"),
+                                    egui::Stroke::new(1.0, ctx.token("border")),
+                                )
+                            } else {
+                                (
+                                    Color32::from_rgb(0x0b, 0x18, 0x27),
+                                    egui::Stroke::new(1.0, Color32::from_rgb(0x14, 0x26, 0x36)),
+                                )
+                            }
+                        } else if is_selected {
                             if ctx.themed {
                                 (
                                     ctx.token("selection"),
@@ -2883,7 +3012,9 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
                                 )
                             }
                         };
-                        let title_color = if checked {
+                        let title_color = if is_disabled && ctx.themed {
+                            ctx.token("disabled-text")
+                        } else if checked {
                             if ctx.themed {
                                 ctx.token("text-muted")
                             } else {
@@ -2926,6 +3057,11 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
                                 },
                             )
                         };
+                        let (done_background, done_color) = if is_disabled && ctx.themed {
+                            (ctx.token("disabled-surface"), ctx.token("disabled-text"))
+                        } else {
+                            (done_background, done_color)
+                        };
 
                         let row_frame = egui::Frame::NONE
                             .fill(row_background)
@@ -2945,18 +3081,19 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
                             ui.set_min_width(row_width - row_margin_x * 2.0);
                             ui.spacing_mut().item_spacing.x = column_gap;
                             ui.horizontal(|ui| {
-                                let badge_response = ui.add_sized(
-                                    egui::vec2(badge_width, 30.0),
+                                let badge_response = ui.add_enabled(
+                                    !is_disabled,
                                     egui::Button::new(
                                         egui::RichText::new(badge).size(14.0).color(badge_color),
                                     )
+                                    .min_size(egui::vec2(badge_width, 30.0))
                                     .fill(badge_background)
                                     .stroke(egui::Stroke::NONE)
                                     .corner_radius(
                                         if ctx.themed { THEMED_CONTROL_RADIUS } else { 9 },
                                     ),
                                 );
-                                if badge_response.clicked() {
+                                if badge_response.clicked() && !is_disabled {
                                     next_selection = Some(index as i64);
                                     cycle_index = Some(index as i64);
                                     focus_requested = true;
@@ -2975,20 +3112,21 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
                                     },
                                 );
 
-                                let done_response = ui.add_sized(
-                                    egui::vec2(action_width, 30.0),
+                                let done_response = ui.add_enabled(
+                                    !is_disabled,
                                     egui::Button::new(
                                         egui::RichText::new(done_label)
                                             .size(15.0)
                                             .color(done_color),
                                     )
+                                    .min_size(egui::vec2(action_width, 30.0))
                                     .fill(done_background)
                                     .stroke(egui::Stroke::NONE)
                                     .corner_radius(
                                         if ctx.themed { THEMED_CONTROL_RADIUS } else { 9 },
                                     ),
                                 );
-                                if done_response.clicked() {
+                                if done_response.clicked() && !is_disabled {
                                     next_selection = Some(index as i64);
                                     toggle_index = Some(index as i64);
                                     focus_requested = true;
@@ -3004,7 +3142,7 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runti
                                     row_response.response.rect.contains(position)
                                 })
                         });
-                        if row_clicked {
+                        if row_clicked && !is_disabled {
                             next_selection = Some(index as i64);
                             focus_requested = true;
                         }
@@ -3102,4 +3240,31 @@ fn themed_priority_colors(label: &str, ctx: &ViewContext<'_>) -> (Color32, Color
 
 fn rgb(color: Rgb) -> Color32 {
     Color32::from_rgb(color.r, color.g, color.b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn row_navigation_skips_disabled_rows() {
+        let disabled = [false, true, false, false];
+        assert_eq!(
+            row_navigation_target(&disabled, 4, -1, RowMove::Down),
+            Some(0)
+        );
+        assert_eq!(
+            row_navigation_target(&disabled, 4, 0, RowMove::Down),
+            Some(2)
+        );
+        assert_eq!(row_navigation_target(&disabled, 4, 2, RowMove::Up), Some(0));
+        assert_eq!(
+            row_navigation_target(&disabled, 4, -1, RowMove::End),
+            Some(3)
+        );
+        assert_eq!(
+            row_navigation_target(&[true, true], 2, -1, RowMove::Down),
+            None
+        );
+    }
 }

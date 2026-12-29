@@ -1353,6 +1353,7 @@ private fun ListNode(
 ) {
     val items = ((node.bind?.let { runtime.state[it] } as? Value.ListValue)?.items ?: emptyList())
         .mapNotNull { (it as? Value.TextValue)?.value }
+    val disabled = disabledRowMask(node, runtime)
     val selected = node.select?.let { runtime.int(it) } ?: -1L
     val palette = LocalApexTheme.current
     val textColor = fmt.textColor(palette)
@@ -1368,8 +1369,11 @@ private fun ListNode(
         } else {
             items.forEachIndexed { index, item ->
                 val isSelected = selected == index.toLong()
+                val isDisabled = disabled.getOrElse(index) { false }
                 Surface(
-                    color = if (isSelected) {
+                    color = if (isDisabled) {
+                        palette.orLegacy("disabled-surface", Color(0xFF0B1827))
+                    } else if (isSelected) {
                         palette.orLegacy("selection", Color(0xFF163549))
                     } else {
                         palette.orLegacy("surface", Color(0xFF102135))
@@ -1378,8 +1382,8 @@ private fun ListNode(
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(if (palette.themed) Modifier.heightIn(min = 48.dp) else Modifier)
-                        .border(1.dp, rowBorderColor(isSelected, palette), RoundedCornerShape(if (palette.themed) ControlCornerRadius else 8.dp))
-                        .clickable {
+                        .border(1.dp, rowBorderColor(isSelected && !isDisabled, palette), RoundedCornerShape(if (palette.themed) ControlCornerRadius else 8.dp))
+                        .clickable(enabled = !isDisabled) {
                             try {
                                 node.select?.let { runtime.setInt(it, index.toLong()) }
                                 onChanged()
@@ -1390,7 +1394,8 @@ private fun ListNode(
                 ) {
                     Text(
                         item,
-                        color = if (palette.themed && isSelected) palette.color("selection-text") else textColor,
+                        color = if (isDisabled) palette.orLegacy("disabled-text", textColor.copy(alpha = 0.45f))
+                            else if (palette.themed && isSelected) palette.color("selection-text") else textColor,
                         fontSize = textSize,
                         fontWeight = fmt.fontWeight(),
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
@@ -1414,12 +1419,14 @@ private fun ChecklistNode(
         .mapNotNull { (it as? Value.TextValue)?.value }
     val checks = ((node.checked?.let { runtime.state[it] } as? Value.ListValue)?.items ?: emptyList())
         .map { (it as? Value.BoolValue)?.value == true }
+    val disabled = disabledRowMask(node, runtime)
     val selected = node.select?.let { runtime.int(it) } ?: -1L
     val palette = LocalApexTheme.current
     val textColor = fmt.textColor(palette)
     val textSize = fmt.fontSize(palette).sp
 
     fun selectAndToggle(index: Int) {
+        if (disabled.getOrElse(index) { false }) return
         try {
             node.select?.let { runtime.setInt(it, index.toLong()) }
             node.toggle?.let {
@@ -1442,8 +1449,11 @@ private fun ChecklistNode(
             items.forEachIndexed { index, item ->
                 val checked = checks.getOrElse(index) { false }
                 val isSelected = selected == index.toLong()
+                val isDisabled = disabled.getOrElse(index) { false }
                 Surface(
-                    color = if (isSelected) {
+                    color = if (isDisabled) {
+                        palette.orLegacy("disabled-surface", Color(0xFF0B1827))
+                    } else if (isSelected) {
                         palette.orLegacy("selection", Color(0xFF163549))
                     } else {
                         palette.orLegacy("surface", Color(0xFF102135))
@@ -1452,8 +1462,8 @@ private fun ChecklistNode(
                     modifier = Modifier
                         .fillMaxWidth()
                         .then(if (palette.themed) Modifier.heightIn(min = 48.dp) else Modifier)
-                        .border(1.dp, rowBorderColor(isSelected, palette), RoundedCornerShape(if (palette.themed) ControlCornerRadius else 8.dp))
-                        .clickable {
+                        .border(1.dp, rowBorderColor(isSelected && !isDisabled, palette), RoundedCornerShape(if (palette.themed) ControlCornerRadius else 8.dp))
+                        .clickable(enabled = !isDisabled) {
                             try {
                                 node.select?.let { runtime.setInt(it, index.toLong()) }
                                 onChanged()
@@ -1469,11 +1479,13 @@ private fun ChecklistNode(
                     ) {
                         Checkbox(
                             checked = checked,
+                            enabled = !isDisabled,
                             onCheckedChange = { selectAndToggle(index) },
                         )
                         Text(
                             item,
                             color = when {
+                                isDisabled -> palette.orLegacy("disabled-text", textColor.copy(alpha = 0.45f))
                                 palette.themed && isSelected -> palette.color("selection-text")
                                 palette.themed && checked -> palette.color("text-muted")
                                 checked -> Color(0xFF7C90A8)
@@ -1615,6 +1627,7 @@ private fun DataTableNode(
             .mapNotNull { (it as? Value.TextValue)?.value }
     }
     val rowCount = columns.minOfOrNull { it.size } ?: 0
+    val disabled = disabledRowMask(node, runtime)
     val selected = node.select?.let { runtime.int(it) } ?: -1L
     val textColor = fmt.textColor(palette)
     val textSize = fmt.fontSize(palette, 18f).sp
@@ -1625,6 +1638,7 @@ private fun DataTableNode(
     val rowShape = RoundedCornerShape(if (palette.themed) ControlCornerRadius else 8.dp)
 
     fun select(index: Int) {
+        if (disabled.getOrElse(index) { false }) return
         try {
             node.select?.let { runtime.setInt(it, index.toLong()) }
             node.onselect?.let {
@@ -1679,8 +1693,10 @@ private fun DataTableNode(
                 }
                 for (row in 0 until rowCount) {
                     val isSelected = selected == row.toLong()
-                    val fill = if (isSelected) selectionColor else Color.Transparent
-                    val border = if (isSelected) selectedBorder else borderColor
+                    val isDisabled = disabled.getOrElse(row) { false }
+                    val fill = if (isDisabled) palette.orLegacy("disabled-surface", Color(0xFF0B1827))
+                        else if (isSelected) selectionColor else Color.Transparent
+                    val border = if (isSelected && !isDisabled) selectedBorder else borderColor
                     val rowModifier = if (palette.themed) {
                         Modifier
                             .fillMaxWidth()
@@ -1688,14 +1704,14 @@ private fun DataTableNode(
                             .clip(rowShape)
                             .background(fill)
                             .border(1.dp, border, rowShape)
-                            .clickable { select(row) }
+                            .clickable(enabled = !isDisabled) { select(row) }
                             .heightIn(min = 48.dp)
                             .padding(horizontal = horizontalPad, vertical = verticalPad)
                     } else {
                         Modifier
                             .fillMaxWidth()
                             .background(fill)
-                            .clickable { select(row) }
+                            .clickable(enabled = !isDisabled) { select(row) }
                             .padding(horizontal = horizontalPad, vertical = verticalPad)
                     }
                     Row(
@@ -1705,7 +1721,8 @@ private fun DataTableNode(
                         headers.indices.forEach { col ->
                             Text(
                                 columns.getOrNull(col)?.getOrNull(row).orEmpty(),
-                                color = if (palette.themed && isSelected) palette.color("selection-text") else textColor,
+                                color = if (isDisabled) palette.orLegacy("disabled-text", textColor.copy(alpha = 0.45f))
+                                    else if (palette.themed && isSelected) palette.color("selection-text") else textColor,
                                 fontSize = textSize,
                                 fontWeight = fmt.fontWeight(),
                                 modifier = Modifier.weight(if (palette.themed) 1f else if (col == 2) 2.2f else 1f),
@@ -1716,8 +1733,10 @@ private fun DataTableNode(
             } else {
                 for (row in 0 until rowCount) {
                     val isSelected = selected == row.toLong()
-                    val fill = if (isSelected) selectionColor else if (palette.themed) palette.color("surface") else Color.Transparent
-                    val border = if (isSelected) selectedBorder else borderColor
+                    val isDisabled = disabled.getOrElse(row) { false }
+                    val fill = if (isDisabled) palette.orLegacy("disabled-surface", Color(0xFF0B1827))
+                        else if (isSelected) selectionColor else if (palette.themed) palette.color("surface") else Color.Transparent
+                    val border = if (isSelected && !isDisabled) selectedBorder else borderColor
                     val cardModifier = if (palette.themed) {
                         Modifier
                             .fillMaxWidth()
@@ -1725,7 +1744,7 @@ private fun DataTableNode(
                             .clip(rowShape)
                             .background(fill)
                             .border(1.dp, border, rowShape)
-                            .clickable { select(row) }
+                            .clickable(enabled = !isDisabled) { select(row) }
                             .heightIn(min = 48.dp)
                             .padding(horizontal = 12.dp, vertical = 10.dp)
                     } else {
@@ -1733,7 +1752,7 @@ private fun DataTableNode(
                             .fillMaxWidth()
                             .background(fill)
                             .border(1.dp, border, rowShape)
-                            .clickable { select(row) }
+                            .clickable(enabled = !isDisabled) { select(row) }
                             .padding(horizontal = 10.dp, vertical = 8.dp)
                     }
                     Column(cardModifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -1741,14 +1760,16 @@ private fun DataTableNode(
                             Row(Modifier.fillMaxWidth()) {
                                 Text(
                                     headers[col],
-                                    color = if (palette.themed && isSelected) palette.color("selection-text") else headerColor,
+                                    color = if (isDisabled) palette.orLegacy("disabled-text", headerColor.copy(alpha = 0.45f))
+                                        else if (palette.themed && isSelected) palette.color("selection-text") else headerColor,
                                     fontSize = 12.sp,
                                     fontWeight = if (palette.themed) FontWeight.SemiBold else FontWeight.Normal,
                                     modifier = Modifier.width(88.dp),
                                 )
                                 Text(
                                     columns.getOrNull(col)?.getOrNull(row).orEmpty(),
-                                    color = if (palette.themed && isSelected) palette.color("selection-text") else textColor,
+                                    color = if (isDisabled) palette.orLegacy("disabled-text", textColor.copy(alpha = 0.45f))
+                                        else if (palette.themed && isSelected) palette.color("selection-text") else textColor,
                                     fontSize = textSize,
                                     fontWeight = fmt.fontWeight(),
                                     modifier = Modifier.weight(1f),
@@ -1779,6 +1800,7 @@ private fun TableNode(
         .map { (it as? Value.BoolValue)?.value == true }
     val badges = ((node.badge?.let { runtime.state[it] } as? Value.ListValue)?.items ?: emptyList())
         .map { (it as? Value.TextValue)?.value ?: "Normal" }
+    val disabled = disabledRowMask(node, runtime)
     val selected = node.select?.let { runtime.int(it) } ?: -1L
     val bg = fmt.backgroundColor(palette) ?: if (palette.themed) palette.color("surface") else Color(0xFF0C192B)
     val textColor = fmt.textColor(palette)
@@ -1786,6 +1808,7 @@ private fun TableNode(
     val outerShape = RoundedCornerShape(if (palette.themed) 12.dp else 16.dp)
 
     fun selectRow(index: Int, action: String?) {
+        if (disabled.getOrElse(index) { false }) return
         try {
             node.select?.let { runtime.setInt(it, index.toLong()) }
             node.onselect?.let {
@@ -1832,19 +1855,27 @@ private fun TableNode(
                 for (index in items.indices) {
                     val checked = checks.getOrElse(index) { false }
                     val isSelected = selected == index.toLong()
+                    val isDisabled = disabled.getOrElse(index) { false }
                     val badge = badges.getOrElse(index) { "Normal" }
-                    val rowBg = when {
+                    val rowBg = if (isDisabled) {
+                        palette.orLegacy("disabled-surface", Color(0xFF0B1827))
+                    } else when {
                         isSelected -> palette.orLegacy("selection", Color(0xFF163549))
                         checked -> palette.orLegacy("surface-muted", Color(0xFF0B1827))
                         else -> palette.orLegacy("surface", Color(0xFF102135))
                     }
-                    val border = rowBorderColor(isSelected, palette)
-                    val titleColor = if (checked) {
+                    val border = rowBorderColor(isSelected && !isDisabled, palette)
+                    val titleColor = if (isDisabled) {
+                        palette.orLegacy("disabled-text", Color(0xFF7C90A8))
+                    } else if (checked) {
                         palette.orLegacy("text-muted", Color(0xFF7C90A8))
                     } else {
                         textColor
                     }
-                    val (badgeBg, badgeColor) = when (badge.lowercase()) {
+                    val (badgeBg, badgeColor) = if (isDisabled) {
+                        palette.orLegacy("disabled-surface", Color(0xFF0B1827)) to
+                            palette.orLegacy("disabled-text", Color(0xFF7C90A8))
+                    } else when (badge.lowercase()) {
                         "high" -> palette.orLegacy("danger-subtle", Color(0xFF4B2031)) to
                             palette.orLegacy("danger", Color(0xFFFECDD3))
                         "low" -> palette.orLegacy("success-subtle", Color(0xFF133B38)) to
@@ -1865,7 +1896,7 @@ private fun TableNode(
                             RoundedCornerShape(
                                 if (palette.themed) ControlCornerRadius else 12.dp
                             ),
-                        ).clickable { selectRow(index, null) },
+                        ).clickable(enabled = !isDisabled) { selectRow(index, null) },
                     ) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(10.dp),
@@ -1884,7 +1915,7 @@ private fun TableNode(
                                             )
                                         )
                                         .background(badgeBg)
-                                        .clickable { selectRow(index, node.cycle) }
+                                        .clickable(enabled = !isDisabled) { selectRow(index, node.cycle) }
                                         .padding(horizontal = 12.dp, vertical = 9.dp),
                                 ) { Text(badge, color = badgeColor, fontSize = 13.sp) }
                                 Text(
@@ -1902,6 +1933,7 @@ private fun TableNode(
                             ) {
                                 Button(
                                     onClick = { selectRow(index, node.toggle) },
+                                    enabled = !isDisabled,
                                     modifier = Modifier.heightIn(min = 44.dp),
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                     shape = if (palette.themed) {
@@ -1920,6 +1952,8 @@ private fun TableNode(
                                         } else {
                                             palette.orLegacy("text", Color(0xFFD9E6F3))
                                         },
+                                        disabledContainerColor = palette.orLegacy("disabled-surface", Color(0xFF0B1827)),
+                                        disabledContentColor = palette.orLegacy("disabled-text", Color(0xFF7C90A8)),
                                     ),
                                 ) {
                                     Text(
@@ -1939,3 +1973,7 @@ private fun TableNode(
 
 private fun rowBorderColor(selected: Boolean, palette: ThemePalette): Color =
     if (selected) palette.orLegacy("accent", Color(0xFF2C7686)) else palette.orLegacy("border", Color(0xFF162B40))
+
+private fun disabledRowMask(node: LayoutNode, runtime: ScriptRuntime): List<Boolean> =
+    ((node.disabled?.let { runtime.state[it] } as? Value.ListValue)?.items ?: emptyList())
+        .map { (it as? Value.BoolValue)?.value == true }

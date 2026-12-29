@@ -147,6 +147,13 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
   sets `input_invalid` on an empty Submit and clears it on a valid Submit.
   Evidence: `docs/images/control-sheet-v2-invalid-{macos,android}.png`; both
   empty→invalid and valid→clear paths verified on Mac and phone.
+- **Disabled rows (2026-12-29):** APL `disabled "mask"` is a per-row Boolean
+  list on list/checklist/table/datatable (both hosts; legacy clicks too).
+  Disabled rows use disabled-surface/text, reject hover/select/toggle/cycle/
+  delete/Enter, and keyboard navigation skips them. Control Sheet demonstrates
+  the two disabled Next datatable rows plus list/checklist/task rows; click
+  and Mac ArrowDown/Up skip verified. Evidence:
+  `docs/images/control-sheet-v2-disabled-{macos,android}.png`.
 - **Host implementation**:
   - Rust `src/apf.rs`: ColorSpec (hex or token), 31 built-in color tokens in
     light/dark, theme blocks, `role`, `weight` (400/600), `Formats::palette`,
@@ -165,9 +172,9 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
     ApexBrowserApp, system-bar style follow-through, theme-aware Material
     color scheme for themed Run screens.
 - **Verification passed** (see docs/control-sheet.md for dated evidence):
-  - `cargo test --quiet` — **62 passed**
+  - `cargo test --quiet` — **65 passed**
   - `cargo clippy --all-targets -- -D warnings` clean; `cargo fmt --check` clean
-  - `cd android && ./gradlew testDebugUnitTest` — **20 passed**
+  - `cd android && ./gradlew testDebugUnitTest` — **21 passed**
     (set `ANDROID_HOME=$HOME/Library/Android/sdk` and SDK_ROOT if Gradle cannot
     find SDK; no android/local.properties is committed)
   - Android `assembleDebug` success. Verified on a temporary API 35 emulator
@@ -225,16 +232,16 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
 - Host persists the user's per-app Light/Dark choice across launches (System
   default; System removes the override). App-declared theme hints are still
   open. A boolean `invalid` binding gives text fields the error state; wider
-  validation/helper components and disabled rows are not implemented. High
-  contrast, reduced motion, custom token scopes and shared themes are still
-  open.
+  validation/helper components remain open. `disabled` Boolean-list masks
+  cover rows in list, checklist, table, and datatable. High contrast, reduced
+  motion, custom token scopes and shared themes are still open.
 
 ## Next steps (in order)
 
-1. Work the open design-system gaps before porting more apps: disabled table
-   rows, image/thumbnail states, high contrast/reduced motion, app-declared
-   theme hints, and the focused Theme Lab / full state matrix. (Host-selected
-   per-app theme persistence and text-field invalid state are now done.)
+1. Work the open design-system gaps before porting more apps: image/thumbnail
+   states, high contrast/reduced motion, app-declared theme hints, and the
+   focused Theme Lab / full state matrix. (Host-selected per-app theme
+   persistence, disabled rows, and text-field invalid state are now done.)
 2. Turn screenshot evidence into a repeatable capture harness.
 3. After those gaps are stable, continue migrating the remaining v2 apps
    (`expense-ledger`, `expenses-database`, `gallery`, `hello`, `tic-tac-toe`,

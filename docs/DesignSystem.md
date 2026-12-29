@@ -120,9 +120,9 @@ states for every control type:
 - light and dark versions on macOS and Android
 
 Control Sheet v2 now covers the generic `datatable`, button roles, disabled
-fields, selection, focus, and a bound field invalid state. It still does not
-cover every specialized node (for example `center`, image, and thumbnails),
-and disabled-row states are not wired yet. Theme Lab must fill the matrix.
+fields and rows, selection, focus, and a bound field invalid state. It still
+does not cover every specialized node (for example `center`, image, and
+thumbnails). Theme Lab must fill the matrix.
 
 ## Delivery sequence
 

@@ -44,6 +44,12 @@ history. V1 packages live unchanged in `apps/v1/`.
   `danger-subtle`); a valid submit clears it. Evidence:
   `images/control-sheet-v2-invalid-macos.png` and
   `images/control-sheet-v2-invalid-android.png`.
+- **Disabled rows:** Control Sheet declares disabled masks for list
+  (`Delta`), checklist (`Script`), task table (`Script passes`), and datatable
+  (`List` and `Checklist`). Disabled rows use disabled tokens and are inert;
+  keyboard navigation skips them. Captures:
+  `images/control-sheet-v2-disabled-macos.png` and
+  `images/control-sheet-v2-disabled-android.png`.
 - **Lists:** six selectable rows, Clear/Restore actions, selected row, empty
   state, and the checklist with checked/selected/empty states. Both scroll
   areas now have explicit unique IDs.
@@ -174,7 +180,7 @@ this run. Real trackpad nested scrolling was not re-run.
 | Fields and messages | Filled/disabled field styling and success/warning text use light/dark tokens; success/warning copy remained readable |
 | List | Alpha selected in `selection`; six rows visible with 48dp touch heights |
 | Layout | No horizontal overflow at 411dp; narrow rows stack; page scroll works |
-| Not covered | Validation-field errors, disabled data rows, image/thumbnail states remain open |
+| Not covered | Image/thumbnail selection states remain open |
 
 ### Android physical phone — Xiaomi M2101K7BL, Android 11 / API 30, MIUI 12.5
 
@@ -188,16 +194,16 @@ this run. Real trackpad nested scrolling was not re-run.
 | Row hit target (follow-up) | Tapped empty padding in the first data-table card → selected `Semantic tokens`; shared task-table rows verified on ToDo Android (blank area, priority badge, Mark done) |
 | Controls | Primary/secondary/quiet/destructive/disabled roles rendered; light and dark both readable |
 | Force-dark regression | MIUI 12.5 force-dark originally rewrote label colors after a switch; fixed by disabling platform force-dark for the host theme, then confirmed in both directions. Phone night mode was restored to **yes** afterwards |
-| Not covered | Validation/error fields, disabled table rows, image/thumbnail states; no automation loop for phone screenshots yet |
+| Not covered | Image/thumbnail selection states; no automation loop for phone screenshots yet |
 
 ### Automated checks
 
 | Check | Result |
 |---|---|
-| `cargo test --quiet` | **62 passed** — 29 unit tests plus package/version/Counter/ToDo/recents/theme-preference/invalid-field tests |
+| `cargo test --quiet` | **65 passed** — 35 unit tests plus package/version/Counter/ToDo/recents/theme-preference/invalid-field/disabled-row tests |
 | `cargo clippy --all-targets -- -D warnings` | clean |
 | `cargo fmt --check` | clean |
-| `./gradlew testDebugUnitTest` | **20 passed** |
+| `./gradlew testDebugUnitTest` | **21 passed** |
 | `./gradlew assembleDebug` | success (debug APK installed on emulator) |
 | Rust token tests | every named token has both palette values; core AA text pairs ≥ 4.5:1; focus ring and strong border against page/surface ≥ 3:1; parse errors for unknown tokens/roles/weights |
 
@@ -217,8 +223,8 @@ this run. Real trackpad nested scrolling was not re-run.
 
 ## Next
 
-1. Create the Theme Lab as the full matrix; wire disabled rows and the remaining
-   image/thumbnail selection states.
+1. Create the Theme Lab as the full matrix; cover the remaining image/thumbnail
+   selection states.
 2. Text-field validation now uses the APL `invalid "state"` boolean binding
    (`docs/DesignTokens.md`). Automatic validation and helper-text components
    remain open.

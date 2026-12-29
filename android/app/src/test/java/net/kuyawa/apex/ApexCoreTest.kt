@@ -399,6 +399,14 @@ class ApexCoreTest {
     }
 
     @Test
+    fun datatableParsesTheDisabledRowMask() {
+        val table = parseLayout(
+            "scene { datatable { headers \"A\" bindings \"rows\" disabled \"off\" } }"
+        ).children.single()
+        assertEquals("off", table.disabled)
+    }
+
+    @Test
     fun textFieldParsesTheInvalidStateBinding() {
         val field = parseLayout("scene { textfield { bind \"name\" invalid \"name_bad\" } }")
             .children.single()
