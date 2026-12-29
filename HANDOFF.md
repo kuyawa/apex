@@ -221,9 +221,9 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
     ApexBrowserApp, system-bar style follow-through, theme-aware Material
     color scheme for themed Run screens.
 - **Verification passed** (see docs/control-sheet.md for dated evidence):
-  - `cargo test --quiet` — **82 passed**
+  - `cargo test --quiet` — **83 passed**
   - `cargo clippy --all-targets -- -D warnings` clean; `cargo fmt --check` clean
-  - `cd android && ./gradlew testDebugUnitTest` — **31 passed**
+  - `cd android && ./gradlew testDebugUnitTest` — **32 passed**
     (set `ANDROID_HOME=$HOME/Library/Android/sdk` and SDK_ROOT if Gradle cannot
     find SDK; no android/local.properties is committed)
   - Android `assembleDebug` success. Verified on a temporary API 35 emulator
@@ -294,12 +294,13 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
 
 ## Next steps (in order)
 
-1. Remaining design-level gaps: per-component geometry overrides and truly
-   automatic constraint validation (scripts still set invalid and warning
-   states). Shared theme libraries, custom app tokens, spacing/elevation,
-   helper text, and warning fields are implemented. Theme persistence, hints,
-   high contrast, disabled rows, thumbnails, Theme Lab, the capture harness,
-   and shared base geometry are done.
+1. Remaining design-level gaps: broader per-component geometry overrides
+   (padding/margins/elevation) and truly automatic constraint validation
+   (scripts still set invalid and warning states). The `format radius` button /
+   text-field corner override is implemented; shared theme libraries, custom
+   app tokens, spacing/elevation, helper text, and warning fields are also done.
+   Theme persistence, hints, high contrast, disabled rows, thumbnails, Theme
+   Lab, the capture harness, and shared base geometry are done.
 2. All six remaining v2 apps are migrated at 0.2.0. Android smoke verified all
    six; macOS has package-load coverage and Theme Lab visual coverage—repeat a
    final macOS per-app visual/sign-off pass if required.

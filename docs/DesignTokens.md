@@ -37,6 +37,8 @@ format "primary_button" {
   of the semantic token names below.
 - `size` is a unitless logical size (points on desktop, `sp` on Android).
 - `weight` accepts only `400` or `600`.
+- `radius` is optional; an integer 0–24 overrides the control corner radius for
+  that format on themed buttons and text fields (the focus ring follows it).
 - `role` is consumed by buttons: `primary`, `secondary`, `quiet`, or
   `destructive` (`danger` is an accepted alias). The role owns the rest,
   hover, pressed, focus, and disabled recipe. Explicit colors on a role button
@@ -190,8 +192,9 @@ on a valid Submit.
 ## Control shape — 6px default
 
 On 2026-12-29 the Control Sheet default moved from 8 to 4 for a trial and is
-now **6** for control corners. Cards stay at 12 and sheets at 16. This is a
-host-side default, not an APF property yet.
+now **6** for control corners. Cards stay at 12 and sheets at 16. This is the
+host-side default; an APF `format` may override the button/text-field corner
+with `radius "0".."24"` (integer).
 
 | Role | Value | Applied to |
 |---|---:|---|
@@ -202,9 +205,10 @@ host-side default, not an APF property yet.
 The themed renderer now routes all control surfaces through one constant:
 `THEMED_CONTROL_RADIUS` in `src/view.rs` (and egui widget visuals for
 selectable rows) and `ControlCornerRadius` in
-`android/app/src/main/java/net/kuyawa/apex/BrowserUi.kt`. They are separate
-host constants and must stay in parity; there is no shared geometry file or
-APF radius token yet. Unthemed/v1 packages keep their old literal radii.
+`android/app/src/main/java/net/kuyawa/apex/BrowserUi.kt`. These baseline
+constants are now backed by `design/geometry.json`, and an individual format
+may add a `radius` override for buttons and text fields. Unthemed/v1 packages
+keep their old literal radii.
 
 **The 4 → 6 change took exactly two code edits:** `THEMED_CONTROL_RADIUS`
 `4 → 6` and `ControlCornerRadius` `4.dp → 6.dp`, plus the docs and captures. No
@@ -215,8 +219,8 @@ and 15 Kotlin sites**.
 text fields used the Rust constant, while cards, list/check rows, task-table
 rows/chips and several Android controls carried hardcoded radii (8, 9, 12,
 and egui's widget default 6). That pass established the two host constants;
-there is still no shared geometry file or APF radius token, so the host pair
-must be kept in parity.
+the host pair still needs parity tests; shared geometry and per-format radius
+overrides arrived later.
 
 ### Button density trial — action buttons only
 
@@ -339,6 +343,7 @@ library tables with the canonical JSON.
   implemented. Additional theme packs and general per-app token scoping remain
   future work; motion-aware behavior beyond the reduced-motion audit remains a
   future design topic.
-- Per-component geometry overrides remain open. Shared base geometry, a
-  general spacing scale, and elevation layer ranks are now canonical in
+- Per-format button/text-field radius override is implemented. Per-component
+  padding/margin and elevation overrides remain open. Shared base geometry, a
+  general spacing scale, and elevation layer ranks are canonical in
   `design/geometry.json`.

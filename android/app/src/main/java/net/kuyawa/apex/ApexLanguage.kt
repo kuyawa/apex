@@ -86,6 +86,7 @@ data class FormatDef(
     val size: Float? = null,
     val weight: Int? = null,
     val role: ControlRole? = null,
+    val radius: Int? = null,
 )
 
 val APEX_TOKEN_NAMES: Set<String> = setOf(
@@ -467,6 +468,7 @@ fun parseFormats(source: String): Formats {
                 var size: Float? = null
                 var weight: Int? = null
                 var role: ControlRole? = null
+                var radius: Int? = null
                 while (!p.at(TokKind.RBRACE)) {
                     val propertyLine = p.peek().line
                     val property = p.ident()
@@ -502,11 +504,20 @@ fun parseFormats(source: String): Formats {
                                 throw ApexError("line $propertyLine: ${e.message}")
                             }
                         }
+                        "radius" -> {
+                            if (radius != null) throw ApexError("line $propertyLine: duplicate `radius` in format '$name'")
+                            val parsed = value.toIntOrNull()
+                                ?: throw ApexError("line $propertyLine: radius must be an integer")
+                            if (parsed !in 0..24) {
+                                throw ApexError("line $propertyLine: radius must be between 0 and 24")
+                            }
+                            radius = parsed
+                        }
                         else -> throw ApexError("unknown format property '$property'")
                     }
                 }
                 p.expect(TokKind.RBRACE, "'}'")
-                if (out.put(name, FormatDef(background, color, size, weight, role)) != null) {
+                if (out.put(name, FormatDef(background, color, size, weight, role, radius)) != null) {
                     throw ApexError("duplicate format '$name'")
                 }
             }

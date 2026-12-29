@@ -256,6 +256,8 @@ pub struct FormatDef {
     pub size: Option<u32>,
     pub weight: Option<u16>,
     pub role: Option<ControlRole>,
+    /// Per-format corner-radius override for controls (0..=24).
+    pub radius: Option<u16>,
 }
 
 impl FormatDef {
@@ -495,6 +497,21 @@ pub fn parse(source: &str) -> Result<Formats> {
                             }
                             def.weight = Some(weight);
                         }
+                        "radius" => {
+                            if def.radius.is_some() {
+                                bail!(
+                                    "line {property_line}: duplicate `radius` in format `{name}`"
+                                );
+                            }
+                            let (raw, _) = cursor.expect_ident("an integer radius (0-24)")?;
+                            let radius: u16 = raw.parse().with_context(|| {
+                                format!("line {property_line}: `radius` must be an integer in format `{name}`")
+                            })?;
+                            if radius > 24 {
+                                bail!("line {property_line}: `radius` must be between 0 and 24");
+                            }
+                            def.radius = Some(radius);
+                        }
                         other => {
                             bail!("line {property_line}: unknown format property `{other}`");
                         }
@@ -590,6 +607,14 @@ mod tests {
             }))
         );
         assert_eq!(formats.get("title").unwrap().size, Some(44));
+    }
+
+    #[test]
+    fn radius_is_an_optional_format_override() {
+        let formats = parse(r##"format "primary" { role "primary" radius 10 }"##).unwrap();
+        assert_eq!(formats.get("primary").unwrap().radius, Some(10));
+        let error = parse(r##"format "primary" { role "primary" radius 25 }"##).unwrap_err();
+        assert!(format!("{error:#}").contains("radius"), "{error:#}");
     }
 
     #[test]

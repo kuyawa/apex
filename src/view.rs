@@ -1601,7 +1601,10 @@ fn draw_themed_button(
     let size = ctx.size(format);
     let font = egui::FontId::proportional(size);
     let weight = format.and_then(|format| format.weight);
-    let radius = egui::CornerRadius::same(THEMED_CONTROL_RADIUS);
+    let control_radius = format
+        .and_then(|format| format.radius)
+        .map_or(THEMED_CONTROL_RADIUS, |radius| radius as u8);
+    let radius = egui::CornerRadius::same(control_radius);
     let mut probe_job = egui::text::LayoutJob::simple(
         text.to_owned(),
         font.clone(),
@@ -1659,7 +1662,7 @@ fn draw_themed_button(
     if enabled && (response.has_focus() || activated) {
         painter.rect_stroke(
             rect.expand(2.0),
-            egui::CornerRadius::same(THEMED_CONTROL_RADIUS + 2),
+            egui::CornerRadius::same(control_radius + 2),
             egui::Stroke::new(2.0, ctx.token("focus-ring")),
             egui::StrokeKind::Outside,
         );
@@ -1761,7 +1764,10 @@ fn draw_text_field(
                     .margin(egui::Margin::symmetric(12, 8)),
             );
             if ctx.themed {
-                let radius = egui::CornerRadius::same(THEMED_CONTROL_RADIUS);
+                let control_radius = format
+                    .and_then(|format| format.radius)
+                    .map_or(THEMED_CONTROL_RADIUS, |radius| radius as u8);
+                let radius = egui::CornerRadius::same(control_radius);
                 let border = if invalid {
                     ctx.token("danger")
                 } else if warning {
@@ -1781,7 +1787,7 @@ fn draw_text_field(
                 if enabled && response.has_focus() {
                     ui.painter().rect_stroke(
                         response.rect.expand(2.0),
-                        egui::CornerRadius::same(THEMED_CONTROL_RADIUS + 2),
+                        egui::CornerRadius::same(control_radius + 2),
                         egui::Stroke::new(2.0, ctx.token("focus-ring")),
                         egui::StrokeKind::Outside,
                     );

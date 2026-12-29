@@ -1344,7 +1344,7 @@ private fun RenderNode(
                     fontSize = fmt.fontSize(palette).sp,
                     fontWeight = fmt.fontWeight(),
                 ),
-                shape = RoundedCornerShape(if (palette.themed) ControlCornerRadius else 10.dp),
+                shape = RoundedCornerShape(if (palette.themed) fmt?.radius?.dp ?: ControlCornerRadius else 10.dp),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = {
                     node.submit?.let { runAction(runtime, it, onChanged, onError) }
@@ -1422,7 +1422,7 @@ private fun ThemedButton(
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
     val (fill, border, content) = themedButtonColors(palette, role, enabled, hovered, pressed)
-    val shape = RoundedCornerShape(ControlCornerRadius)
+    val shape = RoundedCornerShape(fmt?.radius?.dp ?: ControlCornerRadius)
     Box(
         modifier = modifier
             .heightIn(min = 48.dp)

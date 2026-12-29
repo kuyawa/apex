@@ -202,6 +202,19 @@ class ApexCoreTest {
     }
 
     @Test
+    fun radiusIsAnOptionalFormatOverride() {
+        val formats = parseFormats("format \"primary\" { role \"primary\" radius 10 }")
+        assertEquals(10, formats["primary"]?.radius)
+        val message = try {
+            parseFormats("format \"primary\" { role \"primary\" radius 25 }")
+            ""
+        } catch (e: ApexError) {
+            e.message.orEmpty()
+        }
+        assertTrue(message, message.contains("radius"))
+    }
+
+    @Test
     fun highContrastPalettesStrengthenNeutralsAndSurviveAppOverrides() {
         val formats = parseFormats(
             """
