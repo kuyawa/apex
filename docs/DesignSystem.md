@@ -106,24 +106,22 @@ default when no user override exists.
 
 ## Theme Lab and coverage
 
-A dedicated **Theme Lab / Style Guide** app is not created yet. In the first
-slice, Control Sheet v2 is the live visual reference; Counter v2 repeats the
-default on a simple interactive app, and ToDo v2 is the default-first
+A dedicated **Theme Lab / Style Guide** app is implemented and verified. In the
+first slice, Control Sheet v2 was the live visual reference; Counter v2 repeats
+the default on a simple interactive app, and ToDo v2 is the default-first
 workspace proof (ordinary labels/fields/table styles omitted where the theme
-defaults suffice). The full matrix should eventually show both themes and all
-states for every control type:
+defaults suffice). Theme Lab now shows both themes and the state matrix:
 
 - buttons: primary, secondary, quiet, destructive, disabled, focused, pressed
-- text field: empty, filled, focused, invalid/error, disabled
+- text field: empty, filled, focused, warning + helper, invalid/error, disabled
 - list, checklist, table, datatable: rest, hover, selected, keyboard focus, disabled
 - labels, messages, warnings, badges, error surfaces
 - image and thumbnail selection
 - light and dark versions on macOS and Android
 
-Control Sheet v2 now covers the generic `datatable`, button roles, disabled
-fields and rows, selection, focus, and a bound field invalid state. It still
-does not cover every specialized node (for example `center`, image, and
-thumbnails). Theme Lab must fill the matrix.
+Control Sheet v2 covers the generic `datatable`, button roles, disabled fields
+and rows, selection, focus, and a bound field invalid state. Theme Lab covers
+the specialized nodes (image, thumbnails, disabled states, warning/helper).
 
 ## Delivery sequence
 
@@ -156,7 +154,7 @@ thumbnails). Theme Lab must fill the matrix.
 - Custom font policy and future motion; the host High contrast toggle and the
   current zero-animation behavior are settled in the implementation.
 - Loading and readonly states where the runtime does not support them yet.
-- Shared themes across apps/modules, and visual regression tooling.
+- Theme packs beyond the host-shared library example, and visual regression tooling.
 
 ## Non-goals for the first pass
 

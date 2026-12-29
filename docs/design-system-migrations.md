@@ -25,7 +25,6 @@ actions. The frozen `apps/v1` tree remains untouched.
   `./gradlew testDebugUnitTest assembleDebug` pass.
 
 The remaining design-system questions are documented in
-[DesignTokens](DesignTokens.md#still-open): per-component geometry overrides and
-automatic constraint validation. Shared theme libraries, custom component
-tokens, shared spacing/elevation, bound helper text, and warning fields are
-implemented.
+[DesignTokens](DesignTokens.md#future-refinements): optional future refinements. Shared theme
+libraries, custom component tokens, shared spacing/elevation, per-format radius,
+bound helper text, and warning fields are implemented.

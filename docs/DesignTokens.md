@@ -334,7 +334,9 @@ selection colors with contrast-checked violet values. Hello selects `violet`
 and uses `accent-text` for its title. Rust and Kotlin parity tests compare their
 library tables with the canonical JSON.
 
-## Still open
+## Future refinements
+
+These are beyond the completed design-system gap workstream; scripts still set the invalid/warning states.
 
 - Bound text-field helper text and warning fields are implemented. Automatic
   constraint validation (for example required/pattern rules) remains open;
