@@ -498,5 +498,14 @@ class ApexCoreTest {
         assertEquals(json.getInt("desktopActionButtonHeight"), HostGeometry.DESKTOP_ACTION_BUTTON_HEIGHT)
         assertEquals(json.getInt("androidTouchTarget"), HostGeometry.ANDROID_TOUCH_TARGET)
         assertEquals(json.getInt("desktopTableRowHeight"), HostGeometry.DESKTOP_TABLE_ROW_HEIGHT)
+        assertEquals(json.getInt("spaceXs"), HostGeometry.SPACE_XS)
+        assertEquals(json.getInt("spaceSm"), HostGeometry.SPACE_SM)
+        assertEquals(json.getInt("spaceMd"), HostGeometry.SPACE_MD)
+        assertEquals(json.getInt("spaceLg"), HostGeometry.SPACE_LG)
+        assertEquals(json.getInt("spaceXl"), HostGeometry.SPACE_XL)
+        assertEquals(json.getInt("space2xl"), HostGeometry.SPACE_2XL)
+        assertEquals(json.getInt("elevationFlat"), HostGeometry.ELEVATION_FLAT)
+        assertEquals(json.getInt("elevationRaised"), HostGeometry.ELEVATION_RAISED)
+        assertEquals(json.getInt("elevationOverlay"), HostGeometry.ELEVATION_OVERLAY)
     }
 }

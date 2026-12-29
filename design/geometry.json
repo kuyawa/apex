@@ -4,5 +4,14 @@
   "desktopControlHeight": 44,
   "desktopActionButtonHeight": 40,
   "androidTouchTarget": 48,
-  "desktopTableRowHeight": 42
+  "desktopTableRowHeight": 42,
+  "spaceXs": 4,
+  "spaceSm": 8,
+  "spaceMd": 12,
+  "spaceLg": 16,
+  "spaceXl": 24,
+  "space2xl": 32,
+  "elevationFlat": 0,
+  "elevationRaised": 1,
+  "elevationOverlay": 2
 }

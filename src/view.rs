@@ -23,8 +23,8 @@ const DEFAULT_BUTTON_BACKGROUND: Rgb = Rgb {
     b: 0x3b,
 };
 const DEFAULT_SIZE: u32 = 32;
-const STACK_GAP: f32 = 18.0;
-const ROW_GAP: f32 = 12.0;
+const STACK_GAP: f32 = crate::geometry::SPACE_LG;
+const ROW_GAP: f32 = crate::geometry::SPACE_MD;
 const INPUT_WIDTH: f32 = 832.0;
 const LIST_WIDTH: f32 = 504.0;
 const LIST_ROW_HEIGHT: f32 = 32.0;
@@ -47,7 +47,7 @@ const DESKTOP_TASK_TABLE_VIEWPORT_HEIGHT: f32 = 205.0;
 /// at the 960px Gallery window).
 const THUMBNAIL_WIDTH: f32 = 176.0;
 const THUMBNAIL_HEIGHT: f32 = 116.0;
-const THUMBNAIL_GAP: f32 = 8.0;
+const THUMBNAIL_GAP: f32 = crate::geometry::SPACE_SM;
 
 /// Everything the draw functions need to resolve semantic appearance.
 struct ViewContext<'a> {
@@ -972,7 +972,11 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
         }
         LayoutKind::Screen => {
             let screen_id = node as *const LayoutNode as usize;
-            let gutter = if ctx.themed { 24.0 } else { 32.0 };
+            let gutter = if ctx.themed {
+                crate::geometry::SPACE_XL
+            } else {
+                crate::geometry::SPACE_2XL
+            };
             let header = node
                 .children
                 .iter()

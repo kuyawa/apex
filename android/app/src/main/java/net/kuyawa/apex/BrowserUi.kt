@@ -1635,7 +1635,7 @@ private fun ThumbnailsNode(
         return
     }
     BoxWithConstraints(modifier.fillMaxWidth()) {
-        val gap = 8.dp
+        val gap = HostGeometry.SPACE_SM.dp
         val columns = 2
         val tileWidth = (maxWidth - gap * (columns - 1)) / columns
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {

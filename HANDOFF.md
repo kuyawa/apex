@@ -289,13 +289,15 @@ slice: [docs/DesignTokens.md](docs/DesignTokens.md).
   constraint validation remains open. `disabled` Boolean-list masks cover
   rows in list, checklist, table, and datatable. High contrast, reduced-motion
   audit, and custom component-scoped tokens are done; cross-app token scoping
-  and shared themes remain open.
+  and shared themes remain open. Shared spacing/elevation tokens now live in
+  `design/geometry.json`.
 
 ## Next steps (in order)
 
-1. Remaining design-level gaps: general spacing/elevation tokens and cross-app
-   token scoping/shared theme libraries. Custom app tokens, bound helper text,
-   and warning text fields are implemented and exercised by Theme Lab. Truly
+1. Remaining design-level gaps: cross-app token scoping/shared theme libraries
+   and per-component geometry overrides. Shared spacing and elevation tokens
+   are now in `design/geometry.json`; custom app tokens, bound helper text, and
+   warning text fields are implemented and exercised by Theme Lab. Truly
    automatic constraint validation remains open; scripts still set invalid and
    warning states. Theme persistence, hints, high contrast, disabled rows,
    thumbnails, Theme Lab, the capture harness, and shared base geometry are done.

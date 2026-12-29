@@ -307,9 +307,15 @@ node. It keeps its priority badge/cycle, mark-done/toggle, and delete actions.
 control radius (6), card radius (12), desktop control height (44), compact
 desktop action height (40), Android touch target (48), and desktop table row
 height (42). Rust `src/geometry.rs` and Kotlin `HostGeometry` both have tests
-that compare their constants with this file. The hosts use the shared
-control-radius constant for themed controls. A general spacing scale,
-elevation system, and per-component geometry overrides remain follow-up work.
+that compare their constants with this file.
+
+The same file now carries a shared spacing scale: `space-xs` 4, `space-sm` 8,
+`space-md` 12, `space-lg` 16, `space-xl` 24, `space-2xl` 32. The existing row
+gap, stack gap, thumbnail gutter, and screen gutter use those values. An
+elevation ladder is also defined: `elevation-flat` 0, `elevation-raised` 1,
+`elevation-overlay` 2. Elevation is currently a semantic layer ranking; host
+surfaces still use borders as their visible separation (no shadow pass).
+Per-component geometry overrides remain follow-up work.
 
 ## Still open
 
@@ -320,6 +326,6 @@ elevation system, and per-component geometry overrides remain follow-up work.
 - Token scoping beyond one app and shared theme libraries remain open. Custom
   app tokens, including component-scoped names, are implemented and exercised
   by Theme Lab.
-- A general spacing/elevation scale and per-component geometry overrides are
-  not in this slice; shared base geometry is now canonical in
+- Per-component geometry overrides remain open. Shared base geometry, a
+  general spacing scale, and elevation layer ranks are now canonical in
   `design/geometry.json`.
