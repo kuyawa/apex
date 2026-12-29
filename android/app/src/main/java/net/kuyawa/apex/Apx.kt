@@ -17,6 +17,8 @@ const val MAX_DOWNLOAD_BYTES = 8 * 1024 * 1024
 private const val MAX_TEXT_BYTES = 1024 * 1024
 private const val MAX_MANIFEST_BYTES = 64 * 1024
 private const val MAX_ICON_BYTES = 512 * 1024
+private const val MAX_SUPPORT_IMAGE_BYTES = 2 * 1024 * 1024
+private const val MAX_SUPPORT_IMAGES = 16
 
 data class ModuleInfo(
     val name: String,
@@ -49,6 +51,7 @@ data class ApxApp(
     val script: Script?,
     val iconPng: ByteArray?,
     val bytes: ByteArray,
+    val supportImages: Map<String, ByteArray> = emptyMap(),
 )
 
 data class Address(
@@ -132,6 +135,12 @@ suspend fun fetchApx(address: Address): ByteArray = withContext(Dispatchers.IO) 
     throw ApexError("Could not download the app")
 }
 
+private fun isSupportImage(name: String): Boolean {
+    if (!name.startsWith("support/")) return false
+    val ext = name.substringAfterLast('.', "").lowercase()
+    return ext == "png" || ext == "jpg" || ext == "jpeg" || ext == "webp"
+}
+
 private fun zipEntries(bytes: ByteArray): Map<String, ByteArray> {
     val entries = linkedMapOf<String, ByteArray>()
     var total = 0
@@ -144,7 +153,7 @@ private fun zipEntries(bytes: ByteArray): Map<String, ByteArray> {
             val limit = when (name) {
                 "manifest.json" -> MAX_MANIFEST_BYTES
                 "icon.png" -> MAX_ICON_BYTES
-                else -> MAX_TEXT_BYTES
+                else -> if (isSupportImage(name)) MAX_SUPPORT_IMAGE_BYTES else MAX_TEXT_BYTES
             }
             val data = readLimited(zip, limit)
             total += data.size
@@ -287,7 +296,14 @@ fun loadApx(bytes: ByteArray, label: String): ApxApp {
         val icon = manifest.iconPath?.let { path ->
             required(path).also(::validatePngIcon)
         }
-        return ApxApp(manifest, root, formats, script, icon, bytes)
+        val supportImages = entries.entries
+            .filter { isSupportImage(it.key) }
+            .sortedBy { it.key }
+            .associate { it.key to it.value }
+        if (supportImages.size > MAX_SUPPORT_IMAGES) {
+            throw ApexError("APX bundles more than $MAX_SUPPORT_IMAGES support images")
+        }
+        return ApxApp(manifest, root, formats, script, icon, bytes, supportImages)
     } catch (e: ApexError) {
         throw e
     } catch (e: Exception) {

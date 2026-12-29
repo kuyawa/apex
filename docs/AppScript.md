@@ -213,3 +213,13 @@ first bundled AppScript module. A function returns by assigning `result`;
 functions get a copy of state plus parameters. Modules are bundled function
 libraries with manifest-declared exports and capabilities. See
 [Expenses Database](expenses-database.md).
+
+
+## Support images and thumbnails (2026-12-28)
+
+An APX may bundle PNG/JPEG/WebP files under `support/`. At load the host copies
+only those app-owned images to a scoped cache and exposes sorted paths/labels via
+`__support_images()` and `__support_image_labels()`; this does not require the
+`files` grant. A new `thumbnails` layout node binds the path list
+(`bindings`), an integer `select` index, and an `onselect` action. The Gallery
+app uses these for its bundled sample strip; see [Gallery](gallery.md).

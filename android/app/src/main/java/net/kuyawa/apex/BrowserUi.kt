@@ -1,5 +1,6 @@
 package net.kuyawa.apex
 
+
 import android.graphics.BitmapFactory
 import android.provider.OpenableColumns
 import androidx.activity.compose.BackHandler
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -85,7 +87,8 @@ private val AppBg = Color(0xFF07101D)
 private val Panel = Color(0xFF111C2E)
 private val TextLight = Color(0xFFF8FAFC)
 private val Muted = Color(0xFF94A3B8)
-private val Accent = Color(0xFF5EEAD4)
+private val Accent = Color(0xFF60A5FA)
+private val Primary = Color(0xFF2563EB)
 private val Safe = Color(0xFF86EFAC)
 private val SafeBg = Color(0xFF0F2A22)
 private val ErrorColor = Color(0xFFFDA4AF)
@@ -126,6 +129,7 @@ fun ApexBrowserApp(initialAddress: String? = null) {
         }
         SqliteHost.close()
         HostFilePicker.reset()
+        SupportResources.clear()
         screen = Screen.Home
         homeError = null
     }
@@ -188,8 +192,8 @@ fun ApexBrowserApp(initialAddress: String? = null) {
 
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Accent,
-            onPrimary = Color(0xFF052E2B),
+            primary = Primary,
+            onPrimary = Color.White,
             background = Bg,
             onBackground = TextLight,
             surface = Panel,
@@ -213,6 +217,7 @@ fun ApexBrowserApp(initialAddress: String? = null) {
                 source = current.source,
                 onCancel = ::returnHome,
                 onOpen = { choices ->
+                    SupportResources.install(context, current.app.manifest.id, current.app.supportImages)
                     val runtime = ScriptRuntime.fromScript(current.app.script)
                     val storageGranted = choices["storage"] == true
                     var initialError: String? = null
@@ -539,14 +544,19 @@ private fun AppSurface(
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             try {
-                val file = File(context.cacheDir, "gallery-pick-${System.currentTimeMillis()}.img")
+                val originalName = context.contentResolver.query(
+                    uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+                )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                    ?: uri.lastPathSegment ?: "gallery-image.png"
+                val safeName = originalName.substringAfterLast('/').substringAfterLast('\\')
+                    .takeIf { it.isNotBlank() && it != "." && it != ".." } ?: "gallery-image.png"
+                val cacheDir = File(context.cacheDir, "gallery-picked").apply { mkdirs() }
+                val file = File(cacheDir, safeName)
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     file.outputStream().use { output -> input.copyTo(output) }
                 } ?: throw ApexError("Could not read the selected image")
                 HostFilePicker.pickedPath = file.absolutePath
-                HostFilePicker.originalName = context.contentResolver.query(
-                    uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
-                )?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: file.name
+                HostFilePicker.originalName = originalName
                 if (!runtime.perform("image_picked")) throw ApexError("The app has no image_picked action")
                 onChanged()
             } catch (e: Exception) {
@@ -744,6 +754,7 @@ private fun RenderNode(
             }
         }
         LayoutKind.IMAGE -> ImageNode(node, runtime, fmt, modifier)
+        LayoutKind.THUMBNAILS -> ThumbnailsNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.BUTTON -> {
             val label = node.bind?.let(runtime::text) ?: node.text.orEmpty()
             val isEnabled = node.enabled?.let {
@@ -925,6 +936,58 @@ private fun ChecklistNode(
 }
 
 @Composable
+private fun ThumbnailsNode(
+    node: LayoutNode,
+    runtime: ScriptRuntime,
+    onChanged: () -> Unit,
+    onError: (String) -> Unit,
+    fmt: FormatDef?,
+    modifier: Modifier,
+) {
+    val binding = node.bindings.orEmpty().split("|").map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+    val paths = ((runtime.state[binding] as? Value.ListValue)?.items ?: emptyList())
+        .mapNotNull { (it as? Value.TextValue)?.value }
+    val selected = node.select?.let { runtime.int(it) } ?: -1L
+    val textColor = fmt?.color?.let(::Color) ?: TextLight
+    if (paths.isEmpty()) {
+        Text(node.empty ?: "No photos.", color = textColor)
+        return
+    }
+    Row(
+        modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for ((index, path) in paths.withIndex()) {
+            val bitmap = remember(path) { BitmapFactory.decodeFile(path)?.asImageBitmap() }
+            val label = File(path).name
+            Column(Modifier.width(92.dp)) {
+                if (bitmap != null) {
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = label,
+                        modifier = Modifier.size(92.dp).clip(RoundedCornerShape(8.dp))
+                            .border(if (selected == index.toLong()) 2.dp else 1.dp,
+                                if (selected == index.toLong()) textColor else Muted,
+                                RoundedCornerShape(8.dp))
+                            .clickable {
+                                node.select?.let { runtime.setInt(it, index.toLong()) }
+                                node.onselect?.let { runAction(runtime, it, onChanged, onError) }
+                            },
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    )
+                } else {
+                    Text("?", color = textColor, modifier = Modifier.size(92.dp).clickable {
+                        node.select?.let { runtime.setInt(it, index.toLong()) }
+                        node.onselect?.let { runAction(runtime, it, onChanged, onError) }
+                    })
+                }
+                Text(label, color = textColor, fontSize = 10.sp, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
 private fun ImageNode(
     node: LayoutNode,
     runtime: ScriptRuntime,
@@ -1036,7 +1099,7 @@ private fun DataTableNode(
                     Row(
                         Modifier
                             .fillMaxWidth()
-                            .background(if (selected == row.toLong()) Color(0xFF1F3B40) else Color.Transparent)
+                            .background(if (selected == row.toLong()) Color(0xFF1E3A5F) else Color.Transparent)
                             .clickable { select(row) }
                             .padding(horizontal = 6.dp, vertical = 5.dp),
                     ) {
@@ -1055,7 +1118,7 @@ private fun DataTableNode(
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .background(if (selected == row.toLong()) Color(0xFF1F3B40) else Color.Transparent)
+                            .background(if (selected == row.toLong()) Color(0xFF1E3A5F) else Color.Transparent)
                             .border(
                                 1.dp,
                                 textColor.copy(alpha = 0.18f),
@@ -1201,8 +1264,8 @@ private fun TableNode(
                                     modifier = Modifier.heightIn(min = 44.dp),
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = if (checked) Color(0xFF143436) else Color(0xFF182C43),
-                                        contentColor = if (checked) Color(0xFF5EEAD4) else Color(0xFFD9E6F3),
+                                        containerColor = if (checked) Color(0xFF1E3A5F) else Color(0xFF182C43),
+                                        contentColor = if (checked) Accent else Color(0xFFD9E6F3),
                                     ),
                                 ) {
                                     Text(if (checked) "Reopen" else "Mark done", fontSize = 14.sp)

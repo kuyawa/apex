@@ -14,6 +14,8 @@ use crate::script::{Function, Runtime, Script, Value};
 
 pub const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
 pub const MAX_TEXT_BYTES: u64 = 1024 * 1024;
+const MAX_SUPPORT_IMAGES: usize = 16;
+const MAX_SUPPORT_IMAGE_BYTES: u64 = 2 * 1024 * 1024;
 
 #[derive(Debug, Clone)]
 pub struct LoadedApp {
@@ -74,6 +76,8 @@ pub fn load_path(path: &Path) -> Result<LoadedApp> {
     if let Some(script) = &mut script {
         resolve_module_imports(&manifest, &source, script)?;
     }
+    let support_images = read_support_images(&source, &manifest.id)?;
+    crate::support_resources::install(&manifest.id, &support_images)?;
     let runtime = Runtime::from_script(script.as_ref()).context("initializing app state")?;
 
     for name in layout.referenced_formats() {
@@ -214,6 +218,30 @@ fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
                 && !matches!(runtime.value(binding), Some(Value::Text(_)))
             {
                 bail!("image binding `{binding}` must be a text state variable");
+            }
+        }
+        LayoutKind::Thumbnails => {
+            let binding = node
+                .bindings
+                .as_deref()
+                .unwrap_or_default()
+                .split('|')
+                .map(str::trim)
+                .find(|name| !name.is_empty())
+                .unwrap_or_default();
+            match runtime.value(binding) {
+                Some(Value::List(items))
+                    if items.iter().all(|item| matches!(item, Value::Text(_))) => {}
+                Some(other) => bail!(
+                    "`thumbnails` binding `{binding}` must be a text list, got {}",
+                    other.type_name()
+                ),
+                None => {}
+            }
+            if let Some(select) = &node.select
+                && !matches!(runtime.value(select), Some(Value::Int(_)))
+            {
+                bail!("thumbnails selection `{select}` must be an integer state variable");
             }
         }
         LayoutKind::Button => {
@@ -393,6 +421,66 @@ fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
         validate_binding_types(child, runtime)?;
     }
     Ok(())
+}
+
+fn is_support_image(name: &str) -> bool {
+    let Some(rest) = name.strip_prefix("support/") else {
+        return false;
+    };
+    if rest.is_empty() || rest.ends_with('/') {
+        return false;
+    }
+    matches!(
+        Path::new(rest)
+            .extension()
+            .and_then(|ext| ext.to_str())
+            .map(str::to_ascii_lowercase)
+            .as_deref(),
+        Some("png" | "jpg" | "jpeg" | "webp")
+    )
+}
+
+fn read_support_images(root: &Path, app_id: &str) -> Result<Vec<(String, Vec<u8>)>> {
+    let mut names = Vec::new();
+    if root.is_dir() {
+        let support = root.join("support");
+        if support.is_dir() {
+            for entry in
+                fs::read_dir(&support).with_context(|| format!("reading {}", support.display()))?
+            {
+                let entry = entry?;
+                if entry.file_type()?.is_file() {
+                    let name = format!("support/{}", entry.file_name().to_string_lossy());
+                    if is_support_image(&name) {
+                        names.push(name);
+                    }
+                }
+            }
+        }
+    } else {
+        let file = File::open(root).with_context(|| format!("opening {}", root.display()))?;
+        let mut archive = ZipArchive::new(file)
+            .with_context(|| format!("{} is not a zip APX archive", root.display()))?;
+        for index in 0..archive.len() {
+            let entry = archive.by_index(index)?;
+            let name = entry.name()?.into_owned();
+            if !entry.is_dir() && is_support_image(&name) {
+                names.push(name);
+            }
+        }
+    }
+    names.sort();
+    names.dedup();
+    if names.len() > MAX_SUPPORT_IMAGES {
+        bail!("app bundles more than {MAX_SUPPORT_IMAGES} support images");
+    }
+    let mut images = Vec::with_capacity(names.len());
+    for name in names {
+        let data = read_package_file(root, &name, MAX_SUPPORT_IMAGE_BYTES)
+            .with_context(|| format!("reading support image `{name}` for {app_id}"))?;
+        images.push((name, data));
+    }
+    Ok(images)
 }
 
 fn read_package_file(root: &Path, name: &str, limit: u64) -> Result<Vec<u8>> {

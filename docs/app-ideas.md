@@ -120,7 +120,7 @@ clean data model, not “we embedded a database”.
 
 ### 4. Gallery — pictures first, video later
 
-**Status:** Implemented and verified on macOS and Android for the single-photo viewer; EXIF, persistent recents, grid and video remain future. See [Gallery](gallery.md).
+**Status:** Implemented and verified on macOS, an Android API 35 emulator, and the physical phone — thumbnail Gallery with bundled sample images. EXIF and persistent library remain future. See [Gallery](gallery.md).
 
 Start with: pick one image through the OS file picker, show it full-size,
 zoom/pan, list EXIF basics, and keep a small recent-files list. Then add a

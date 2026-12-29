@@ -1,59 +1,53 @@
-# Gallery: a user-picked photo, a viewer scene, and an in-memory recent strip.
+# Gallery: bundled sample thumbnails, a selected preview, and a photo picker.
+# State initializers read the app's own `support/` images (not user files).
 state {
-    image_path = ""
-    image_meta = "No photo selected."
-    showing_gallery = true
-    showing_viewer = false
-    message = "Choose a photo to begin."
-    info = []
-    recent_paths = []
-    recent_labels = []
-    recent_selected = -1
+    photo_paths = __support_images()
+    photo_labels = __support_image_labels()
+    selected = 0
+    image_path = get(photo_paths, 0)
+    info = __image_info(image_path)
+    image_meta = join(["FILE", get(info, 0), "·", get(info, 1), "×", get(info, 2), "·", get(info, 3), "bytes"], "  ")
+    picked_path = ""
+    message = "Bundled samples are ready. Pick a thumbnail or add a photo."
+}
+
+action "select_photo" {
+    if selected >= 0 {
+        if selected < len(photo_paths) {
+            image_path = get(photo_paths, selected)
+            info = __image_info(image_path)
+            image_meta = join(["FILE", get(info, 0), "·", get(info, 1), "×", get(info, 2), "·", get(info, 3), "bytes"], "  ")
+            message = "Previewing the selected thumbnail."
+        }
+    }
 }
 
 action "pick_photo" {
-    image_path = __pick_image()
-    if image_path != "" {
-        info = __image_info(image_path)
+    picked_path = __pick_image()
+    if picked_path != "" {
+        info = __image_info(picked_path)
+        photo_paths = append(photo_paths, picked_path)
+        photo_labels = append(photo_labels, get(info, 0))
+        selected = len(photo_paths) - 1
+        image_path = picked_path
         image_meta = join(["FILE", get(info, 0), "·", get(info, 1), "×", get(info, 2), "·", get(info, 3), "bytes"], "  ")
-        recent_paths = append(recent_paths, image_path)
-        recent_labels = append(recent_labels, get(info, 0))
-        recent_selected = -1
-        message = "Photo loaded. This build keeps recents in memory only."
-        showing_gallery = false
-        showing_viewer = true
+        message = "Photo added to the thumbnails and selected for preview."
     } else {
         message = "No photo chosen."
     }
 }
 
+# On Android the system picker is asynchronous; the host calls this action
+# with the picked image path after the user selects a file.
 action "image_picked" {
-    image_path = __picked_image_path()
-    if image_path != "" {
-        info = __image_info(image_path)
+    picked_path = __picked_image_path()
+    if picked_path != "" {
+        info = __image_info(picked_path)
+        photo_paths = append(photo_paths, picked_path)
+        photo_labels = append(photo_labels, get(info, 0))
+        selected = len(photo_paths) - 1
+        image_path = picked_path
         image_meta = join(["FILE", get(info, 0), "·", get(info, 1), "×", get(info, 2), "·", get(info, 3), "bytes"], "  ")
-        recent_paths = append(recent_paths, image_path)
-        recent_labels = append(recent_labels, get(info, 0))
-        recent_selected = -1
-        message = "Photo loaded. This build keeps recents in memory only."
-        showing_gallery = false
-        showing_viewer = true
-    }
-}
-
-action "back_to_gallery" {
-    showing_gallery = true
-    showing_viewer = false
-}
-
-action "open_recent" {
-    if recent_selected >= 0 {
-        if recent_selected < len(recent_paths) {
-            image_path = get(recent_paths, recent_selected)
-            info = __image_info(image_path)
-            image_meta = join(["FILE", get(info, 0), "·", get(info, 1), "×", get(info, 2), "·", get(info, 3), "bytes"], "  ")
-            showing_gallery = false
-            showing_viewer = true
-        }
+        message = "Photo added to the thumbnails and selected for preview."
     }
 }

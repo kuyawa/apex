@@ -12,6 +12,7 @@ pub enum LayoutKind {
     Sides,
     Label,
     Image,
+    Thumbnails,
     Stack,
     Row,
     Button,
@@ -170,6 +171,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         "sides" => LayoutKind::Sides,
         "label" => LayoutKind::Label,
         "image" => LayoutKind::Image,
+        "thumbnails" => LayoutKind::Thumbnails,
         "stack" => LayoutKind::Stack,
         "row" => LayoutKind::Row,
         "button" => LayoutKind::Button,
@@ -435,13 +437,18 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
     if node.kind != LayoutKind::Table && (node.badge.is_some() || node.cycle.is_some()) {
         bail!("`badge` and `cycle` are only valid on `table` nodes");
     }
-    if node.onselect.is_some() && !matches!(node.kind, LayoutKind::Table | LayoutKind::DataTable) {
+    if node.onselect.is_some()
+        && !matches!(
+            node.kind,
+            LayoutKind::Table | LayoutKind::DataTable | LayoutKind::Thumbnails
+        )
+    {
         bail!("`onselect` is only valid on `table` and `datatable` nodes");
     }
     if node.empty.is_some()
         && !matches!(
             node.kind,
-            LayoutKind::Table | LayoutKind::List | LayoutKind::DataTable
+            LayoutKind::Table | LayoutKind::List | LayoutKind::DataTable | LayoutKind::Thumbnails
         )
     {
         bail!("`empty` is only valid on `table`, `list`, and `datatable` nodes");
@@ -533,6 +540,43 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
                 || node.placeholder.is_some()
             {
                 bail!("`datatable` does not accept ToDo table properties");
+            }
+        }
+        LayoutKind::Thumbnails => {
+            if node.text.is_some() {
+                bail!("`thumbnails` does not take a text literal");
+            }
+            let bindings: Vec<&str> = node
+                .bindings
+                .as_deref()
+                .unwrap_or_default()
+                .split('|')
+                .map(str::trim)
+                .filter(|name| !name.is_empty())
+                .collect();
+            if bindings.len() != 1 {
+                bail!("`thumbnails` needs one path-list binding in `bindings`");
+            }
+            if node.select.is_none() {
+                bail!("`thumbnails` needs a `select` binding");
+            }
+            if node.onselect.is_none() {
+                bail!("`thumbnails` needs an `onselect` action");
+            }
+            if node.bind.is_some()
+                || node.action.is_some()
+                || node.submit.is_some()
+                || node.placeholder.is_some()
+                || node.checked.is_some()
+                || node.toggle.is_some()
+                || node.delete.is_some()
+                || node.badge.is_some()
+                || node.cycle.is_some()
+                || node.headers.is_some()
+            {
+                bail!(
+                    "`thumbnails` accepts only `bindings`, `select`, `onselect`, `empty` and `format`"
+                );
             }
         }
         LayoutKind::Image => {

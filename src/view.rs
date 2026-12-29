@@ -88,8 +88,9 @@ pub fn draw_home(
     const TEXT: Color32 = Color32::from_rgb(0xf8, 0xfa, 0xfc);
     const MUTED: Color32 = Color32::from_rgb(0x94, 0xa3, 0xb8);
     const PANEL: Color32 = Color32::from_rgb(0x11, 0x1c, 0x2e);
-    const ACCENT: Color32 = Color32::from_rgb(0x5e, 0xea, 0xd4);
-    const BUTTON_TEXT: Color32 = Color32::from_rgb(0x05, 0x2e, 0x2b);
+    const ACCENT: Color32 = Color32::from_rgb(0x60, 0xa5, 0xfa);
+    const PRIMARY: Color32 = Color32::from_rgb(0x25, 0x63, 0xeb);
+    const BUTTON_TEXT: Color32 = Color32::from_rgb(0xff, 0xff, 0xff);
     const WARNING: Color32 = Color32::from_rgb(0xfd, 0xe6, 0x8a);
     const BAR_WIDTH: f32 = 620.0;
     const FIELD_WIDTH: f32 = 532.0;
@@ -142,7 +143,7 @@ pub fn draw_home(
                             egui::Button::new(
                                 egui::RichText::new("Go").size(18.0).color(BUTTON_TEXT),
                             )
-                            .fill(ACCENT)
+                            .fill(PRIMARY)
                             .corner_radius(10)
                             .min_size(egui::vec2(GO_WIDTH, 44.0)),
                         );
@@ -258,7 +259,7 @@ fn permission_switch(ui: &mut egui::Ui, on: &mut bool, label: &str) -> egui::Res
         egui::WidgetInfo::selected(egui::accesskit::Role::Switch, true, enabled, label)
     });
     let background = if enabled {
-        Color32::from_rgb(0x5e, 0xea, 0xd4)
+        Color32::from_rgb(0x60, 0xa5, 0xfa)
     } else {
         Color32::from_rgb(0x33, 0x41, 0x55)
     };
@@ -288,11 +289,12 @@ pub fn draw_permission_review(
     const TEXT: Color32 = Color32::from_rgb(0xf8, 0xfa, 0xfc);
     const MUTED: Color32 = Color32::from_rgb(0x94, 0xa3, 0xb8);
     const PANEL: Color32 = Color32::from_rgb(0x11, 0x1c, 0x2e);
-    const ACCENT: Color32 = Color32::from_rgb(0x5e, 0xea, 0xd4);
-    const BUTTON_TEXT: Color32 = Color32::from_rgb(0x05, 0x2e, 0x2b);
+    const ACCENT: Color32 = Color32::from_rgb(0x60, 0xa5, 0xfa);
+    const PRIMARY: Color32 = Color32::from_rgb(0x25, 0x63, 0xeb);
+    const BUTTON_TEXT: Color32 = Color32::from_rgb(0xff, 0xff, 0xff);
     const SAFE: Color32 = Color32::from_rgb(0x86, 0xef, 0xac);
     const SAFE_BACKGROUND: Color32 = Color32::from_rgb(0x0f, 0x2a, 0x22);
-    const INSTALL_BACKGROUND: Color32 = Color32::from_rgb(0x13, 0x2d, 0x31);
+    const INSTALL_BACKGROUND: Color32 = Color32::from_rgb(0x1e, 0x3a, 0x5f);
     const ERROR: Color32 = Color32::from_rgb(0xfd, 0xa4, 0xaf);
 
     let app_name = review.app_name;
@@ -498,7 +500,7 @@ pub fn draw_permission_review(
                                     .size(17.0)
                                     .color(BUTTON_TEXT),
                             )
-                            .fill(ACCENT)
+                            .fill(PRIMARY)
                             .corner_radius(10)
                             .min_size(egui::vec2(116.0, 42.0)),
                         )
@@ -699,6 +701,7 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
             }
         }
         LayoutKind::Image => draw_image(ui, node, formats, runtime),
+        LayoutKind::Thumbnails => draw_thumbnails(ui, node, formats, runtime),
         LayoutKind::Label => {
             let format = node.format.as_deref().and_then(|name| formats.get(name));
             let color = format
@@ -1103,6 +1106,96 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &
         }
         LayoutKind::Table => draw_table(ui, node, formats, runtime),
         LayoutKind::DataTable => draw_datatable(ui, node, formats, runtime),
+    }
+}
+
+fn draw_thumbnails(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: &mut Runtime) {
+    let format = node.format.as_deref().and_then(|name| formats.get(name));
+    let color = format
+        .and_then(|format| format.color)
+        .unwrap_or(DEFAULT_COLOR);
+    let binding = node
+        .bindings
+        .as_deref()
+        .unwrap_or_default()
+        .split('|')
+        .map(str::trim)
+        .find(|name| !name.is_empty())
+        .unwrap_or_default();
+    let paths: Vec<String> = match runtime.value(binding) {
+        Some(Value::List(items)) => items
+            .iter()
+            .filter_map(|item| match item {
+                Value::Text(text) => Some(text.clone()),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let selected = node
+        .select
+        .as_deref()
+        .and_then(|name| runtime.int(name))
+        .unwrap_or(-1);
+    if paths.is_empty() {
+        ui.colored_label(rgb(color), node.empty.as_deref().unwrap_or("No photos."));
+        return;
+    }
+    let mut clicked: Option<usize> = None;
+    ui.horizontal_wrapped(|ui| {
+        for (index, path) in paths.iter().enumerate() {
+            let label = std::path::Path::new(path)
+                .file_name()
+                .and_then(|name| name.to_str())
+                .unwrap_or("image");
+            ui.vertical(|ui| {
+                ui.set_width(160.0);
+                let decoded = image::open(path);
+                let response = match decoded {
+                    Ok(image) => {
+                        let thumb = image.thumbnail(160, 108).to_rgba8();
+                        let size = [thumb.width() as usize, thumb.height() as usize];
+                        let pixels = thumb.into_raw();
+                        let color_image = egui::ColorImage::from_rgba_unmultiplied(size, &pixels);
+                        let texture = ui.ctx().load_texture(
+                            format!("gallery-thumb:{path}"),
+                            color_image,
+                            egui::TextureOptions::LINEAR,
+                        );
+                        ui.add(
+                            egui::Image::new(egui::load::SizedTexture::new(
+                                texture.id(),
+                                egui::vec2(size[0] as f32, size[1] as f32),
+                            ))
+                            .alt_text(label)
+                            .sense(egui::Sense::click()),
+                        )
+                    }
+                    Err(_) => {
+                        ui.colored_label(rgb(color), "Could not decode thumbnail");
+                        ui.allocate_response(egui::vec2(160.0, 108.0), egui::Sense::click())
+                    }
+                };
+                if selected == index as i64 {
+                    ui.painter().rect_stroke(
+                        response.rect.expand(2.0),
+                        4.0,
+                        egui::Stroke::new(2.0, rgb(color)),
+                        egui::StrokeKind::Outside,
+                    );
+                }
+                if response.clicked() {
+                    clicked = Some(index);
+                }
+                ui.label(egui::RichText::new(label).size(11.0).color(rgb(color)));
+            });
+        }
+    });
+    if let Some(index) = clicked {
+        let _ = runtime.set_int(node.select.as_deref().unwrap_or_default(), index as i64);
+        if let Some(action) = node.onselect.as_deref() {
+            let _ = runtime.perform(action);
+        }
     }
 }
 
@@ -1702,8 +1795,8 @@ fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, formats: &Formats, runtime: 
                         let (done_label, done_background, done_color) = if checked {
                             (
                                 "Reopen",
-                                Color32::from_rgb(0x14, 0x34, 0x36),
-                                Color32::from_rgb(0x5e, 0xea, 0xd4),
+                                Color32::from_rgb(0x1e, 0x3a, 0x5f),
+                                Color32::from_rgb(0x60, 0xa5, 0xfa),
                             )
                         } else {
                             (

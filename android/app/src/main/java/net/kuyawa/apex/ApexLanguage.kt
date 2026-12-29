@@ -21,7 +21,7 @@ fun Value.displayText(): String? = when (this) {
 
 enum class LayoutKind {
     SCENE, CENTER, SCREEN, HEADER, FOOTER, SIDES, LABEL, STACK, ROW,
-    BUTTON, TEXTFIELD, LIST, CHECKLIST, TABLE, DATATABLE, IMAGE
+    BUTTON, TEXTFIELD, LIST, CHECKLIST, TABLE, DATATABLE, IMAGE, THUMBNAILS
 }
 
 data class LayoutNode(
@@ -680,6 +680,14 @@ private fun evalCall(name: String, args: List<Value>): Value {
                 if (index !in cells.indices) throw ApexError("column index out of range")
                 cells[index]
             })
+        }
+        "__support_images" -> {
+            arity(0)
+            Value.ListValue(SupportResources.paths().map { Value.TextValue(it) })
+        }
+        "__support_image_labels" -> {
+            arity(0)
+            Value.ListValue(SupportResources.labels().map { Value.TextValue(it) })
         }
         "__pick_image" -> {
             arity(0)

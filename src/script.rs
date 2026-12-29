@@ -593,6 +593,32 @@ fn eval_call(name: &str, args: &[Value]) -> Result<Value> {
             }
             Ok(Value::List(result))
         }
+        "__support_images" => {
+            if !args.is_empty() {
+                bail!("`__support_images` expects 0 arguments, got {}", args.len());
+            }
+            Ok(Value::List(
+                crate::support_resources::names()
+                    .into_iter()
+                    .filter_map(|name| crate::support_resources::path(&name))
+                    .map(Value::Text)
+                    .collect(),
+            ))
+        }
+        "__support_image_labels" => {
+            if !args.is_empty() {
+                bail!(
+                    "`__support_image_labels` expects 0 arguments, got {}",
+                    args.len()
+                );
+            }
+            Ok(Value::List(
+                crate::support_resources::labels()
+                    .into_iter()
+                    .map(Value::Text)
+                    .collect(),
+            ))
+        }
         "__pick_image" => {
             if !args.is_empty() {
                 bail!("`__pick_image` expects 0 arguments, got {}", args.len());

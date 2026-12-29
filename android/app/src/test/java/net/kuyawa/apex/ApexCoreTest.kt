@@ -108,7 +108,7 @@ class ApexCoreTest {
             node.children.fold(setOf(node.kind)) { found, child -> found + kinds(child) }
 
         assertEquals(
-            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.DATATABLE, LayoutKind.IMAGE),
+            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.DATATABLE, LayoutKind.IMAGE, LayoutKind.THUMBNAILS),
             kinds(app.root),
         )
     }
@@ -328,4 +328,15 @@ class ApexCoreTest {
             file.delete()
         }
     }
+    @Test
+    fun galleryBundlesSupportImagesAndThumbnails() {
+        val app = load("gallery")
+        assertEquals(listOf("files"), app.manifest.permissions)
+        assertEquals(4, app.supportImages.size)
+        assertTrue(app.supportImages.keys.all { it.startsWith("support/") })
+        fun kinds(node: LayoutNode): Set<LayoutKind> =
+            node.children.fold(setOf(node.kind)) { found, child -> found + kinds(child) }
+        assertTrue(LayoutKind.THUMBNAILS in kinds(app.root))
+    }
+
 }

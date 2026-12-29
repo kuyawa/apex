@@ -76,9 +76,8 @@ memo about demo and permission-testing apps. It is not a roadmap or a spec.
 - [Expenses Database — SQLite module probe](expenses-database.md) — the first
   bundled AppScript module, host-owned SQLite storage, permission gate, real
   persistence, and the module/function language step.
-- [Gallery — photos-first media probe](gallery.md) — verified single-photo
-  viewer on macOS and Android: user-picked-files permission, native image picker,
-  image node, zoom/pan, recent strip; EXIF and persistent recents remain.
+- [Gallery — photos-first media probe](gallery.md) — thumbnail Gallery with
+  bundled `support/` samples and first-image preview, verified on macOS, an Android API 35 emulator, and the Android phone.
 
 ## Status key
 

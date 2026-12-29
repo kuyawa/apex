@@ -3,7 +3,7 @@ format "page" {
 }
 
 format "eyebrow" {
-    color "#5eead4"
+    color "#60a5fa"
     size 13
 }
 
@@ -24,8 +24,8 @@ format "input" {
 }
 
 format "add" {
-    background "#5eead4"
-    color "#052e2b"
+    background "#2563eb"
+    color "#ffffff"
     size 18
 }
 
@@ -40,7 +40,7 @@ format "footer" {
 }
 
 format "count" {
-    color "#5eead4"
+    color "#60a5fa"
     size 32
 }
 
