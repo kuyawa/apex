@@ -70,9 +70,10 @@ selects the next row, and deleting or clearing resets the message.
 
 ### `screen`, `header`, `footer`
 
-`screen` is the full-window composition. It requires exactly one `header`, one
-`footer`, and at least one body child. The header and footer take their natural
-height; body children share what is left. The implementation uses egui's
+`screen` is the full-window composition. It accepts an optional `header`,
+an optional `footer`, and at least one body child. Each pinned slot can occur at
+most once; the header and footer take their natural height and body children
+share what is left. The implementation uses egui's
 top/bottom panels only inside the screen; AppView owns the composition.
 
 ```apl

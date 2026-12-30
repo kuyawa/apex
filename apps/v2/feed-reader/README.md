@@ -8,9 +8,10 @@ Feed Reader is a small APEX internet app. It has exactly three built-in sources:
 
 There is no add-feed, import, or search field. Hacker News is selected and
 loaded when the app opens. Choose a source button to select and load that feed,
-choose a headline, and read the article in the in-app WebView. **Open in
-browser** opens the original URL in the system browser. The headline list shows
-only headlines; dates stay in the reader metadata.
+choose a headline, and read the article in the in-app WebView. The reader shows
+only a Back / Open in browser toolbar and the article WebView filling the rest
+of the window. **Open in browser** opens the original URL in the system browser.
+The headline list shows only headlines; dates stay in the reader metadata.
 
 The app requests **Internet access** and **In-app web pages** capabilities,
 granted for the current run in App Review. Without Internet, opening the app

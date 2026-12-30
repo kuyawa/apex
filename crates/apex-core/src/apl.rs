@@ -1033,11 +1033,11 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
                 .iter()
                 .filter(|child| child.kind == LayoutKind::Footer)
                 .count();
-            if headers != 1 {
-                bail!("`screen` requires exactly one `header` child");
+            if headers > 1 {
+                bail!("`screen` accepts at most one `header` child");
             }
-            if footers != 1 {
-                bail!("`screen` requires exactly one `footer` child");
+            if footers > 1 {
+                bail!("`screen` accepts at most one `footer` child");
             }
             let body_count = node
                 .children
@@ -1511,16 +1511,21 @@ mod tests {
     }
 
     #[test]
-    fn screen_and_sides_validate_their_required_structure() {
-        let missing_header = parse(r#"scene { screen { footer { label "f" } label "body" } }"#)
-            .unwrap_err()
-            .to_string();
-        assert!(missing_header.contains("header"), "{missing_header}");
-
-        let missing_footer = parse(r#"scene { screen { header { label "h" } label "body" } }"#)
-            .unwrap_err()
-            .to_string();
-        assert!(missing_footer.contains("footer"), "{missing_footer}");
+    fn screen_allows_an_optional_header_and_footer_but_requires_a_body() {
+        assert!(parse(r#"scene { screen { footer { label "f" } label "body" } }"#).is_ok());
+        assert!(parse(r#"scene { screen { header { label "h" } label "body" } }"#).is_ok());
+        let empty = parse(r#"scene { screen { } }"#).unwrap_err().to_string();
+        assert!(empty.contains("body child"), "{empty}");
+        let headers =
+            parse(r#"scene { screen { header { label "a" } header { label "b" } label "body" } }"#)
+                .unwrap_err()
+                .to_string();
+        assert!(headers.contains("at most one `header`"), "{headers}");
+        let footers =
+            parse(r#"scene { screen { footer { label "a" } footer { label "b" } label "body" } }"#)
+                .unwrap_err()
+                .to_string();
+        assert!(footers.contains("at most one `footer`"), "{footers}");
 
         let bad_sides = parse(r#"scene { sides { label "only one side" } }"#)
             .unwrap_err()

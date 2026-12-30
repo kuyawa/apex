@@ -255,8 +255,8 @@ messages for offline devices.
 renders a full-height bubble timeline: the checked boolean selects right-aligned
 violet outgoing bubbles; false renders a left-aligned incoming bubble. A screen
 can opt into a fixed footer and independently scrolling message area with
-`screen { fill "true" ... }` (header and footer are pinned; `chat` takes the
-remaining height). `__lan_profile_name()` reads the saved Messenger display name
+`screen { fill "true" ... }` (an optional header and footer are pinned; `chat`
+and `webview` take the remaining height). `__lan_profile_name()` reads the saved Messenger display name
 and `__lan_profile_set(text)` saves a 1–32 character name. This is a file /
 shared-preferences profile used for presence, not an account API. See
 [Messenger](messenger.md).

@@ -9,8 +9,12 @@ scene {
                 label "APEX  /  FEED READER  /  0.2.0" {
                     format "eyebrow"
                 }
-                label "Feed Reader" {
-                    format "title"
+                sides {
+                    nowrap "true"
+                    label "Feed Reader" {
+                        format "title"
+                    }
+                    appearance { }
                 }
                 label "Three fixed sources. Choose a source to load its headlines, then pick one to read." {
                     format "subtitle"
@@ -80,45 +84,21 @@ scene {
         screen {
             fill "true"
             header {
-                label "APEX  /  FEED READER  /  READER" {
-                    format "eyebrow"
-                }
-                label {
-                    bind "detail_title"
-                    format "article_title"
-                }
-                label {
-                    bind "detail_meta"
-                    format "subtitle"
-                }
-            }
-
-            row {
-                button "← Back" {
-                    action "back"
-                    format "quiet_button"
-                }
-                button "Open in browser" {
-                    action "open_article"
-                    format "primary_button"
+                sides {
+                    nowrap "true"
+                    button "← Back" {
+                        action "back"
+                        format "quiet_button"
+                    }
+                    button "Open in browser" {
+                        action "open_article"
+                        format "primary_button"
+                    }
                 }
             }
-
             webview {
                 bind "detail_link"
                 fill "true"
-            }
-
-            footer {
-                format "footer"
-                sides {
-                    label "READER  ·  BACK RETURNS TO HEADLINES" {
-                        format "footer_hint"
-                    }
-                    label "ARTICLE OPENS IN THE APP" {
-                        format "footer_hint"
-                    }
-                }
             }
         }
     }

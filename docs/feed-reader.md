@@ -17,10 +17,12 @@ Feed Reader is a small internet app with exactly three predefined sources:
 
 Hacker News is selected and loaded automatically on open via the app's
 `on_open` action. Choose a source button to select and load that feed, pick a
-headline, and read the article in the in-app WebView. **Open in browser**
-opens the original URL in the system browser. The list shows only headlines;
-the date remains in the reader metadata. There is no add-feed, import, edit,
-or search field.
+headline, and read the article in the in-app WebView. The reader is just a
+minimal toolbar—**← Back** on the left and **Open in browser** on the right—and
+the WebView filling the remaining window. No titles, labels, or footer are shown
+while reading. **Open in browser** opens the original URL in the system browser.
+The list shows only headlines; the date remains in the reader metadata. There is
+no add-feed, import, edit, or search field.
 
 The app uses the shared `internet` capability and AppScript's
 `__fetch_feed(url)` builtin. The macOS and Android hosts both enforce the
