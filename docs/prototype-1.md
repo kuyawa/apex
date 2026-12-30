@@ -2,7 +2,7 @@
 
 **Status:** Prototype specification — not an APEX standard  
 **Recorded:** 2026-12-26  
-**Implementation:** root crate `apex-appbrowser`  
+**Implementation:** shared core and macOS host<br>
 **Related:** [Prototype 0](prototype-0.md) · [Prototype 0 design notes](prototype-0-design.md) · [ARCHITECTURE.md](../ARCHITECTURE.md) · [AppView](AppView.md) · [AppLayout](AppLayout.md) · [AppFormat](AppFormat.md) · [AppScript](AppScript.md) · [AppPackage](AppPackage.md)
 
 **Next:** [Prototype 2 — ToDo](prototype-2.md) adds text/list state, text fields, lists, selection, and conditionals.

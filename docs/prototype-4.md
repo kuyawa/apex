@@ -2,7 +2,7 @@
 
 **Status:** Prototype implementation — not an APEX standard
 **Recorded:** 2026-12-27
-**Implementation:** root crate `apex-appbrowser`, `apps/v2/todo/source`
+**Implementation:** shared core and macOS host, `apps/v2/todo/source`
 **Related:** [Prototype 2 — ToDo demo](prototype-2.md) · [Prototype 3 — AppBrowser.app](prototype-3.md) · [AppView](AppView.md) · [AppScript](AppScript.md) · [AppLayout](AppLayout.md) · [AppFormat](AppFormat.md)
 
 **Next:** [Prototype 5 — The ToDo workspace](prototype-5.md)

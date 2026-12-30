@@ -36,9 +36,9 @@ Read these before editing:
 - `docs/prototype-3.md`, `docs/prototype-6.md`, `docs/prototype-7.md`,
   and `docs/prototype-8.md`
 
-Inspect the code boundaries in `Cargo.toml`, `src/main.rs`, `src/macos.rs`,
-`src/install.rs`, `src/todo_store.rs`, `src/apx.rs`, `src/remote_app.rs`,
-`src/capabilities.rs`, `src/view.rs`, and the tests. `src/macos.rs` is a
+Inspect the code boundaries in `Cargo.toml`, `platforms/macos/src/main.rs`, `platforms/macos/src/macos.rs`,
+`crates/apex-core/src/install.rs`, `crates/apex-core/src/todo_store.rs`, `crates/apex-core/src/apx.rs`, `crates/apex-core/src/remote_app.rs`,
+`crates/apex-core/src/capabilities.rs`, `crates/apex-core/src/view.rs`, and `crates/apex-core/tests/`. `platforms/macos/src/macos.rs` is a
 reference for the behaviour the host needs, not a file to port line by line.
 
 ## Mission
@@ -76,7 +76,7 @@ it is.
   app behavior, layout, and security rules are preserved. If the docs are
   ambiguous about observable behavior, ask the contributor.
 - Do not break macOS. If you adapt the Rust host, avoid touching
-  `src/macos.rs`; keep shared behavior intact and say that you could not run
+  `platforms/macos/src/macos.rs`; keep shared behavior intact and say that you could not run
   macOS tests. A separate implementation in another language must leave the
   reference host alone.
 - Do not weaken safety checks. Keep package-path validation, HTTPS-only remote
@@ -118,7 +118,7 @@ it is.
    while another window is open still gets its own window/process.
 5. **Icons and install.** The executable and any Start-menu/desktop shortcut
    should use an `.ico` generated from the AppBrowser source
-   `docs/images/appicon2.jpg` (or its derived `packaging/macos/AppIcon.png`).
+   `docs/images/appicon2.jpg` (or its derived `platforms/macos/packaging/AppIcon.png`).
    App-specific icons from the manifest must
    appear in App Review. Windows has no clean Finder-style per-file custom-icon
    equivalent for arbitrary `.apx` files; do not build a shell extension.

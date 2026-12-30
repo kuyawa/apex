@@ -2,7 +2,7 @@
 
 **Status:** Prototype specification — not an APEX standard  
 **Recorded:** 2026-12-26  
-**Implementation:** root crate `apex-appbrowser`  
+**Implementation:** shared core and macOS host<br>
 **Related:** [Prototype 0](prototype-0.md) · [Prototype 1](prototype-1.md) · [ARCHITECTURE.md](../ARCHITECTURE.md) · [AppView](AppView.md) · [AppLayout](AppLayout.md) · [AppFormat](AppFormat.md) · [AppScript](AppScript.md) · [AppPackage](AppPackage.md)
 
 **Next:** [Prototype 3 — AppBrowser.app](prototype-3.md) → [Prototype 4 — Checklist and full ToDo](prototype-4.md)

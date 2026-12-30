@@ -99,7 +99,7 @@ Control Sheet and checked by the Rust contrast test.
 | `disabled-text` | `#5F687A` | `#8A98AD` | disabled control text |
 
 The Rust built-in palette is the source of truth for these values in
-`src/apf.rs`; Kotlin mirrors it in `ApexLanguage.kt`.
+`crates/apex-core/src/apf.rs`; Kotlin mirrors it in `ApexLanguage.kt`.
 
 ## State recipes
 
@@ -203,7 +203,7 @@ with `radius "0".."24"` (integer).
 | sheet | 16 | Reserved baseline value; not used by Control Sheet |
 
 The themed renderer now routes all control surfaces through one constant:
-`THEMED_CONTROL_RADIUS` in `src/view.rs` (and egui widget visuals for
+`THEMED_CONTROL_RADIUS` in `crates/apex-core/src/view.rs` (and egui widget visuals for
 selectable rows) and `ControlCornerRadius` in
 `platforms/android/app/src/main/java/net/kuyawa/apex/BrowserUi.kt`. These baseline
 constants are now backed by `design/geometry.json`, and an individual format
@@ -310,7 +310,7 @@ node. It keeps its priority badge/cycle, mark-done/toggle, and delete actions.
 `design/geometry.json` is the canonical host geometry file. It defines the
 control radius (6), card radius (12), desktop control height (44), compact
 desktop action height (40), Android touch target (48), and desktop table row
-height (42). Rust `src/geometry.rs` and Kotlin `HostGeometry` both have tests
+height (42). Rust `crates/apex-core/src/geometry.rs` and Kotlin `HostGeometry` both have tests
 that compare their constants with this file.
 
 The same file now carries a shared spacing scale: `space-xs` 4, `space-sm` 8,

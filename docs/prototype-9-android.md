@@ -22,7 +22,7 @@ minSdk 30. It requests only Android's Internet permission.
 
 The AppBrowser identity comes from the blue rounded-square A source artwork
 [appicon2.jpg](images/appicon2.jpg). The macOS bundle's
-`packaging/macos/AppIcon.png` and `.icns` and Android's
+`platforms/macos/packaging/AppIcon.png` and `.icns` and Android's
 `res/drawable/apex_icon.png` are derived from it, with the white corners made
 transparent. This replaces the earlier eframe placeholder icon; app icons
 inside individual APXs are separate and unchanged.

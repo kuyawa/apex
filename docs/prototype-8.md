@@ -2,7 +2,7 @@
 
 **Status:** Prototype implementation — not an APEX standard  
 **Recorded:** 2026-12-27  
-**Implementation:** root crate `apex-appbrowser`; kuyawa.net at 1.0.20  
+**Implementation:** shared core and macOS host; kuyawa.net at 1.0.20<br>
 **Previous:** [Prototype 7 — Permission request and storage gate](prototype-7.md)  
 **Related:** [AppBrowser](AppBrowser.md) · [AppInfo](AppInfo.md) · [AppPackage](AppPackage.md) · [AppCapabilities](AppCapabilities.md)
 

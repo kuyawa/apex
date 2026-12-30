@@ -1,7 +1,7 @@
 # Prototype 0 — Hello World vertical slice
 
 **Status:** Prototype specification — not an APEX standard and not a security boundary  
-**Implementation:** root crate `apex-appbrowser`  
+**Implementation:** shared core and macOS host<br>
 **Related:** [ARCHITECTURE.md](../ARCHITECTURE.md) · [AppView](AppView.md) · [AppLayout](AppLayout.md) · [AppFormat](AppFormat.md) · [AppPackage](AppPackage.md) · [AppResources](AppResources.md)
 
 **Design rationale:** [Prototype 0 — Design Notes for AppLayout and AppFormat](prototype-0-design.md)

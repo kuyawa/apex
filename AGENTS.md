@@ -14,3 +14,12 @@ Short version:
   renderer.
 - If an engine capability change is required, call it out separately from the
   app-level change.
+
+## Repository layout
+
+- Platform AppBrowser hosts live in `platforms/<os>/`; active hosts are macOS
+  and Android. Read [the platform index](platforms/README.md) before adding or
+  moving a host.
+- Shared Rust language/runtime/AppView code lives in `crates/apex-core/`.
+  Do not put shared semantics inside a platform directory.
+- Shared apps, gallery, design data, docs, and tooling stay at repository root.

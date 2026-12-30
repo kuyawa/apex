@@ -73,6 +73,10 @@ That is the overview: **keep the browser’s formula, replace its substrate, and
 GitHub holds the source, not prebuilt binaries. Build the current AppBrowser 0.2.0
 locally with the commands below.
 
+Platform hosts live in [platforms/](platforms/README.md). macOS and Android are
+active; Windows, Linux, iOS, Harmony, and Amiga are planned. Shared APEX
+runtime and AppView code is in [crates/apex-core/](crates/apex-core/).
+
 ### macOS
 
 Requirements: macOS, a Rust toolchain (`cargo`), and the Xcode command-line
@@ -81,7 +85,7 @@ tools (`xcrun`, `swiftc`).
 ```sh
 git clone https://github.com/kuyawa/apex.git
 cd apex
-./scripts/build_appbrowser_macos.sh --install
+./platforms/macos/build_appbrowser_macos.sh --install
 open -a "$HOME/Applications/AppBrowser.app"
 ```
 

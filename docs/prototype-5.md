@@ -2,7 +2,7 @@
 
 **Status:** Prototype implementation — not an APEX standard
 **Recorded:** 2026-12-27
-**Implementation:** root crate `apex-appbrowser`, `apps/v2/todo/source`
+**Implementation:** shared core and macOS host, `apps/v2/todo/source`
 **Previous:** [Prototype 4 — Checklist and a full ToDo app](prototype-4.md)
 **Related:** [AppView](AppView.md) · [AppLayout](AppLayout.md) · [AppFormat](AppFormat.md) · [AppScript](AppScript.md)
 **Apps:** [ToDo — first release](../apps/v2/todo/todo.apx) · [ToDo 2 — persistent fork](../apps/v2/todo/todo.apx)

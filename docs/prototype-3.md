@@ -2,7 +2,7 @@
 
 **Status:** Prototype implementation — local macOS packaging; not an APEX standard  
 **Recorded:** 2026-12-27  
-**Implementation:** root crate, `packaging/macos/`, `scripts/build_appbrowser_macos.sh`  
+**Implementation:** shared core and macOS host, `platforms/macos/packaging/`, `platforms/macos/build_appbrowser_macos.sh`<br>
 **Related:** [Prototype 2](prototype-2.md) · [AppBrowser](AppBrowser.md) · [AppPackage](AppPackage.md) · [ARCHITECTURE.md](../ARCHITECTURE.md)
 
 **Next:** [Prototype 4 — Checklist and a full ToDo app](prototype-4.md)
@@ -42,13 +42,13 @@ Hello and Counter after opening them one after the other:
 The offline build/install helper is:
 
 ```sh
-./scripts/build_appbrowser_macos.sh --install
+./platforms/macos/build_appbrowser_macos.sh --install
 ```
 
 It:
 
 1. runs `cargo build --release --locked`;
-2. compiles the small Swift bootstrap in `packaging/macos/AppBrowserLauncher.swift`;
+2. compiles the small Swift bootstrap in `platforms/macos/packaging/AppBrowserLauncher.swift`;
 3. assembles `target/macos/AppBrowser.app` with the Rust worker, launcher, `Info.plist`, and `AppIcon.icns`;
 4. ad-hoc signs and verifies the bundle;
 5. copies it to `~/Applications/AppBrowser.app` when `--install` is used; and
@@ -73,7 +73,7 @@ The build is **ad hoc signed for local use**. It is not a Developer ID build, no
 | Minimum macOS | 13.0 |
 
 The bundle also contains `Contents/Resources/AppIcon.icns`, derived from the source artwork
-[appicon2.jpg](images/appicon2.jpg) via the checked-in `packaging/macos/AppIcon.png`. The
+[appicon2.jpg](images/appicon2.jpg) via the checked-in `platforms/macos/packaging/AppIcon.png`. The
 blue rounded-square A is the current AppBrowser identity; the earlier placeholder icons
 were discarded.
 

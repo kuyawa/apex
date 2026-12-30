@@ -27,7 +27,7 @@ host's app-hint default is visible until the user chooses another appearance.
   rows, and four sample thumbnails rendered in the state matrix capture.
 - Android: opened through the debug APK path from App Review; Dark was
   selected, disabled sample dimmed, and the preview rendered.
-- Package test: `tests/theme_lab_package.rs` checks the manifest hint, token
+- Package test: `crates/apex-core/tests/theme_lab_package.rs` checks the manifest hint, token
   opt-in, all eight control families, four support images, thumbnail selection,
   and the warning → error helper state transition.
 

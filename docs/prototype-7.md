@@ -2,7 +2,7 @@
 
 **Status:** Prototype implementation — not an APEX standard  
 **Recorded:** 2026-12-27  
-**Implementation:** root crate `apex-appbrowser`  
+**Implementation:** shared core and macOS host<br>
 **Previous:** [Prototype 6 — Navigator address bar and web-served APX](prototype-6.md)  
 **Next:** [Prototype 8 — App Review, icons, and installation](prototype-8.md)  
 **Related:** [AppCapabilities](AppCapabilities.md) · [AppInfo](AppInfo.md) · [AppBrowser](AppBrowser.md) · [AppPackage](AppPackage.md)
@@ -43,9 +43,9 @@ removed; the request view now shows the source and the requested capabilities.
 
 ## Enforcement path
 
-- `src/capabilities.rs` holds the reviewed capability definitions and validates
+- `crates/apex-core/src/capabilities.rs` holds the reviewed capability definitions and validates
   manifest permission names. Only `storage` exists so far.
-- `src/manifest.rs` now accepts known, unique permission IDs in the existing
+- `crates/apex-core/src/manifest.rs` now accepts known, unique permission IDs in the existing
   `permissions` field instead of rejecting every request.
 - `BrowserState::PermissionReview` sits between a loaded package and
   `BrowserState::App`. Its choices become the app's grant list only after

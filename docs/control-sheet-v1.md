@@ -64,7 +64,7 @@ meaningfully.
 - [App README](../apps/v1/control-sheet/README.md)
 - `apps/v1/control-sheet/source/{manifest.json,layout.apl,format.apf,script.aps,icon.png}`
 - `apps/v1/control-sheet/control-sheet.apx`
-- `tests/control_sheet_package.rs`
+- `crates/apex-core/tests/control_sheet_package.rs`
 - `platforms/android/app/src/test/java/net/kuyawa/apex/ApexCoreTest.kt` (Control Sheet tests)
 - `docs/images/control-sheet-top.png`, `docs/images/control-sheet-table.png`
 - `docs/images/control-sheet-android-{top,table,ime,error}.png`
@@ -148,7 +148,7 @@ correctly after the new screen-body ScrollArea was added.
    checklist toggles run the `toggle` action with the row selected first.
    Android compile passed.
 2. **Initial APX and tests** created: manifest, layout, format, script, icon,
-   and `tests/control_sheet_package.rs`.
+   and `crates/apex-core/tests/control_sheet_package.rs`.
 3. **Loader fix:** needed `"schema": "apx-proto-1"` for an entry script; the
    first pack with proto-0 was correctly rejected. Repacked.
 4. **Parser parity fix:** the Rust parser accepts a bare `label "DEFAULT"`,
@@ -160,7 +160,7 @@ correctly after the new screen-body ScrollArea was added.
 6. **First macOS render** showed the header/footer and top sections but clipped
    the table and lower actions; the 1000px tall window also extended past the
    screen. Added a vertical ScrollArea to the desktop `screen` body
-   (`src/view.rs`) with a per-screen stable id, keeping header/footer pinned.
+   (`crates/apex-core/src/view.rs`) with a per-screen stable id, keeping header/footer pinned.
 7. Lowered Control Sheet window height to 800 after scroll made it unnecessary
    to fit every section at once. Verified the body scroll moved to the table
    and all lower controls.

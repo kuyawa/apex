@@ -2,7 +2,7 @@
 
 **Status:** Prototype implementation — not an APEX standard  
 **Recorded:** 2026-12-27  
-**Implementation:** root crate `apex-appbrowser`; hosting in kuyawa.net  
+**Implementation:** shared core and macOS host; hosting in kuyawa.net<br>
 **Previous:** [Prototype 5 — ToDo workspace](prototype-5.md)  
 **Next:** [Prototype 7 — Permission request and storage gate](prototype-7.md)  
 **Related:** [AppBrowser](AppBrowser.md) · [AppProtocol](AppProtocol.md) · [AppPackage](AppPackage.md) · [AppCapabilities](AppCapabilities.md)
@@ -56,7 +56,7 @@ The same route was verified for the persistent fork:
 
 ## URL handling
 
-`RemoteAppUrl::parse` in `src/remote_app.rs`:
+`RemoteAppUrl::parse` in `crates/apex-core/src/remote_app.rs`:
 
 - accepts `app://host/path` or `https://host/path`;
 - accepts a scheme-less host/path as an `app://` shorthand and appends `.apx`

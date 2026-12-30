@@ -16,7 +16,7 @@ Android debug APK has `versionName 0.2.0`. The Home surface keeps a compact
 header without a runtime-version subtitle or address-shorthand hints.
 
 The macOS bundle's `CFBundleShortVersionString` and Android `versionName` must
-match `Cargo.toml`; a version consistency test enforces the three sources.
+match the workspace `Cargo.toml`; a version consistency test enforces the three sources.
 
 ![AppBrowser 0.2.0 home](images/appbrowser-0.2.0-home.png)
 
@@ -33,7 +33,7 @@ plutil -p ~/Applications/AppBrowser.app/Contents/Info.plist | grep CFBundleShort
 
 **Opening Control Sheet v2 requires AppBrowser 0.2.0 or later.** AppBrowser
 0.1.0 predates semantic token parsing. Rebuild and install the current bundle
-with `./scripts/build_appbrowser_macos.sh --install`.
+with `./platforms/macos/build_appbrowser_macos.sh --install`.
 
 ## Accepted direction
 

@@ -29,10 +29,10 @@ Read `README.md`, `ARCHITECTURE.md`, and `what-happens.md`, then:
 - `docs/prototype-7.md` (App Review and storage gate)
 - `docs/prototype-8.md` (App Review naming, icons, install)
 
-Read the existing Rust code for semantics, especially `src/apx.rs`,
-`src/manifest.rs`, `src/apl.rs`, `src/apf.rs`, `src/script.rs`,
-`src/capabilities.rs`, `src/remote_app.rs`, `src/todo_store.rs`,
-`src/install.rs`, and the four apps under `apps/<name>/source/`.
+Read the existing Rust code for semantics, especially `crates/apex-core/src/apx.rs`,
+`crates/apex-core/src/manifest.rs`, `crates/apex-core/src/apl.rs`, `crates/apex-core/src/apf.rs`, `crates/apex-core/src/script.rs`,
+`crates/apex-core/src/capabilities.rs`, `crates/apex-core/src/remote_app.rs`, `crates/apex-core/src/todo_store.rs`,
+`crates/apex-core/src/install.rs`, and the four apps under `apps/<name>/source/`.
 
 ## Mission
 
