@@ -92,7 +92,7 @@ scene {
                     }
                     button "Open in browser" {
                         action "open_article"
-                        format "primary_button"
+                        format "button"
                     }
                 }
             }

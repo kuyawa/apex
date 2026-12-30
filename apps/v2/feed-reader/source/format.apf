@@ -50,6 +50,12 @@ format "feed_button" {
     weight 600
 }
 
+format "button" {
+    role "secondary"
+    size 16
+    weight 600
+}
+
 format "primary_button" {
     role "primary"
     size 16
