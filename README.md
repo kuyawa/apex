@@ -4,54 +4,6 @@
 
 ![Hello — APEX](docs/images/hello.png)
 
-## Try AppBrowser
-
-GitHub holds the source, not prebuilt binaries. Build the current AppBrowser 0.2.0
-locally with the commands below.
-
-### macOS
-
-Requirements: macOS, a Rust toolchain (`cargo`), and the Xcode command-line
-tools (`xcrun`, `swiftc`).
-
-```sh
-git clone https://github.com/kuyawa/apex.git
-cd apex
-./scripts/build_appbrowser_macos.sh --install
-open -a "$HOME/Applications/AppBrowser.app"
-```
-
-`--install` puts the app in `~/Applications/AppBrowser.app` and registers it for
-`.apx` documents and `app://` URLs. Without it, the built app is at
-`target/macos/AppBrowser.app`. The bundle is ad-hoc signed for local use only;
-it is not notarized and is not a distribution package.
-
-To open a bundled sample app directly:
-
-```sh
-open -a "$HOME/Applications/AppBrowser.app" "$PWD/apps/v2/tetris/tetris.apx"
-```
-
-The App Review sheet shows the package source and requested permissions before
-**Open app**.
-
-### Android
-
-Requirements: JDK 17 and the Android SDK (platform 35). Set `ANDROID_HOME` to
-your SDK location, then:
-
-```sh
-cd android
-./gradlew testDebugUnitTest
-./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-The APK is a debug-signed development build. After installing, use AppBrowser's
-home screen to open an `.apx` from the repository's `apps/v2/` folder (or an
-address). No platform signing credentials are required for either development
-build.
-
 ### The problem
 
 Software delivery split into two models.
@@ -115,3 +67,51 @@ The first milestone is simple to state: **an app opens from `app://`, shows its 
 Users get web-like reach with native app behavior and clearer trust. Developers get one app model across systems and stop rebuilding menus, focus, shortcuts, selection, and lifecycle plumbing. The platform gets a single, portable package and runtime built specifically for apps — not a document engine asked to pretend.
 
 That is the overview: **keep the browser’s formula, replace its substrate, and make the runtime’s defaults the behavior apps have always had to build for themselves.**
+
+## Try AppBrowser
+
+GitHub holds the source, not prebuilt binaries. Build the current AppBrowser 0.2.0
+locally with the commands below.
+
+### macOS
+
+Requirements: macOS, a Rust toolchain (`cargo`), and the Xcode command-line
+tools (`xcrun`, `swiftc`).
+
+```sh
+git clone https://github.com/kuyawa/apex.git
+cd apex
+./scripts/build_appbrowser_macos.sh --install
+open -a "$HOME/Applications/AppBrowser.app"
+```
+
+`--install` puts the app in `~/Applications/AppBrowser.app` and registers it for
+`.apx` documents and `app://` URLs. Without it, the built app is at
+`target/macos/AppBrowser.app`. The bundle is ad-hoc signed for local use only;
+it is not notarized and is not a distribution package.
+
+To open a bundled sample app directly:
+
+```sh
+open -a "$HOME/Applications/AppBrowser.app" "$PWD/apps/v2/tetris/tetris.apx"
+```
+
+The App Review sheet shows the package source and requested permissions before
+**Open app**.
+
+### Android
+
+Requirements: JDK 17 and the Android SDK (platform 35). Set `ANDROID_HOME` to
+your SDK location, then:
+
+```sh
+cd android
+./gradlew testDebugUnitTest
+./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+The APK is a debug-signed development build. After installing, use AppBrowser's
+home screen to open an `.apx` from the repository's `apps/v2/` folder (or an
+address). No platform signing credentials are required for either development
+build.
