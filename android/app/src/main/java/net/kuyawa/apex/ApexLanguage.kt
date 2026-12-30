@@ -54,6 +54,8 @@ data class LayoutNode(
     val bindings: String? = null,
     val facing: String? = null,
     val mode: String? = null,
+    val tick: String? = null,
+    val backWhen: String? = null,
 )
 
 sealed interface ColorSpec {
@@ -328,7 +330,7 @@ private val layoutProperties = setOf(
     "format", "bind", "action", "submit", "placeholder", "select", "checked",
     "toggle", "delete", "badge", "cycle", "onselect", "empty", "fill",
     "enabled", "invalid", "helper", "warning", "disabled", "nowrap", "square", "when", "headers",
-    "bindings", "facing", "mode"
+    "bindings", "facing", "mode", "tick", "back_when"
 )
 
 fun parseLayout(source: String): LayoutNode {
@@ -377,7 +379,8 @@ private fun validateLanNodes(node: LayoutNode) {
 
 private fun validateCanvasNodes(node: LayoutNode) {
     if (node.kind == LayoutKind.CANVAS) {
-        if (node.text != "tetris") throw ApexError("`canvas` currently supports only the \"tetris\" preset")
+        if (node.bind.isNullOrBlank()) throw ApexError("`canvas` needs a `bind` frame command-list state variable")
+        if (node.action.isNullOrBlank()) throw ApexError("`canvas` needs an `action` event handler")
         if (node.children.isNotEmpty()) throw ApexError("`canvas` cannot contain child nodes")
     }
     for (child in node.children) validateCanvasNodes(child)
@@ -429,6 +432,8 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
     var bindings: String? = null
     var facing: String? = null
     var mode: String? = null
+    var tick: String? = null
+    var backWhen: String? = null
     val children = mutableListOf<LayoutNode>()
     while (!p.at(TokKind.RBRACE)) {
         if (!p.at(TokKind.IDENT)) throw ApexError("line ${p.peek().line}: expected a property or node")
@@ -463,6 +468,8 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
                 "bindings" -> bindings = v
                 "facing" -> facing = v
                 "mode" -> mode = v
+                "tick" -> tick = v
+                "back_when" -> backWhen = v
             }
         } else {
             children += parseLayoutNode(p)
@@ -472,7 +479,7 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
     return LayoutNode(
         kind, text, format, bind, action, submit, placeholder, select, checked,
         toggle, delete, badge, cycle, onselect, empty, fill, enabled, invalid, helper, warning,
-        disabled, nowrap, square, children, showWhen, headers, bindings, facing, mode
+        disabled, nowrap, square, children, showWhen, headers, bindings, facing, mode, tick, backWhen
     )
 }
 
@@ -642,6 +649,7 @@ sealed interface Expr {
 sealed interface Stmt {
     data class Assign(val name: String, val expr: Expr) : Stmt
     data class IfStmt(val condition: Expr, val thenBody: List<Stmt>, val elseBody: List<Stmt>) : Stmt
+    data class WhileStmt(val condition: Expr, val body: List<Stmt>) : Stmt
 }
 
 data class FunctionDef(val params: List<String>, val body: List<Stmt>)
@@ -715,6 +723,11 @@ private fun parseScriptBlock(p: Parser): List<Stmt> {
 }
 
 private fun parseStatement(p: Parser): Stmt {
+    if (p.atIdent("while")) {
+        p.next()
+        val condition = parseExpr(p)
+        return Stmt.WhileStmt(condition, parseScriptBlock(p))
+    }
     if (p.atIdent("if")) {
         p.next()
         val condition = parseExpr(p)
@@ -1008,6 +1021,14 @@ private fun evalCall(name: String, args: List<Value>): Value {
                 cells[index]
             })
         }
+        "__canvas_event" -> {
+            arity(0)
+            HostCanvas.eventValue()
+        }
+        "__canvas_size" -> {
+            arity(0)
+            HostCanvas.sizeValue()
+        }
         "__support_images" -> {
             arity(0)
             Value.ListValue(SupportResources.paths().map { Value.TextValue(it) })
@@ -1151,6 +1172,14 @@ private fun execute(stmt: Stmt, state: MutableMap<String, Value>, functions: Map
         is Stmt.IfStmt -> {
             val branch = if (expectBool(eval(stmt.condition, state, functions))) stmt.thenBody else stmt.elseBody
             branch.forEach { execute(it, state, functions) }
+        }
+        is Stmt.WhileStmt -> {
+            var iterations = 0
+            while (expectBool(eval(stmt.condition, state, functions))) {
+                iterations++
+                if (iterations > 100000) throw ApexError("`while` exceeded 100,000 iterations")
+                stmt.body.forEach { execute(it, state, functions) }
+            }
         }
     }
 }

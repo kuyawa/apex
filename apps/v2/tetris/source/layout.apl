@@ -1,5 +1,10 @@
-# Tetris: every pixel is drawn by the canvas preset.
+# One generic Canvas; Tetris lives entirely in script.aps.
 scene {
     format "page"
-    canvas "tetris" { }
+    canvas "Tetris" {
+        bind "frame"
+        action "canvas_event"
+        tick "ticking"
+        back_when "help_on"
+    }
 }

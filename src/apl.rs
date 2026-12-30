@@ -58,6 +58,8 @@ pub struct LayoutNode {
     pub bindings: Option<String>,
     pub facing: Option<String>,
     pub mode: Option<String>,
+    pub tick: Option<String>,
+    pub back_when: Option<String>,
     pub children: Vec<LayoutNode>,
 }
 
@@ -243,6 +245,8 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
     let mut bindings = None;
     let mut facing = None;
     let mut mode = None;
+    let mut tick = None;
+    let mut back_when = None;
     let mut children = Vec::new();
     let has_block = cursor.eat_lbrace();
 
@@ -260,7 +264,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                         | "checked" | "toggle" | "delete" | "badge" | "cycle" | "onselect"
                         | "empty" | "fill" | "enabled" | "invalid" | "helper" | "warning"
                         | "disabled" | "nowrap" | "square" | "when" | "headers" | "bindings"
-                        | "facing" | "mode" => {
+                        | "facing" | "mode" | "tick" | "back_when" => {
                             let (_, property_line) = cursor.expect_ident("a node property")?;
                             let (value, _) =
                                 cursor.expect_string("a string value for the property")?;
@@ -465,6 +469,20 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                                     }
                                     mode = Some(value);
                                 }
+                                "tick" => {
+                                    if tick.is_some() {
+                                        bail!("line {property_line}: duplicate `tick` on `{word}`");
+                                    }
+                                    tick = Some(value);
+                                }
+                                "back_when" => {
+                                    if back_when.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `back_when` on `{word}`"
+                                        );
+                                    }
+                                    back_when = Some(value);
+                                }
                                 _ => unreachable!(),
                             }
                         }
@@ -513,6 +531,8 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         bindings,
         facing,
         mode,
+        tick,
+        back_when,
         children,
     })
 }
@@ -800,14 +820,38 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             }
         }
         LayoutKind::Canvas => {
-            if node.text.as_deref() != Some("tetris") {
-                bail!("`canvas` currently supports only the `\"tetris\"` preset");
+            if node.bind.is_none() {
+                bail!("`canvas` needs a `bind` frame command-list state variable");
             }
-            if node.format.is_some() {
-                bail!("`canvas` does not accept a `format` property");
+            if node.action.is_none() {
+                bail!("`canvas` needs an `action` event handler");
             }
-            if has_binding_or_action_properties(node) {
-                bail!("`canvas` cannot have binding or action properties");
+            if node.format.is_some()
+                || node.submit.is_some()
+                || node.placeholder.is_some()
+                || node.select.is_some()
+                || node.checked.is_some()
+                || node.toggle.is_some()
+                || node.delete.is_some()
+                || node.badge.is_some()
+                || node.cycle.is_some()
+                || node.onselect.is_some()
+                || node.empty.is_some()
+                || node.fill.is_some()
+                || node.enabled.is_some()
+                || node.invalid.is_some()
+                || node.helper.is_some()
+                || node.warning.is_some()
+                || node.disabled.is_some()
+                || node.nowrap.is_some()
+                || node.square.is_some()
+                || node.headers.is_some()
+                || node.facing.is_some()
+                || node.mode.is_some()
+            {
+                bail!(
+                    "`canvas` accepts only `bind`, `action`, `tick`, `back_when`, and optional label text"
+                );
             }
             if !node.children.is_empty() {
                 bail!("`canvas` cannot contain child nodes");

@@ -128,7 +128,7 @@ The Expense Ledger prototype added `matches`, `flags_and`, `sum`,
 
 The prototype interpreter does **not** yet have:
 
-- user-defined functions, loops, maps/records, floating point, or a static type system;
+- maps/records, floating point, a static type system, or loops beyond the bounded `while`;
 - logical operators (`&&`, `||`, `!`), `else if`, or richer string operations;
 - asynchronous work, concurrency, background tasks, cancellation, or timers;
 - modules/imports, capability APIs, error recovery/logging, or persistence APIs;
@@ -270,17 +270,22 @@ or children. Messenger places it at the right of a `sides` row opposite the
 Home title.
 
 
-## Custom-drawn canvas — Tetris (2026-12-29)
+## Generic Canvas and while loops (2026-12-29)
 
-`scene { canvas "tetris" { } }` hands the whole app surface to a host-owned
-custom-painter game. The preset draws its title, score, lines/level, board,
-blocks, ghost, overlays, translucent tap-zone cues, help icon and help view; no
-Label/Button/Image nodes are used. The canvas is responsive to the window. It
-accepts keyboard input on macOS plus pointer/touch zone hit-testing: tap the
-outer two columns to move, the lower two rows to drop, elsewhere to rotate.
-Up rotates and Down hard-drops on desktop. A drawn help icon opens instructions.
-It is a literal-color page (no theme tokens), so no host Appearance bar is inserted.
+The generic Canvas escape hatch is implemented on macOS and Android. It is
+purely a drawing surface, not a control-layout replacement. A node binds a
+frame command list and an event action:
 
-The node takes only the `"tetris"` preset string, no properties or children.
-This is the first Canvas escape hatch in AppView's sense; a generic scripted
-canvas API is future work. See [Tetris](tetris.md).
+`canvas "Tetris" { bind "frame" action "canvas_event" tick "ticking" back_when "help_on" }`
+
+The host replays generic `rect`, `line`, `arc`, `polygon` and `text` commands.
+`__canvas_size()` returns `[w,h]` in logical points;
+`__canvas_event()` returns `ready`, `resize`, `[tap,x,y]`, `[key,name]`,
+`[tick,dt_ms]` or `back`. A `tick` state variable enables the timer; `back_when`
+is a boolean state gate for Android system Back. No game or control semantics
+live in the host. The contract is specified in [Canvas](canvas.md), and
+[Tetris](tetris.md) is now entirely an APX script that builds these commands.
+
+AppScript also gained `while condition { ... }` for app-owned state updates.
+It is the prototype's only loop and is bounded at 100,000 iterations. All other
+control flow is still `if` + `else`.

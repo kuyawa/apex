@@ -593,6 +593,18 @@ fn eval_call(name: &str, args: &[Value]) -> Result<Value> {
             }
             Ok(Value::List(result))
         }
+        "__canvas_event" => {
+            if !args.is_empty() {
+                bail!("`__canvas_event` expects 0 arguments, got {}", args.len());
+            }
+            Ok(crate::canvas::event())
+        }
+        "__canvas_size" => {
+            if !args.is_empty() {
+                bail!("`__canvas_size` expects 0 arguments, got {}", args.len());
+            }
+            Ok(crate::canvas::size())
+        }
         "__support_images" => {
             if !args.is_empty() {
                 bail!("`__support_images` expects 0 arguments, got {}", args.len());
@@ -840,6 +852,10 @@ pub enum Statement {
         then_body: Vec<Statement>,
         else_body: Vec<Statement>,
     },
+    While {
+        condition: Expr,
+        body: Vec<Statement>,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -1034,6 +1050,12 @@ fn collect_statement_vars(statement: &Statement, vars: &mut HashSet<String>) {
                 collect_statement_vars(statement, vars);
             }
         }
+        Statement::While { condition, body } => {
+            condition.collect_vars(vars);
+            for statement in body {
+                collect_statement_vars(statement, vars);
+            }
+        }
     }
 }
 
@@ -1053,6 +1075,12 @@ fn parse_block(cursor: &mut Cursor) -> Result<Vec<Statement>> {
 }
 
 fn parse_statement(cursor: &mut Cursor) -> Result<Statement> {
+    if matches!(cursor.peek_kind(), Some(TokenKind::Ident(word)) if word == "while") {
+        cursor.bump();
+        let condition = parse_expr(cursor)?;
+        let body = parse_block(cursor)?;
+        return Ok(Statement::While { condition, body });
+    }
     let is_if = matches!(cursor.peek_kind(), Some(TokenKind::Ident(word)) if word == "if");
     if is_if {
         cursor.bump();
@@ -1386,6 +1414,19 @@ fn execute_statement(
             }
             Ok(())
         }
+        Statement::While { condition, body } => {
+            let mut iterations = 0usize;
+            while expect_bool(&condition.eval(state, functions)?, "`while` condition")? {
+                iterations += 1;
+                if iterations > 100_000 {
+                    bail!("`while` exceeded 100,000 iterations");
+                }
+                for statement in body {
+                    execute_statement(statement, state, functions)?;
+                }
+            }
+            Ok(())
+        }
     }
 }
 
@@ -1593,5 +1634,28 @@ mod tests {
             Some(&Value::List(vec![Value::Text("Buy milk".into())]))
         );
         assert_eq!(runtime.int("selected"), Some(-1));
+    }
+
+    #[test]
+    fn while_loop_accumulates_and_is_bounded() {
+        let source = r#"
+            state { total = 0 i = 0 }
+            action "sum" {
+                while i < 5 {
+                    total = total + i
+                    i = i + 1
+                }
+            }
+        "#;
+        let script = Script::parse(source).unwrap();
+        let mut runtime = Runtime::from_script(Some(&script)).unwrap();
+        runtime.perform("sum").unwrap();
+        assert_eq!(runtime.int("total"), Some(10));
+
+        let endless =
+            Script::parse(r#"state { i = 0 } action "spin" { while true { i = i + 1 } }"#).unwrap();
+        let mut runtime = Runtime::from_script(Some(&endless)).unwrap();
+        let error = runtime.perform("spin").unwrap_err();
+        assert!(format!("{error:#}").contains("100,000"), "{error:#}");
     }
 }

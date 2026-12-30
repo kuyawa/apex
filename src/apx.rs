@@ -608,6 +608,33 @@ fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
                 bail!("table selection `{selection}` must be an integer state variable");
             }
         }
+        LayoutKind::Canvas => {
+            if let Some(binding) = &node.bind {
+                match runtime.value(binding) {
+                    Some(Value::List(items))
+                        if items.iter().all(|item| matches!(item, Value::List(_))) => {}
+                    Some(Value::List(_)) => {
+                        bail!("`canvas` frame binding `{binding}` must be a list of command lists");
+                    }
+                    Some(other) => {
+                        bail!(
+                            "`canvas` frame binding `{binding}` must be a list of command lists, got {}",
+                            other.type_name()
+                        );
+                    }
+                    None => {}
+                }
+            }
+            for (property, binding) in [("tick", &node.tick), ("back_when", &node.back_when)] {
+                if let Some(binding) = binding
+                    && !matches!(runtime.value(binding), Some(Value::Bool(_)))
+                {
+                    bail!(
+                        "`canvas` {property} binding `{binding}` must be a boolean state variable"
+                    );
+                }
+            }
+        }
         _ => {}
     }
 

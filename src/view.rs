@@ -193,13 +193,12 @@ pub fn install_system_fonts(ctx: &egui::Context) {
     ));
 }
 
-static TETRIS_SESSION: std::sync::Mutex<Option<crate::tetris::Game>> = std::sync::Mutex::new(None);
-
-/// Drop an in-progress custom canvas game when AppBrowser loads another state.
-pub fn reset_tetris_session() {
-    if let Ok(mut game) = TETRIS_SESSION.lock() {
-        *game = None;
+/// Drop an in-progress Canvas session when AppBrowser loads another state.
+pub fn reset_canvas_session() {
+    if let Ok(mut session) = CANVAS_READY.lock() {
+        *session = CanvasSessionState::default();
     }
+    crate::canvas::reset();
 }
 
 /// Render the prototype scene through eframe/egui.
@@ -1742,7 +1741,7 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
         LayoutKind::Lan => {}
         LayoutKind::Chat => draw_chat(ui, node, ctx, runtime),
         LayoutKind::Appearance => draw_appearance(ui, ctx),
-        LayoutKind::Canvas => draw_tetris(ui),
+        LayoutKind::Canvas => draw_canvas(ui, node, runtime),
     }
 }
 
@@ -2168,484 +2167,343 @@ fn draw_chat(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
         });
 }
 
-#[derive(Clone, Copy)]
-struct TetrisGeometry {
-    board: egui::Rect,
-    header: egui::Rect,
-    help: egui::Rect,
+#[derive(Default)]
+struct CanvasSessionState {
+    node: Option<usize>,
+    width: i64,
+    height: i64,
 }
 
-fn tetris_geometry(width: f32, height: f32) -> TetrisGeometry {
-    let outer = (width.min(height) * 0.04).max(8.0);
-    let header_h = height * 0.085;
-    let gap = height * 0.015;
-    let mut board_h = height - outer * 2.0 - header_h - gap;
-    let mut board_w = board_h / 2.0;
-    let max_w = width - outer * 2.0;
-    if board_w > max_w {
-        board_w = max_w;
-        board_h = board_w * 2.0;
-    }
-    let board_x = (width - board_w) / 2.0;
-    let board = egui::Rect::from_min_size(
-        egui::pos2(board_x, outer + header_h + gap),
-        egui::vec2(board_w, board_h),
-    );
-    let header =
-        egui::Rect::from_min_size(egui::pos2(board_x, outer), egui::vec2(board_w, header_h));
-    let help_size = (header_h * 0.42).clamp(22.0, 38.0);
-    let help = egui::Rect::from_min_size(
-        egui::pos2(header.right() - help_size, header.top()),
-        egui::vec2(help_size, help_size),
-    );
-    TetrisGeometry {
-        board,
-        header,
-        help,
-    }
-}
+static CANVAS_READY: std::sync::Mutex<CanvasSessionState> =
+    std::sync::Mutex::new(CanvasSessionState {
+        node: None,
+        width: 0,
+        height: 0,
+    });
 
-fn tetris_block_color(value: u8) -> egui::Color32 {
+const CANVAS_KEYS: &[(egui::Key, &str)] = &[
+    (egui::Key::ArrowLeft, "left"),
+    (egui::Key::ArrowRight, "right"),
+    (egui::Key::ArrowUp, "up"),
+    (egui::Key::ArrowDown, "down"),
+    (egui::Key::Escape, "escape"),
+    (egui::Key::Enter, "enter"),
+    (egui::Key::P, "p"),
+    (egui::Key::R, "r"),
+    (egui::Key::H, "h"),
+];
+
+fn canvas_number(value: &Value) -> Option<f32> {
     match value {
-        1 => egui::Color32::from_rgb(0x22, 0xd3, 0xee),
-        2 => egui::Color32::from_rgb(0xfa, 0xcc, 0x15),
-        3 => egui::Color32::from_rgb(0xa7, 0x8b, 0xfa),
-        4 => egui::Color32::from_rgb(0x4a, 0xde, 0x80),
-        5 => egui::Color32::from_rgb(0xf8, 0x71, 0x71),
-        6 => egui::Color32::from_rgb(0x60, 0xa5, 0xfa),
-        7 => egui::Color32::from_rgb(0xfb, 0x92, 0x3c),
-        _ => egui::Color32::from_rgb(0x64, 0x74, 0x8b),
+        Value::Int(value) => Some(*value as f32),
+        _ => None,
     }
 }
 
-fn draw_tetris_block(painter: &egui::Painter, rect: egui::Rect, value: u8, alpha: u8) {
-    if alpha == 0 {
-        return;
-    }
-    let base = tetris_block_color(value);
-    let fill = if alpha == 255 {
-        base
+fn canvas_color(value: &Value) -> Option<egui::Color32> {
+    let Value::Text(value) = value else {
+        return None;
+    };
+    let hex = value.strip_prefix('#')?;
+    let channel = |start: usize| u8::from_str_radix(hex.get(start..start + 2)?, 16).ok();
+    if hex.len() == 6 {
+        Some(egui::Color32::from_rgb(
+            channel(0)?,
+            channel(2)?,
+            channel(4)?,
+        ))
+    } else if hex.len() == 8 {
+        Some(egui::Color32::from_rgba_unmultiplied(
+            channel(0)?,
+            channel(2)?,
+            channel(4)?,
+            channel(6)?,
+        ))
     } else {
-        egui::Color32::from_rgba_unmultiplied(base.r(), base.g(), base.b(), alpha)
+        None
+    }
+}
+
+fn canvas_anchor(value: &Value) -> Option<egui::Align2> {
+    let Value::Text(value) = value else {
+        return None;
     };
-    let radius = (rect.width() * 0.16).clamp(2.0, 7.0) as u8;
-    painter.rect_filled(rect, egui::CornerRadius::same(radius), fill);
-    if alpha > 160 {
-        let shine = egui::Rect::from_min_size(
-            rect.min + egui::vec2(rect.width() * 0.10, rect.height() * 0.08),
-            egui::vec2(rect.width() * 0.80, (rect.height() * 0.13).max(2.0)),
-        );
-        painter.rect_filled(
-            shine,
-            egui::CornerRadius::same((radius / 2).max(1)),
-            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 38),
-        );
-    }
+    Some(match value.as_str() {
+        "lt" => egui::Align2::LEFT_TOP,
+        "ct" => egui::Align2::CENTER_TOP,
+        "rt" => egui::Align2::RIGHT_TOP,
+        "lc" => egui::Align2::LEFT_CENTER,
+        "cc" => egui::Align2::CENTER_CENTER,
+        "rc" => egui::Align2::RIGHT_CENTER,
+        "lb" => egui::Align2::LEFT_BOTTOM,
+        "cb" => egui::Align2::CENTER_BOTTOM,
+        "rb" => egui::Align2::RIGHT_BOTTOM,
+        _ => return None,
+    })
 }
 
-fn tetris_help_back_rect(width: f32, height: f32) -> egui::Rect {
-    let margin = (width.min(height) * 0.08).clamp(18.0, 60.0);
-    let body = (width * 0.046).clamp(13.0, 25.0);
-    egui::Rect::from_min_size(
-        egui::pos2(margin, margin),
-        egui::vec2((body * 4.2).max(74.0), (body * 1.7).max(28.0)),
-    )
-}
-
-fn draw_tetris_help(painter: &egui::Painter, width: f32, height: f32) {
-    let overlay = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(width, height));
-    painter.rect_filled(
-        overlay,
-        egui::CornerRadius::ZERO,
-        egui::Color32::from_rgb(0x05, 0x07, 0x0d),
-    );
-    let margin = (width.min(height) * 0.08).clamp(18.0, 60.0);
-    let left = margin;
-    let body = (width * 0.046).clamp(13.0, 25.0);
-    let back = tetris_help_back_rect(width, height);
-    let top = back.bottom() + body * 0.8;
-    let title_size = (width * 0.11).clamp(26.0, 60.0);
-    painter.text(
-        egui::pos2(left, top),
-        egui::Align2::LEFT_TOP,
-        "HOW TO PLAY",
-        egui::FontId::proportional(title_size),
-        egui::Color32::from_rgb(0xc4, 0xb5, 0xfd),
-    );
-    let mut y = top + title_size * 1.55;
-    let lines = [
-        "TOUCH",
-        "TWO LEFT / RIGHT COLUMNS  -  MOVE",
-        "LOWER TWO ROWS  -  DROP",
-        "ANYWHERE ELSE  -  ROTATE",
-        "",
-        "KEYBOARD",
-        "LEFT / RIGHT  -  MOVE",
-        "UP  -  ROTATE",
-        "DOWN  -  DROP",
-        "P PAUSE   R RESTART   ENTER START",
-        "",
-        "USE THE BACK BUTTON OR PRESS ESC",
-    ];
-    for line in lines {
-        if line.is_empty() {
-            y += body * 0.55;
-            continue;
-        }
-        let heading = line == "TOUCH" || line == "KEYBOARD";
-        painter.text(
-            egui::pos2(left, y),
-            egui::Align2::LEFT_TOP,
-            line,
-            egui::FontId::proportional(body),
-            if heading {
-                egui::Color32::from_rgb(0xc4, 0xb5, 0xfd)
-            } else {
-                egui::Color32::from_rgb(0xe5, 0xe7, 0xeb)
-            },
-        );
-        y += body * 1.55;
-    }
-    painter.rect_filled(
-        back,
-        egui::CornerRadius::same(12),
-        egui::Color32::from_rgb(0x13, 0x1d, 0x32),
-    );
-    painter.rect_stroke(
-        back,
-        egui::CornerRadius::same(12),
-        egui::Stroke::new(1.0, egui::Color32::from_rgb(0x27, 0x36, 0x52)),
-        egui::StrokeKind::Inside,
-    );
-    painter.text(
-        back.center(),
-        egui::Align2::CENTER_CENTER,
-        "BACK",
-        egui::FontId::proportional(body * 0.85),
-        egui::Color32::from_rgb(0xe5, 0xe7, 0xeb),
-    );
-}
-
-fn draw_tetris_tap_cues(painter: &egui::Painter, board: egui::Rect) {
-    let radius = board.width() * 0.115;
-    let center_y = board.center().y;
-    let cue_color = egui::Color32::from_rgba_unmultiplied(200, 214, 255, 30);
-    let stroke = egui::Stroke::new(
-        2.4,
-        egui::Color32::from_rgba_unmultiplied(225, 235, 255, 100),
-    );
-    for (edge, direction) in [(board.left(), 1.0f32), (board.right(), -1.0f32)] {
-        let center = egui::pos2(edge, center_y);
-        let mut points = vec![center];
-        for step in 0..=24 {
-            let angle = -std::f32::consts::FRAC_PI_2 + std::f32::consts::PI * step as f32 / 24.0;
-            points
-                .push(center + egui::vec2(angle.cos() * radius * direction, angle.sin() * radius));
-        }
-        painter.add(egui::Shape::convex_polygon(
-            points,
-            cue_color,
-            egui::Stroke::NONE,
-        ));
-        let outward = -direction;
-        let mid = center + egui::vec2(direction * radius * 0.55, 0.0);
-        let size = radius * 0.25;
-        let tip = mid + egui::vec2(outward * size, 0.0);
-        painter.add(egui::Shape::line(
-            vec![
-                mid + egui::vec2(-outward * size * 0.45, -size),
-                tip,
-                mid + egui::vec2(-outward * size * 0.45, size),
-            ],
-            stroke,
-        ));
-    }
-}
-
-fn draw_tetris(ui: &mut egui::Ui) {
-    let width = ui.available_width();
-    let height = ui.available_height();
-    if width < 220.0 || height < 340.0 {
-        return;
-    }
-    let geometry = tetris_geometry(width, height);
-    let mut guard = TETRIS_SESSION
-        .lock()
-        .unwrap_or_else(|poison| poison.into_inner());
-    let game = guard.get_or_insert_with(|| {
-        let seed = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|value| value.as_nanos() as u64)
-            .unwrap_or(0x9E37_79B9_7F4A_7C15);
-        crate::tetris::Game::new(seed)
-    });
-
-    let help_response = ui.interact(
-        geometry.help,
-        ui.scope_id().with("tetris-help"),
-        egui::Sense::click(),
-    );
-    help_response.widget_info(|| {
-        egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, "How to play")
-    });
-    let help_clicked = help_response.clicked();
-    let escape = ui.input(|input| input.key_pressed(egui::Key::Escape));
-    let help_key = ui.input(|input| input.key_pressed(egui::Key::H));
-    if game.help_open {
-        let back = tetris_help_back_rect(width, height);
-        let back_response = ui.interact(
-            back,
-            ui.scope_id().with("tetris-help-back"),
-            egui::Sense::click(),
-        );
-        back_response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, "Back to game")
-        });
-        if back_response.clicked() || escape {
-            game.help_open = false;
-            ui.ctx().request_repaint();
-        }
-        let painter = ui.painter().clone();
-        draw_tetris_help(&painter, width, height);
-        return;
-    }
-    if help_clicked || help_key {
-        game.help_open = true;
-        ui.ctx().request_repaint();
-        return;
-    }
-
-    let board_response = ui.interact(
-        geometry.board,
-        ui.scope_id().with("tetris-board"),
-        egui::Sense::click(),
-    );
-    board_response.widget_info(|| {
-        egui::WidgetInfo::labeled(
-            egui::accesskit::Role::Button,
-            true,
-            "Tetris board. Tap to start or use the side and bottom tap zones.",
-        )
-    });
-    if board_response.clicked() {
-        if game.state == crate::tetris::State::Playing {
-            if let Some(point) = board_response.interact_pointer_pos() {
-                let column = ((point.x - geometry.board.left()) / geometry.board.width()
-                    * crate::tetris::WIDTH as f32)
-                    .floor()
-                    .clamp(0.0, (crate::tetris::WIDTH - 1) as f32)
-                    as i32;
-                let row = ((point.y - geometry.board.top()) / geometry.board.height()
-                    * crate::tetris::HEIGHT as f32)
-                    .floor()
-                    .clamp(0.0, (crate::tetris::HEIGHT - 1) as f32)
-                    as i32;
-                game.input(crate::tetris::tap_action(column, row));
-            }
-        } else {
-            match game.state {
-                crate::tetris::State::Ready | crate::tetris::State::GameOver => {
-                    game.input(crate::tetris::Action::Primary)
-                }
-                crate::tetris::State::Paused => game.input(crate::tetris::Action::Pause),
-                crate::tetris::State::Playing => {}
-            }
-        }
-    }
-
-    let (left, right, rotate, drop, pause, primary, restart) = ui.input(|input| {
-        (
-            input.key_pressed(egui::Key::ArrowLeft) || input.key_pressed(egui::Key::A),
-            input.key_pressed(egui::Key::ArrowRight) || input.key_pressed(egui::Key::D),
-            input.key_pressed(egui::Key::ArrowUp),
-            input.key_pressed(egui::Key::ArrowDown),
-            input.key_pressed(egui::Key::P),
-            input.key_pressed(egui::Key::Enter),
-            input.key_pressed(egui::Key::R),
-        )
-    });
-    if restart {
-        game.input(crate::tetris::Action::Restart);
-    } else if primary {
-        match game.state {
-            crate::tetris::State::Ready
-            | crate::tetris::State::Paused
-            | crate::tetris::State::GameOver => game.input(crate::tetris::Action::Primary),
-            crate::tetris::State::Playing => {}
-        }
-    }
-    if left {
-        game.input(crate::tetris::Action::Left);
-    }
-    if right {
-        game.input(crate::tetris::Action::Right);
-    }
-    if rotate {
-        game.input(crate::tetris::Action::Rotate);
-    }
-    if drop {
-        game.input(crate::tetris::Action::HardDrop);
-    }
-    if pause {
-        game.input(crate::tetris::Action::Pause);
-    }
-    let elapsed_ms = ui.input(|input| input.stable_dt.clamp(0.0, 0.1) * 1000.0);
-    game.tick(elapsed_ms);
-
-    let painter = ui.painter().clone();
-    let text = egui::Color32::from_rgb(0xe5, 0xe7, 0xeb);
-    let accent = egui::Color32::from_rgb(0xc4, 0xb5, 0xfd);
-    let muted = egui::Color32::from_rgb(0x8f, 0x9e, 0xb8);
-    let board_bg = egui::Color32::from_rgb(0x08, 0x10, 0x20);
-    let empty = egui::Color32::from_rgb(0x0f, 0x1a, 0x2e);
-    let border = egui::Color32::from_rgb(0x27, 0x36, 0x52);
-
-    let title_size = (geometry.header.height() * 0.62).max(22.0);
-    painter.text(
-        geometry.header.left_top(),
-        egui::Align2::LEFT_TOP,
-        "TETRIS",
-        egui::FontId::proportional(title_size),
-        accent,
-    );
-    let info_size = (geometry.header.height() * 0.19).max(9.0);
-    painter.text(
-        egui::pos2(
-            geometry.header.left(),
-            geometry.header.bottom() - info_size * 1.25,
-        ),
-        egui::Align2::LEFT_TOP,
-        format!("LINES {}   LEVEL {}", game.lines, game.level),
-        egui::FontId::proportional(info_size),
-        muted,
-    );
-    let score_right =
-        geometry.header.right() - geometry.help.width() - geometry.header.width() * 0.025;
-    let score_size = (geometry.header.height() * 0.37).max(16.0);
-    painter.text(
-        egui::pos2(score_right, geometry.help.center().y),
-        egui::Align2::RIGHT_CENTER,
-        game.score.to_string(),
-        egui::FontId::proportional(score_size),
-        text,
-    );
-
-    let help_fill = if help_response.hovered() {
-        egui::Color32::from_rgb(0x23, 0x32, 0x51)
-    } else {
-        egui::Color32::from_rgb(0x13, 0x1d, 0x32)
+fn paint_canvas_frame(
+    painter: &egui::Painter,
+    origin: egui::Pos2,
+    frame: &Value,
+) -> Result<(), String> {
+    let Value::List(commands) = frame else {
+        return Err("frame must be a list of command lists".to_owned());
     };
-    painter.circle_filled(
-        geometry.help.center(),
-        geometry.help.width() * 0.5,
-        help_fill,
-    );
-    painter.circle_stroke(
-        geometry.help.center(),
-        geometry.help.width() * 0.5,
-        egui::Stroke::new(1.0, border),
-    );
-    painter.text(
-        geometry.help.center(),
-        egui::Align2::CENTER_CENTER,
-        "?",
-        egui::FontId::proportional(geometry.help.width() * 0.62),
-        text,
-    );
-
-    let board_radius = (geometry.board.width() * 0.036).clamp(8.0, 18.0) as u8;
-    painter.rect_filled(
-        geometry.board,
-        egui::CornerRadius::same(board_radius),
-        board_bg,
-    );
-    painter.rect_stroke(
-        geometry.board,
-        egui::CornerRadius::same(board_radius),
-        egui::Stroke::new(1.5, border),
-        egui::StrokeKind::Outside,
-    );
-    let grid_rect = geometry.board.shrink(geometry.board.width() * 0.018);
-    let cell = grid_rect.width() / crate::tetris::WIDTH as f32;
-    let gap = cell * 0.055;
-    let cell_at = |x: usize, y: usize| {
-        egui::Rect::from_min_size(
-            egui::pos2(
-                grid_rect.left() + x as f32 * cell,
-                grid_rect.top() + y as f32 * cell,
-            ),
-            egui::vec2(cell, cell),
-        )
-        .shrink(gap)
-    };
-    for row in 0..crate::tetris::HEIGHT {
-        for column in 0..crate::tetris::WIDTH {
-            let value = game.board[row][column];
-            if value == 0 {
-                painter.rect_filled(cell_at(column, row), egui::CornerRadius::same(4), empty);
-            } else {
-                draw_tetris_block(&painter, cell_at(column, row), value, 255);
-            }
-        }
-    }
-    if let (Some(piece), Some(ghost_y)) = (game.piece, game.ghost_y())
-        && ghost_y != game.py
-    {
-        for (dx, dy) in piece.cells(game.rotation) {
-            let x = game.px + i32::from(dx);
-            let y = ghost_y + i32::from(dy);
-            if x >= 0
-                && x < crate::tetris::WIDTH as i32
-                && y >= 0
-                && y < crate::tetris::HEIGHT as i32
-            {
-                draw_tetris_block(&painter, cell_at(x as usize, y as usize), piece.value(), 70);
-            }
-        }
-    }
-    for (x, y, value) in game.active_cells() {
-        if x >= 0 && x < crate::tetris::WIDTH as i32 && y >= 0 && y < crate::tetris::HEIGHT as i32 {
-            draw_tetris_block(&painter, cell_at(x as usize, y as usize), value, 255);
-        }
-    }
-
-    if game.state == crate::tetris::State::Playing {
-        draw_tetris_tap_cues(&painter, geometry.board);
-    }
-
-    if game.state != crate::tetris::State::Playing {
-        let overlay = egui::Color32::from_rgba_unmultiplied(3, 8, 18, 218);
-        painter.rect_filled(
-            geometry.board,
-            egui::CornerRadius::same(board_radius),
-            overlay,
-        );
-        let center = geometry.board.center();
-        let big = (geometry.board.width() * 0.17).max(18.0);
-        let small = (geometry.board.width() * 0.055).max(9.0);
-        let (heading, sub) = match game.state {
-            crate::tetris::State::Ready => ("READY", "TAP OR PRESS ENTER TO START"),
-            crate::tetris::State::Paused => ("PAUSED", "TAP OR PRESS P TO RESUME"),
-            crate::tetris::State::GameOver => ("GAME OVER", "TAP OR PRESS ENTER TO PLAY AGAIN"),
-            crate::tetris::State::Playing => unreachable!(),
+    for (index, command) in commands.iter().enumerate() {
+        let Value::List(parts) = command else {
+            return Err(format!("command {index} is not a list"));
         };
-        painter.text(
-            center - egui::vec2(0.0, small * 0.8),
-            egui::Align2::CENTER_CENTER,
-            heading,
-            egui::FontId::proportional(big),
-            accent,
+        let Some(Value::Text(op)) = parts.first() else {
+            return Err(format!("command {index} has no text op name"));
+        };
+        match op.as_str() {
+            "rect" => {
+                if parts.len() != 7 {
+                    return Err(format!("rect command {index} needs 6 arguments"));
+                }
+                let (Some(x), Some(y), Some(width), Some(height), Some(color), Some(radius)) = (
+                    canvas_number(&parts[1]),
+                    canvas_number(&parts[2]),
+                    canvas_number(&parts[3]),
+                    canvas_number(&parts[4]),
+                    canvas_color(&parts[5]),
+                    canvas_number(&parts[6]),
+                ) else {
+                    return Err(format!("rect command {index} has invalid arguments"));
+                };
+                painter.rect_filled(
+                    egui::Rect::from_min_size(
+                        origin + egui::vec2(x, y),
+                        egui::vec2(width.max(0.0), height.max(0.0)),
+                    ),
+                    egui::CornerRadius::same(radius.round().clamp(0.0, 255.0) as u8),
+                    color,
+                );
+            }
+            "line" => {
+                if parts.len() != 7 {
+                    return Err(format!("line command {index} needs 6 arguments"));
+                }
+                let (Some(x1), Some(y1), Some(x2), Some(y2), Some(color), Some(width)) = (
+                    canvas_number(&parts[1]),
+                    canvas_number(&parts[2]),
+                    canvas_number(&parts[3]),
+                    canvas_number(&parts[4]),
+                    canvas_color(&parts[5]),
+                    canvas_number(&parts[6]),
+                ) else {
+                    return Err(format!("line command {index} has invalid arguments"));
+                };
+                painter.line_segment(
+                    [origin + egui::vec2(x1, y1), origin + egui::vec2(x2, y2)],
+                    egui::Stroke::new(width.max(0.5), color),
+                );
+            }
+            "arc" => {
+                if parts.len() != 7 {
+                    return Err(format!("arc command {index} needs 6 arguments"));
+                }
+                let (Some(cx), Some(cy), Some(radius), Some(start), Some(sweep), Some(color)) = (
+                    canvas_number(&parts[1]),
+                    canvas_number(&parts[2]),
+                    canvas_number(&parts[3]),
+                    canvas_number(&parts[4]),
+                    canvas_number(&parts[5]),
+                    canvas_color(&parts[6]),
+                ) else {
+                    return Err(format!("arc command {index} has invalid arguments"));
+                };
+                if radius <= 0.0 || sweep.abs() < 0.01 {
+                    continue;
+                }
+                let center = origin + egui::vec2(cx, cy);
+                if sweep.abs() >= 359.0 {
+                    painter.circle_filled(center, radius, color);
+                } else {
+                    let steps = ((sweep.abs() / 8.0).ceil() as usize).clamp(8, 96);
+                    let mut points = Vec::with_capacity(steps + 2);
+                    points.push(center);
+                    for step in 0..=steps {
+                        let angle = (start + sweep * step as f32 / steps as f32).to_radians();
+                        points.push(center + egui::vec2(angle.cos(), angle.sin()) * radius);
+                    }
+                    painter.add(egui::Shape::convex_polygon(
+                        points,
+                        color,
+                        egui::Stroke::NONE,
+                    ));
+                }
+            }
+            "polygon" => {
+                if parts.len() < 8 || parts.len() % 2 != 0 {
+                    return Err(format!(
+                        "polygon command {index} needs an even number of coordinates and a color"
+                    ));
+                }
+                let Some(color) = canvas_color(parts.last().unwrap()) else {
+                    return Err(format!("polygon command {index} has an invalid color"));
+                };
+                let mut points = Vec::new();
+                for pair in parts[1..parts.len() - 1].as_chunks::<2>().0 {
+                    let (Some(x), Some(y)) = (canvas_number(&pair[0]), canvas_number(&pair[1]))
+                    else {
+                        return Err(format!("polygon command {index} has an invalid coordinate"));
+                    };
+                    points.push(origin + egui::vec2(x, y));
+                }
+                painter.add(egui::Shape::convex_polygon(
+                    points,
+                    color,
+                    egui::Stroke::NONE,
+                ));
+            }
+            "text" => {
+                if parts.len() != 7 {
+                    return Err(format!("text command {index} needs 6 arguments"));
+                }
+                let Value::Text(text) = &parts[1] else {
+                    return Err(format!("text command {index} has a non-text argument"));
+                };
+                let (Some(x), Some(y), Some(size), Some(color), Some(anchor)) = (
+                    canvas_number(&parts[2]),
+                    canvas_number(&parts[3]),
+                    canvas_number(&parts[4]),
+                    canvas_color(&parts[5]),
+                    canvas_anchor(&parts[6]),
+                ) else {
+                    return Err(format!("text command {index} has invalid arguments"));
+                };
+                painter.text(
+                    origin + egui::vec2(x, y),
+                    anchor,
+                    text,
+                    egui::FontId::proportional(size),
+                    color,
+                );
+            }
+            _ => return Err(format!("unknown canvas command `{op}` in command {index}")),
+        }
+    }
+    Ok(())
+}
+
+fn canvas_event(
+    runtime: &mut Runtime,
+    action: Option<&str>,
+    event: Vec<Value>,
+    width: i64,
+    height: i64,
+) {
+    crate::canvas::publish_event(event, width, height);
+    if let Some(action) = action
+        && let Err(error) = runtime.perform(action)
+    {
+        eprintln!("apex-appbrowser: canvas action `{action}` failed: {error:#}");
+    }
+}
+
+fn canvas_tick_enabled(runtime: &Runtime, node: &LayoutNode) -> bool {
+    node.tick
+        .as_deref()
+        .is_some_and(|name| matches!(runtime.value(name), Some(Value::Bool(true))))
+}
+
+fn draw_canvas(ui: &mut egui::Ui, node: &LayoutNode, runtime: &mut Runtime) {
+    let size = ui.available_size();
+    let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
+    let width = rect.width().round() as i64;
+    let height = rect.height().round() as i64;
+    let node_id = node as *const LayoutNode as usize;
+    let action = node.action.as_deref();
+
+    let (ready, resized) = {
+        let mut session = CANVAS_READY
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let ready = session.node != Some(node_id);
+        let resized = !ready && (session.width != width || session.height != height);
+        if ready {
+            session.node = Some(node_id);
+        }
+        session.width = width;
+        session.height = height;
+        (ready, resized)
+    };
+
+    if ready {
+        canvas_event(
+            runtime,
+            action,
+            vec![Value::Text("ready".to_owned())],
+            width,
+            height,
         );
-        painter.text(
-            center + egui::vec2(0.0, big * 0.75),
-            egui::Align2::CENTER_CENTER,
-            sub,
-            egui::FontId::proportional(small),
-            text,
+    } else if resized {
+        canvas_event(
+            runtime,
+            action,
+            vec![Value::Text("resize".to_owned())],
+            width,
+            height,
         );
     }
 
-    if game.state == crate::tetris::State::Playing {
+    if response.clicked()
+        && let Some(pointer) = response.interact_pointer_pos()
+    {
+        let x = (pointer.x - rect.left()).round() as i64;
+        let y = (pointer.y - rect.top()).round() as i64;
+        canvas_event(
+            runtime,
+            action,
+            vec![Value::Text("tap".to_owned()), Value::Int(x), Value::Int(y)],
+            width,
+            height,
+        );
+    }
+
+    if ui.memory(|memory| memory.focused().is_none()) {
+        for (key, name) in CANVAS_KEYS {
+            if ui.input(|input| input.key_pressed(*key)) {
+                canvas_event(
+                    runtime,
+                    action,
+                    vec![
+                        Value::Text("key".to_owned()),
+                        Value::Text((*name).to_owned()),
+                    ],
+                    width,
+                    height,
+                );
+            }
+        }
+    }
+
+    if canvas_tick_enabled(runtime, node) {
+        let dt = ui
+            .input(|input| input.stable_dt.clamp(0.0, 0.1) * 1000.0)
+            .round() as i64;
+        canvas_event(
+            runtime,
+            action,
+            vec![Value::Text("tick".to_owned()), Value::Int(dt)],
+            width,
+            height,
+        );
+    }
+
+    if let Some(frame) = node.bind.as_deref().and_then(|name| runtime.value(name)) {
+        let painter = ui.painter().clone().with_clip_rect(rect);
+        if let Err(error) = paint_canvas_frame(&painter, rect.min, frame) {
+            eprintln!("apex-appbrowser: canvas frame error: {error}");
+        }
+    }
+
+    let label = node.text.clone().unwrap_or_else(|| "Canvas".to_owned());
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Image, true, &label));
+
+    if canvas_tick_enabled(runtime, node) {
         ui.ctx()
             .request_repaint_after(std::time::Duration::from_millis(16));
     }

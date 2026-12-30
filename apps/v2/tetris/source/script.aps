@@ -1,4 +1,683 @@
-# Tetris has no AppScript state: the `canvas "tetris"` host owns the
-# deterministic board rules and all drawing/input.
+# Tetris, in APX. The browser only renders the list in `frame` and sends input.
 state {
+    frame = []
+    g = []
+    phase = 0
+    help_on = false
+    ticking = false
+    board = []
+    piece = -1
+    rot = 0
+    px = 3
+    py = 0
+    score = 0
+    lines = 0
+    level = 1
+    drop = 0
+    bag_pos = 0
+    bag = [2, 5, 0, 4, 3, 6, 1]
+    bases = [[0, 1, 1, 1, 2, 1, 3, 1], [0, 0, 1, 0, 0, 1, 1, 1], [1, 0, 0, 1, 1, 1, 2, 1], [1, 0, 2, 0, 0, 1, 1, 1], [0, 0, 1, 0, 1, 1, 2, 1], [0, 0, 0, 1, 1, 1, 2, 1], [2, 0, 0, 1, 1, 1, 2, 1]]
+    colors = ["#64748b", "#22d3ee", "#facc15", "#a78bfa", "#4ade80", "#f87171", "#60a5fa", "#fb923c"]
+    ghost_colors = ["#4664748b", "#4622d3ee", "#46facc15", "#46a78bfa", "#464ade80", "#46f87171", "#4660a5fa", "#46fb923c"]
+    kicks = [0, 0, -1, 0, 1, 0, 0, -1, -2, 0, 2, 0, -1, -1, 1, -1]
+    help_lines = ["TOUCH", "TWO LEFT / RIGHT COLUMNS  -  MOVE", "LOWER TWO ROWS  -  DROP", "ANYWHERE ELSE  -  ROTATE", "", "KEYBOARD", "LEFT / RIGHT  -  MOVE", "UP  -  ROTATE", "DOWN  -  DROP", "P PAUSE   R RESTART   ENTER START", "", "USE THE BACK BUTTON OR PRESS ESC"]
+
+    # Expression temporaries (AppScript variables are state-scoped).
+    ev = []
+    kind = ""
+    act = ""
+    m = []
+    w = 0
+    h = 0
+    outer = 0
+    header = 0
+    gap = 0
+    bh = 0
+    bw = 0
+    mx = 0
+    bx = 0
+    by = 0
+    hs = 0
+    hx = 0
+    hy = 0
+    inset = 0
+    cell = 0
+    gx = 0
+    gy = 0
+    body = 0
+    margin = 0
+    top = 0
+    title = 0
+    backw = 0
+    backh = 0
+    out = []
+    base = []
+    cells = []
+    hit = false
+    full = false
+    cleared = 0
+    b = []
+    i = 0
+    x = 0
+    y = 0
+    k = 0
+    bound = 0
+    tx = 0
+    val = 0
+    col = 0
+    row = 0
+    dist = 0
+    nr = 0
+    dx = 0
+    dy = 0
+    done = false
+    nx = 0
+    ny = 0
+    nxt = []
+    res = []
+    fr = []
+    cx = 0
+    cy = 0
+    r = 0
+    block = 0
+    gy2 = 0
+    gh = 0
+    idx = 0
+    line = ""
+    size = 0
+    info = 0
+    score_size = 0
+    score_x = 0
+    score_y = 0
+    big = 0
+    small = 0
+    head = ""
+    sub = ""
+    helpy = 0
+    linex = 0
+    linew = 0
+    rad = 0
+    bx2 = 0
+    by2 = 0
+    bw2 = 0
+    bh2 = 0
+    # small helper temporaries
+    gap2 = 0
+    leftw = 0
+    rightw = 0
+    mid = 0
+    sz = 0
+    back = 0
+    tip = 0
+    ar = 0
+    loop = false
+    newpos = 0
+}
+
+# Metric list indices (P = points): 0 w, 1 h, 2 outer, 3 header, 4 bx, 5 by,
+# 6 bw, 7 bh, 8 help size, 9 help x, 10 help y, 11 grid x, 12 grid y, 13 cell.
+function "canvas_geometry"() {
+    size = __canvas_size()
+    w = get(size, 0)
+    h = get(size, 1)
+    m = w
+    if h < m { m = h }
+    outer = m * 4 / 100
+    if outer < 8 { outer = 8 }
+    header = h * 85 / 1000
+    gap = h * 15 / 1000
+    bh = h - outer * 2 - header - gap
+    bw = bh / 2
+    mx = w - outer * 2
+    if bw > mx { bw = mx
+ bh = bw * 2 }
+    bx = (w - bw) / 2
+    by = outer + header + gap
+    hs = header * 42 / 100
+    if hs < 22 { hs = 22 }
+    if hs > 38 { hs = 38 }
+    hx = bx + bw - hs
+    hy = outer
+    inset = bw * 18 / 1000
+    gx = bx + inset
+    gy = by + inset
+    cell = (bw - inset * 2) / 10
+    rad = bw - inset * 2 - cell * 10
+    gx = gx + rad / 2
+    result = [w, h, outer, header, bx, by, bw, bh, hs, hx, hy, gx, gy, cell]
+}
+
+# Help layout indices: 0 margin, 1 body, 2 back x, 3 back y, 4 back w,
+# 5 back h, 6 title top, 7 title size.
+function "help_metrics"() {
+    w = get(g, 0)
+    h = get(g, 1)
+    m = w
+    if h < m { m = h }
+    margin = m * 8 / 100
+    if margin < 18 { margin = 18 }
+    if margin > 60 { margin = 60 }
+    body = w * 46 / 1000
+    if body < 13 { body = 13 }
+    if body > 25 { body = 25 }
+    backw = body * 42 / 10
+    if backw < 74 { backw = 74 }
+    backh = body * 17 / 10
+    if backh < 28 { backh = 28 }
+    top = margin + backh + body * 8 / 10
+    title = w * 11 / 100
+    if title < 26 { title = 26 }
+    if title > 60 { title = 60 }
+    result = [margin, body, margin, margin, backw, backh, top, title]
+}
+
+function "empty_board"() {
+    b = []
+    i = 0
+    while i < 200 {
+        b = append(b, 0)
+        i = i + 1
+    }
+    result = b
+}
+
+function "next_piece_for"() {
+    k = bag_pos
+    if k >= 7 { k = 0 }
+    result = [get(bag, k), k + 1]
+}
+
+function "piece_cells"(p, r) {
+    base = get(bases, p)
+    out = []
+    i = 0
+    while i < 4 {
+        x = get(base, i * 2)
+        y = get(base, i * 2 + 1)
+        k = 0
+        if p != 1 {
+            while k < r {
+                bound = 2
+                if p == 0 { bound = 3 }
+                tx = x
+                x = bound - y
+                y = tx
+                k = k + 1
+            }
+        }
+        out = append(out, x)
+        out = append(out, y)
+        i = i + 1
+    }
+    result = out
+}
+
+function "collides"(r, x0, y0) {
+    cells = piece_cells(piece, r)
+    i = 0
+    hit = false
+    while i < 4 {
+        if hit == false {
+            x = x0 + get(cells, i * 2)
+            y = y0 + get(cells, i * 2 + 1)
+            if x < 0 { hit = true }
+            if x >= 10 { hit = true }
+            if y >= 20 { hit = true }
+            if y >= 0 {
+                if y < 20 {
+                    if x >= 0 {
+                        if x < 10 {
+                            if get(board, y * 10 + x) != 0 { hit = true }
+                        }
+                    }
+                }
+            }
+        }
+        i = i + 1
+    }
+    result = hit
+}
+
+function "ghost_y"() {
+    gy2 = py
+    loop = true
+    while loop {
+        if collides(rot, px, gy2 + 1) { loop = false } else { gy2 = gy2 + 1 }
+    }
+    result = gy2
+}
+
+function "gravity_interval"() {
+    result = 700 - (level - 1) * 45
+    if result < 100 { result = 100 }
+}
+
+function "place_piece"(b, p, r, x0, y0) {
+    cells = piece_cells(p, r)
+    i = 0
+    while i < 4 {
+        x = x0 + get(cells, i * 2)
+        y = y0 + get(cells, i * 2 + 1)
+        if y >= 0 {
+            if y < 20 {
+                if x >= 0 {
+                    if x < 10 { b = set(b, y * 10 + x, p + 1) }
+                }
+            }
+        }
+        i = i + 1
+    }
+    result = b
+}
+
+function "clear_rows"(b) {
+    cleared = 0
+    y = 0
+    while y < 20 {
+        full = true
+        x = 0
+        while x < 10 {
+            if get(b, y * 10 + x) == 0 { full = false }
+            x = x + 1
+        }
+        if full {
+            cleared = cleared + 1
+            k = y
+            while k > 0 {
+                x = 0
+                while x < 10 {
+                    b = set(b, k * 10 + x, get(b, (k - 1) * 10 + x))
+                    x = x + 1
+                }
+                k = k - 1
+            }
+            x = 0
+            while x < 10 {
+                b = set(b, x, 0)
+                x = x + 1
+            }
+        } else {
+            y = y + 1
+        }
+    }
+    result = [b, cleared]
+}
+
+# Lock, score, clear, and spawn the next piece. Returns the new game fields.
+function "lock_now"() {
+    b = place_piece(board, piece, rot, px, py)
+    res = clear_rows(b)
+    b = get(res, 0)
+    board = b
+    cleared = get(res, 1)
+    if cleared > 0 {
+        lines = lines + cleared
+        level = 1 + lines / 10
+        if cleared == 1 { score = score + 100 * level }
+        if cleared == 2 { score = score + 300 * level }
+        if cleared == 3 { score = score + 500 * level }
+        if cleared == 4 { score = score + 800 * level }
+    }
+    nxt = next_piece_for()
+    piece = get(nxt, 0)
+    bag_pos = get(nxt, 1)
+    rot = 0
+    px = 3
+    py = 0
+    if collides(0, 3, 0) { phase = 3 }
+    result = [b, score, lines, level, piece, bag_pos, phase]
+}
+
+function "fresh_game"() {
+    b = empty_board()
+    result = [b, 0, 0, 1, get(bag, 0), 1]
+}
+
+function "add_block"(f, x, y, size, color, shine) {
+    r = size * 16 / 100
+    if r < 2 { r = 2 }
+    if r > 7 { r = 7 }
+    f = append(f, ["rect", x, y, size, size, color, r])
+    if shine {
+        f = append(f, ["rect", x + size * 10 / 100, y + size * 8 / 100, size * 80 / 100, size * 13 / 100, "#26ffffff", r / 2])
+    }
+    result = f
+}
+
+function "build_help"() {
+    w = get(g, 0)
+    h = get(g, 1)
+    m = help_metrics()
+    margin = get(m, 0)
+    body = get(m, 1)
+    top = get(m, 6)
+    title = get(m, 7)
+    out = []
+    out = append(out, ["rect", 0, 0, w, h, "#05070d", 0])
+    out = append(out, ["rect", get(m, 2), get(m, 3), get(m, 4), get(m, 5), "#273652", 12])
+    out = append(out, ["rect", get(m, 2) + 1, get(m, 3) + 1, get(m, 4) - 2, get(m, 5) - 2, "#131d32", 11])
+    out = append(out, ["text", "BACK", get(m, 2) + get(m, 4) / 2, get(m, 3) + get(m, 5) / 2, body * 85 / 100, "#e5e7eb", "cc"])
+    out = append(out, ["text", "HOW TO PLAY", margin, top, title, "#c4b5fd", "lt"])
+    y = top + title * 155 / 100
+    i = 0
+    while i < len(help_lines) {
+        line = get(help_lines, i)
+        if len(line) == 0 {
+            y = y + body * 55 / 100
+        } else {
+            col = "#e5e7eb"
+            if line == "TOUCH" { col = "#c4b5fd" }
+            if line == "KEYBOARD" { col = "#c4b5fd" }
+            out = append(out, ["text", line, margin, y, body, col, "lt"])
+            y = y + body * 155 / 100
+        }
+        i = i + 1
+    }
+    result = out
+}
+
+function "build_frame"() {
+    out = []
+    if help_on {
+        result = build_help()
+    } else {
+        w = get(g, 0)
+        h = get(g, 1)
+        outer = get(g, 2)
+        header = get(g, 3)
+        bx = get(g, 4)
+        by = get(g, 5)
+        bw = get(g, 6)
+        bh = get(g, 7)
+        hs = get(g, 8)
+        hx = get(g, 9)
+        hy = get(g, 10)
+        gx = get(g, 11)
+        gy = get(g, 12)
+        cell = get(g, 13)
+        out = append(out, ["rect", 0, 0, w, h, "#05070d", 0])
+        title = header * 62 / 100
+        if title < 22 { title = 22 }
+        out = append(out, ["text", "TETRIS", bx, outer, title, "#c4b5fd", "lt"])
+        info = header * 19 / 100
+        if info < 9 { info = 9 }
+        out = append(out, ["text", join(["LINES ", lines, "   LEVEL ", level], ""), bx, outer + header - info * 125 / 100, info, "#8f9eb8", "lt"])
+        score_size = header * 37 / 100
+        if score_size < 16 { score_size = 16 }
+        score_x = bx + bw - hs - bw * 25 / 1000
+        score_y = hy + hs / 2
+        out = append(out, ["text", join([score], ""), score_x, score_y, score_size, "#e5e7eb", "rc"])
+        cx = hx + hs / 2
+        cy = hy + hs / 2
+        out = append(out, ["arc", cx, cy, hs / 2, 0, 360, "#273652"])
+        out = append(out, ["arc", cx, cy, hs / 2 - 1, 0, 360, "#131d32"])
+        out = append(out, ["text", "?", cx, cy, hs * 62 / 100, "#e5e7eb", "cc"])
+        r = bw * 36 / 1000
+        if r < 8 { r = 8 }
+        if r > 18 { r = 18 }
+        out = append(out, ["rect", bx - 1, by - 1, bw + 2, bh + 2, "#273652", r + 1])
+        out = append(out, ["rect", bx, by, bw, bh, "#081020", r])
+        i = 1
+        while i < 10 {
+            out = append(out, ["line", gx + i * cell, gy, gx + i * cell, gy + cell * 20, "#0f1a2e", 1])
+            i = i + 1
+        }
+        i = 1
+        while i < 20 {
+            out = append(out, ["line", gx, gy + i * cell, gx + cell * 10, gy + i * cell, "#0f1a2e", 1])
+            i = i + 1
+        }
+        gap = cell * 55 / 1000
+        block = cell - gap * 2
+        y = 0
+        while y < 20 {
+            x = 0
+            while x < 10 {
+                val = get(board, y * 10 + x)
+                if val != 0 {
+                    out = add_block(out, gx + x * cell + gap, gy + y * cell + gap, block, get(colors, val), true)
+                }
+                x = x + 1
+            }
+            y = y + 1
+        }
+        if phase == 1 {
+            gy2 = ghost_y()
+            cells = piece_cells(piece, rot)
+            i = 0
+            while i < 4 {
+                nx = px + get(cells, i * 2)
+                ny = py + get(cells, i * 2 + 1)
+                if gy2 != py {
+                    if nx >= 0 {
+                        if nx < 10 {
+                            if ny >= 0 {
+                                if ny < 20 {
+                                    out = append(out, ["rect", gx + nx * cell + gap, gy + (gy2 + get(cells, i * 2 + 1)) * cell + gap, block, block, get(ghost_colors, piece + 1), 5])
+                                }
+                            }
+                        }
+                    }
+                }
+                i = i + 1
+            }
+            i = 0
+            while i < 4 {
+                nx = px + get(cells, i * 2)
+                ny = py + get(cells, i * 2 + 1)
+                if nx >= 0 {
+                    if nx < 10 {
+                        if ny >= 0 {
+                            if ny < 20 {
+                                out = add_block(out, gx + nx * cell + gap, gy + ny * cell + gap, block, get(colors, piece + 1), true)
+                            }
+                        }
+                    }
+                }
+                i = i + 1
+            }
+            r = bw * 115 / 1000
+            cy = by + bh / 2
+            sz = r * 25 / 100
+            mid = r * 55 / 100
+            out = append(out, ["arc", bx, cy, r, -90, 180, "#c8d6ff1e"])
+            out = append(out, ["line", bx + mid + sz * 45 / 100, cy - sz, bx + mid - sz, cy, "#e1ebff64", 2])
+            out = append(out, ["line", bx + mid + sz * 45 / 100, cy + sz, bx + mid - sz, cy, "#e1ebff64", 2])
+            out = append(out, ["arc", bx + bw, cy, r, 90, 180, "#c8d6ff1e"])
+            out = append(out, ["line", bx + bw - mid - sz * 45 / 100, cy - sz, bx + bw - mid + sz, cy, "#e1ebff64", 2])
+            out = append(out, ["line", bx + bw - mid - sz * 45 / 100, cy + sz, bx + bw - mid + sz, cy, "#e1ebff64", 2])
+        } else {
+            out = append(out, ["rect", bx, by, bw, bh, "#030812da", r])
+            big = bw * 17 / 100
+            if big < 18 { big = 18 }
+            small = bw * 55 / 1000
+            if small < 9 { small = 9 }
+            head = "READY"
+            sub = "TAP TO START"
+            if phase == 2 { head = "PAUSED"
+ sub = "PRESS P TO RESUME" }
+            if phase == 3 { head = "GAME OVER"
+ sub = "TAP OR PRESS ENTER TO PLAY AGAIN" }
+            out = append(out, ["text", head, bx + bw / 2, by + bh / 2 - small * 8 / 10, big, "#c4b5fd", "cc"])
+            out = append(out, ["text", sub, bx + bw / 2, by + bh / 2 + big * 75 / 100, small, "#e5e7eb", "cc"])
+        }
+        result = out
+    }
+}
+
+function "point_in"(x, y, lx, ty, ww, hh) {
+    hit = false
+    if x >= lx {
+        if x < lx + ww {
+            if y >= ty {
+                if y < ty + hh { hit = true }
+            }
+        }
+    }
+    result = hit
+}
+
+action "canvas_event" {
+    ev = __canvas_event()
+    kind = get(ev, 0)
+    g = canvas_geometry()
+    act = "none"
+
+    if kind == "ready" {
+        fr = fresh_game()
+        board = get(fr, 0)
+        score = 0
+        lines = 0
+        level = 1
+        piece = get(fr, 4)
+        bag_pos = get(fr, 5)
+        phase = 0
+        help_on = false
+        rot = 0
+        px = 3
+        py = 0
+        drop = 0
+    }
+
+    if kind == "tap" {
+        x = get(ev, 1)
+        y = get(ev, 2)
+        if help_on {
+            m = help_metrics()
+            if point_in(x, y, get(m, 2), get(m, 3), get(m, 4), get(m, 5)) { help_on = false }
+        } else {
+            if point_in(x, y, get(g, 9), get(g, 10), get(g, 8), get(g, 8)) {
+                help_on = true
+            } else {
+                if point_in(x, y, get(g, 4), get(g, 5), get(g, 6), get(g, 7)) {
+                    if phase == 1 {
+                        col = (x - get(g, 4)) * 10 / get(g, 6)
+                        row = (y - get(g, 5)) * 20 / get(g, 7)
+                        if row >= 18 { act = "drop" } else { if col < 2 { act = "left" } else { if col >= 8 { act = "right" } else { act = "rotate" } } }
+                    } else {
+                        if phase == 2 { act = "pause" } else { act = "primary" }
+                    }
+                }
+            }
+        }
+    }
+
+    if kind == "key" {
+        line = get(ev, 1)
+        if help_on {
+            if line == "escape" { help_on = false }
+        } else {
+            if line == "left" { act = "left" }
+            if line == "right" { act = "right" }
+            if line == "up" { act = "rotate" }
+            if line == "down" { act = "drop" }
+            if line == "p" { act = "pause" }
+            if line == "r" { act = "restart" }
+            if line == "enter" { act = "primary" }
+            if line == "h" { help_on = true }
+        }
+    }
+
+    if kind == "back" { help_on = false }
+
+    if kind == "tick" {
+        if phase == 1 {
+            if help_on == false {
+                drop = drop + get(ev, 1)
+                if drop >= gravity_interval() {
+                    drop = drop - gravity_interval()
+                    act = "gravity"
+                }
+            }
+        }
+    }
+
+    if act == "primary" {
+        if phase == 0 { act = "restart" } else { if phase == 2 { phase = 1 } else { if phase == 3 { act = "restart" } } }
+    }
+    if act == "pause" {
+        if phase == 1 { phase = 2 } else { if phase == 2 { phase = 1 } }
+    }
+    if act == "restart" {
+        fr = fresh_game()
+        board = get(fr, 0)
+        score = 0
+        lines = 0
+        level = 1
+        piece = get(fr, 4)
+        bag_pos = get(fr, 5)
+        phase = 1
+        help_on = false
+        rot = 0
+        px = 3
+        py = 0
+        drop = 0
+    }
+    if act == "left" {
+        if phase == 1 {
+            if collides(rot, px - 1, py) == false { px = px - 1 }
+        }
+    }
+    if act == "right" {
+        if phase == 1 {
+            if collides(rot, px + 1, py) == false { px = px + 1 }
+        }
+    }
+    if act == "rotate" {
+        if phase == 1 {
+            nr = rot + 1
+            if nr >= 4 { nr = 0 }
+            i = 0
+            done = false
+            while i < 8 {
+                if done == false {
+                    dx = get(kicks, i * 2)
+                    dy = get(kicks, i * 2 + 1)
+                    if collides(nr, px + dx, py + dy) == false {
+                        rot = nr
+                        px = px + dx
+                        py = py + dy
+                        done = true
+                    }
+                }
+                i = i + 1
+            }
+        }
+    }
+    if act == "gravity" {
+        if phase == 1 {
+            if collides(rot, px, py + 1) { act = "lock" } else { py = py + 1 }
+        }
+    }
+    if act == "drop" {
+        if phase == 1 {
+            dist = 0
+            done = false
+            while done == false {
+                if collides(rot, px, py + 1) { done = true } else { py = py + 1
+ dist = dist + 1 }
+            }
+            score = score + dist * 2
+            act = "lock"
+        }
+    }
+    if act == "lock" {
+        res = lock_now()
+        board = get(res, 0)
+        score = get(res, 1)
+        lines = get(res, 2)
+        level = get(res, 3)
+        piece = get(res, 4)
+        bag_pos = get(res, 5)
+        phase = get(res, 6)
+        rot = 0
+        px = 3
+        py = 0
+        drop = 0
+    }
+
+    if phase == 1 {
+        if help_on { ticking = false } else { ticking = true }
+    } else { ticking = false }
+    frame = build_frame()
 }

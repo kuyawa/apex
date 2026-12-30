@@ -3,6 +3,7 @@ pub mod apl;
 pub mod app_icon;
 pub mod apx;
 pub mod camera;
+pub mod canvas;
 pub mod capabilities;
 pub mod file_picker;
 pub mod geometry;
@@ -24,4 +25,3 @@ pub mod view;
 
 #[cfg(target_os = "macos")]
 pub mod macos;
-pub mod tetris;

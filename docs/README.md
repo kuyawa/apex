@@ -22,7 +22,8 @@ A piece document collects its responsibilities, vocabulary, accepted boundaries,
 | [Selfie Booth](selfie-booth.md) | Selfie Booth — camera photo probe | Front viewfinder → review → session gallery | Android live camera; macOS no-camera |
 | [QR Scanner](qr-scanner.md) | QR Scanner — camera QR probe | Live scan → result → safe browser open; sample/file fallback | Android live preview; macOS fallback |
 | [Messenger](messenger.md) | Messenger — LAN group chat | First-run name, bubble chat, inline theme/contrast icons | Implemented — Mac↔Android LAN |
-| [Tetris](tetris.md) | Tetris — fully custom-drawn game | Drawn title/score/board/controls; keyboard + touch | Implemented — macOS + Android |
+| [Tetris](tetris.md) | Tetris — APX-owned rules and Canvas commands | Generic scripted Canvas child; keyboard + touch | Implemented — macOS + Android |
+| [Canvas](canvas.md) | Generic scripted Canvas | Frame commands, events, ticks, Android Back gate | Implemented — macOS + Android |
 | [macOS sign-off](macos-signoff.md) | Final v2 app sign-off | All ten apps opened and validated on macOS | Passed — 2026-12-29 |
 | [AppScript](AppScript.md) | AppScript / APS (`.aps`) | State, logic, action handlers, AI-first language direction | Working draft |
 | [AppModules](AppModules.md) | AppModule / APM (`.apm`) | Loading, composition, module graph | Seed |
