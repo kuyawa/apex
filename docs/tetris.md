@@ -42,8 +42,10 @@ Android uses the full safe area.
 - Two translucent semicircles at the vertical center of the left/right edges
   are the visual move cues and point outward. They mark the side zones; the
   entire two-column zones accept the tap, not just the semicircle art.
-- The drawn **?** help icon at the top opens a `HOW TO PLAY` instructions view.
-  Tap anywhere or press Escape to close it. Help pauses the ticker while open.
+- The drawn **?** help icon at the top opens a `HOW TO PLAY` instructions view
+  with a drawn **BACK** button. Tap BACK or press Escape to close it. On
+  Android, the phone's system Back button closes the help view and returns to
+  the game, not the browser. Help pauses the ticker while open.
 - Ready, paused and game-over overlays still respond to a board tap. Tapping
   the help icon does not start or rotate the game.
 - The board shows a dim ghost at the landing position. Locked blocks use
@@ -73,11 +75,13 @@ The game is host-owned and deterministic for a given seed:
 
 - Mac: Enter starts; the enlarged board has the two translucent side cues
   pointing outward; Up rotates and Down drops immediately (score 0 → 4). The
-  drawn “?” opens the `HOW TO PLAY` view, and Escape closes it.
+  drawn “?” opens the `HOW TO PLAY` view; its drawn BACK button and Escape
+  both return to the game.
 - Android: the board tap starts; left-zone tap moved the I-piece from columns
   3–6 to 2–5; right-zone tap moved it right, a center tap rotated it, and a
   lower-two-row tap hard-dropped it (score 0 → 22). The top “?” opens the
-  drawn help view; tapping anywhere closes it.
+  drawn help view; its BACK button closes it, and the phone's system Back key
+  closes help back to the Tetris READY screen instead of AppBrowser Home.
 - Both helpers and status labels remain painted text inside the Canvas; the
   layout still has no label/button/image nodes.
 - `cargo test --quiet` — 102 tests; `cargo clippy --all-targets -- -D warnings`

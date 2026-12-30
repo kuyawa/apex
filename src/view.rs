@@ -2243,6 +2243,15 @@ fn draw_tetris_block(painter: &egui::Painter, rect: egui::Rect, value: u8, alpha
     }
 }
 
+fn tetris_help_back_rect(width: f32, height: f32) -> egui::Rect {
+    let margin = (width.min(height) * 0.08).clamp(18.0, 60.0);
+    let body = (width * 0.046).clamp(13.0, 25.0);
+    egui::Rect::from_min_size(
+        egui::pos2(margin, margin),
+        egui::vec2((body * 4.2).max(74.0), (body * 1.7).max(28.0)),
+    )
+}
+
 fn draw_tetris_help(painter: &egui::Painter, width: f32, height: f32) {
     let overlay = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(width, height));
     painter.rect_filled(
@@ -2252,7 +2261,9 @@ fn draw_tetris_help(painter: &egui::Painter, width: f32, height: f32) {
     );
     let margin = (width.min(height) * 0.08).clamp(18.0, 60.0);
     let left = margin;
-    let top = (height * 0.10).max(margin);
+    let body = (width * 0.046).clamp(13.0, 25.0);
+    let back = tetris_help_back_rect(width, height);
+    let top = back.bottom() + body * 0.8;
     let title_size = (width * 0.11).clamp(26.0, 60.0);
     painter.text(
         egui::pos2(left, top),
@@ -2261,7 +2272,6 @@ fn draw_tetris_help(painter: &egui::Painter, width: f32, height: f32) {
         egui::FontId::proportional(title_size),
         egui::Color32::from_rgb(0xc4, 0xb5, 0xfd),
     );
-    let body = (width * 0.046).clamp(13.0, 25.0);
     let mut y = top + title_size * 1.55;
     let lines = [
         "TOUCH",
@@ -2275,7 +2285,7 @@ fn draw_tetris_help(painter: &egui::Painter, width: f32, height: f32) {
         "DOWN  -  DROP",
         "P PAUSE   R RESTART   ENTER START",
         "",
-        "TAP ANYWHERE OR PRESS ESC TO CLOSE",
+        "USE THE BACK BUTTON OR PRESS ESC",
     ];
     for line in lines {
         if line.is_empty() {
@@ -2296,6 +2306,24 @@ fn draw_tetris_help(painter: &egui::Painter, width: f32, height: f32) {
         );
         y += body * 1.55;
     }
+    painter.rect_filled(
+        back,
+        egui::CornerRadius::same(12),
+        egui::Color32::from_rgb(0x13, 0x1d, 0x32),
+    );
+    painter.rect_stroke(
+        back,
+        egui::CornerRadius::same(12),
+        egui::Stroke::new(1.0, egui::Color32::from_rgb(0x27, 0x36, 0x52)),
+        egui::StrokeKind::Inside,
+    );
+    painter.text(
+        back.center(),
+        egui::Align2::CENTER_CENTER,
+        "BACK",
+        egui::FontId::proportional(body * 0.85),
+        egui::Color32::from_rgb(0xe5, 0xe7, 0xeb),
+    );
 }
 
 fn draw_tetris_tap_cues(painter: &egui::Painter, board: egui::Rect) {
@@ -2361,12 +2389,19 @@ fn draw_tetris(ui: &mut egui::Ui) {
         egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, "How to play")
     });
     let help_clicked = help_response.clicked();
-    let any_click = ui.input(|input| input.pointer.any_click());
     let escape = ui.input(|input| input.key_pressed(egui::Key::Escape));
-    let enter = ui.input(|input| input.key_pressed(egui::Key::Enter));
     let help_key = ui.input(|input| input.key_pressed(egui::Key::H));
     if game.help_open {
-        if help_clicked || any_click || escape || enter {
+        let back = tetris_help_back_rect(width, height);
+        let back_response = ui.interact(
+            back,
+            ui.scope_id().with("tetris-help-back"),
+            egui::Sense::click(),
+        );
+        back_response.widget_info(|| {
+            egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, "Back to game")
+        });
+        if back_response.clicked() || escape {
             game.help_open = false;
             ui.ctx().request_repaint();
         }

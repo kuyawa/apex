@@ -2750,14 +2750,26 @@ private fun DrawScope.drawTetrisTapCues(board: Rect) {
     }
 }
 
+private fun tetrisHelpBackRect(width: Float, height: Float): Rect {
+    val margin = (minOf(width, height) * 0.08f).coerceIn(18f, 60f)
+    val body = (width * 0.046f).coerceAtLeast(13f)
+    return Rect(
+        margin,
+        margin,
+        margin + maxOf(body * 4.2f, 74f),
+        margin + maxOf(body * 1.7f, 28f),
+    )
+}
+
 private fun drawTetrisHelp(canvas: android.graphics.Canvas, width: Float, height: Float) {
     canvas.drawColor(TETRIS_PAGE)
     val margin = (minOf(width, height) * 0.08f).coerceIn(18f, 60f)
     val left = margin
-    val top = maxOf(height * 0.10f, margin)
-    val titleSize = (width * 0.11f).coerceIn(26f, 60f)
+    val body = (width * 0.046f).coerceAtLeast(13f)
+    val back = tetrisHelpBackRect(width, height)
+    val top = back.bottom + body * 0.8f
+    val titleSize = (width * 0.11f).coerceAtLeast(26f)
     drawTetrisText(canvas, "HOW TO PLAY", left, top, titleSize, TETRIS_ACCENT, bold = true)
-    val body = (width * 0.046f).coerceIn(13f, 25f)
     var y = top + titleSize * 1.55f
     val lines = listOf(
         "TOUCH",
@@ -2771,7 +2783,7 @@ private fun drawTetrisHelp(canvas: android.graphics.Canvas, width: Float, height
         "DOWN  -  DROP",
         "P PAUSE   R RESTART   ENTER START",
         "",
-        "TAP ANYWHERE OR PRESS ESC TO CLOSE",
+        "USE THE BACK BUTTON OR PRESS ESC",
     )
     for (line in lines) {
         if (line.isEmpty()) {
@@ -2788,6 +2800,15 @@ private fun drawTetrisHelp(canvas: android.graphics.Canvas, width: Float, height
         )
         y += body * 1.55f
     }
+    val backFill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    backFill.color = 0xFF131D32.toInt()
+    canvas.drawRoundRect(back.left, back.top, back.right, back.bottom, 12f, 12f, backFill)
+    val backBorder = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    backBorder.style = android.graphics.Paint.Style.STROKE
+    backBorder.strokeWidth = 1f
+    backBorder.color = TETRIS_BORDER
+    canvas.drawRoundRect(back.left, back.top, back.right, back.bottom, 12f, 12f, backBorder)
+    drawTetrisCenteredText(canvas, "BACK", back.center.x, back.center.y, body * 0.85f, TETRIS_TEXT)
 }
 
 @Composable
@@ -2801,6 +2822,7 @@ private fun TetrisNode(modifier: Modifier = Modifier) {
     }
     val revision = HostTetris.version
     val game = remember(revision) { HostTetris.game }
+    BackHandler(enabled = game.helpOpen) { HostTetris.setHelp(false) }
     Canvas(
         modifier = modifier
             .fillMaxSize()
@@ -2809,7 +2831,12 @@ private fun TetrisNode(modifier: Modifier = Modifier) {
                 detectTapGestures { point ->
                     val geometry = tetrisGeometry(size.width.toFloat(), size.height.toFloat())
                     if (HostTetris.game.helpOpen) {
-                        HostTetris.setHelp(false)
+                        val back = tetrisHelpBackRect(size.width.toFloat(), size.height.toFloat())
+                        if (point.x >= back.left && point.x <= back.right &&
+                            point.y >= back.top && point.y <= back.bottom
+                        ) {
+                            HostTetris.setHelp(false)
+                        }
                         return@detectTapGestures
                     }
                     val onHelp = point.x >= geometry.help.left && point.x <= geometry.help.right &&
