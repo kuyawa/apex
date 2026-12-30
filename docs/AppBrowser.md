@@ -117,10 +117,10 @@ a separate list for local files once there are any.
   `~/Library/Application Support/APEX/recent-icons/`. Newest first, max 6, one
   entry per app id. Only local opens are recorded; remote-address history is
   not included.
-- Home is 760×652 and shows the same centered **RECENT APPS** gallery as
-  Android (three columns, name under each icon). Clicking a tile
-  passes its source path through the normal APX loader and App Review;
-  **Clear recent apps** removes the records and cached icons.
+- Home is 760×652 and shows **RECENT APPS** as a centered four-column
+  app-icon gallery, matching the desktop gallery above. Clicking a tile passes
+  its source path through the normal APX loader and App Review; **Clear recent
+  apps** removes the records and cached icons.
 - Capture: `docs/images/appbrowser-0.2.0-macos-recents.png`.
 
 ### Desktop Escape and Android Back

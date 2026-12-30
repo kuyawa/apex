@@ -670,17 +670,17 @@ fn draw_home_recents(
         );
         return;
     }
-    for row in recent_apps.chunks(3) {
+    for row in recent_apps.chunks(4) {
         ui.add_space(7.0);
         ui.allocate_ui_with_layout(
-            egui::vec2(HOME_RECENT_TILE_WIDTH * 3.0 + 32.0, HOME_RECENT_TILE_HEIGHT),
+            egui::vec2(HOME_RECENT_TILE_WIDTH * 4.0 + 48.0, HOME_RECENT_TILE_HEIGHT),
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
                 ui.spacing_mut().item_spacing.x = 16.0;
                 for entry in row {
                     draw_home_recent_tile(ui, entry, &mut action.open_recent);
                 }
-                for _ in row.len()..3 {
+                for _ in row.len()..4 {
                     let _ = ui.allocate_ui_with_layout(
                         egui::vec2(HOME_RECENT_TILE_WIDTH, HOME_RECENT_TILE_HEIGHT),
                         egui::Layout::top_down(egui::Align::Center),
