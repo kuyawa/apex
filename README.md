@@ -105,7 +105,7 @@ Requirements: JDK 17 and the Android SDK (platform 35). Set `ANDROID_HOME` to
 your SDK location, then:
 
 ```sh
-cd android
+cd platforms/android
 ./gradlew testDebugUnitTest
 ./gradlew assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk

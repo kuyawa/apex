@@ -65,7 +65,7 @@ meaningfully.
 - `apps/v1/control-sheet/source/{manifest.json,layout.apl,format.apf,script.aps,icon.png}`
 - `apps/v1/control-sheet/control-sheet.apx`
 - `tests/control_sheet_package.rs`
-- `android/app/src/test/java/net/kuyawa/apex/ApexCoreTest.kt` (Control Sheet tests)
+- `platforms/android/app/src/test/java/net/kuyawa/apex/ApexCoreTest.kt` (Control Sheet tests)
 - `docs/images/control-sheet-top.png`, `docs/images/control-sheet-table.png`
 - `docs/images/control-sheet-android-{top,table,ime,error}.png`
 

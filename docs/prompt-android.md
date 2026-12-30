@@ -5,7 +5,7 @@ prompt a contributor can give an AI coding agent. Fork
 [kuyawa/apex](https://github.com/kuyawa/apex) and use a branch such as
 `port/android`; do not push to upstream `main`.
 
-The reference Android implementation lives in `android/`; its verified results
+The reference Android implementation lives in `platforms/android/`; its verified results
 are recorded in [Prototype 9](prototype-9-android.md).
 
 ---
@@ -65,7 +65,7 @@ alias, `net.kuyawa.*` IDs, permission names/defaults, or the App Review/Storage
 rules to make Android easier.
 
 The macOS host must keep working. A new Android directory must not require
-changing macOS code. Suggested location: `android/` (Gradle project, app module
+changing macOS code. Suggested location: `platforms/android/` (Gradle project, app module
 and tests), with all build outputs ignored by git.
 
 ## Android constraints and details
@@ -120,7 +120,7 @@ and tests), with all build outputs ignored by git.
 
 ## Delivery steps
 
-1. Scaffold a minimal Kotlin/Compose Android project under `android/`, with
+1. Scaffold a minimal Kotlin/Compose Android project under `platforms/android/`, with
    Gradle 8.9, a compatible Android Gradle Plugin (8.7.x was verified
    available), compileSdk 35, minSdk 30, and internet permission. Build a
    debug APK.
@@ -140,8 +140,8 @@ and tests), with all build outputs ignored by git.
 
 ## Acceptance tests on the phone
 
-- `cd android && ./gradlew testDebugUnitTest assembleDebug` succeeds; the APK
-  installs with `adb install -r android/app/build/outputs/apk/debug/app-debug.apk`.
+- `cd platforms/android && ./gradlew testDebugUnitTest assembleDebug` succeeds; the APK
+  installs with `adb install -r platforms/android/app/build/outputs/apk/debug/app-debug.apk`.
 - Home appears in portrait with readable text and the address field.
 - Type `kuyawa.net/apex/hello` (no scheme, no extension) and press Go: the
   field expands it to `app://kuyawa.net/apex/hello.apx`, fetches HTTPS, shows

@@ -23,7 +23,7 @@ android {
 
     sourceSets {
         getByName("main") {
-            assets.srcDir(rootProject.file("../gallery"))
+            assets.srcDir(rootProject.file("../../gallery"))
         }
     }
 

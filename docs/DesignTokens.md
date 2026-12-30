@@ -205,7 +205,7 @@ with `radius "0".."24"` (integer).
 The themed renderer now routes all control surfaces through one constant:
 `THEMED_CONTROL_RADIUS` in `src/view.rs` (and egui widget visuals for
 selectable rows) and `ControlCornerRadius` in
-`android/app/src/main/java/net/kuyawa/apex/BrowserUi.kt`. These baseline
+`platforms/android/app/src/main/java/net/kuyawa/apex/BrowserUi.kt`. These baseline
 constants are now backed by `design/geometry.json`, and an individual format
 may add a `radius` override for buttons and text fields. Unthemed/v1 packages
 keep their old literal radii.

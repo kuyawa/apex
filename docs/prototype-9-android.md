@@ -2,7 +2,7 @@
 
 **Status:** Prototype implementation — not an APEX standard  
 **Recorded:** 2026-12-27  
-**Implementation:** `android/` (Kotlin + Jetpack Compose)  
+**Implementation:** `platforms/android/` (Kotlin + Jetpack Compose)  
 **Previous:** [Prototype 8 — App Review, icons, and installation](prototype-8.md)  
 **Prompt:** [Android port agent prompt](prompt-android.md)
 
@@ -14,7 +14,7 @@ port is therefore a **Kotlin + Jetpack Compose** host. It reads the same ZIP
 packages and implements the same APL/APF/APS semantics independently; it does
 not change the APX format or run apps as native Android code.
 
-The Android project lives under `android/`: Gradle 8.9, Android Gradle Plugin
+The Android project lives under `platforms/android/`: Gradle 8.9, Android Gradle Plugin
 8.7.3, Kotlin 2.0.21, Compose BOM 2024.10.01, compileSdk/targetSdk 35,
 minSdk 30. It requests only Android's Internet permission.
 
@@ -41,7 +41,7 @@ inside individual APXs are separate and unchanged.
   an `app://` URL.
 - **Kotlin APX loader:** ZIP reading, manifest validation, safe relative
   paths, safe app IDs, permission validation, and PNG icon checks. APL, APF,
-  and APS are parsed and interpreted by Kotlin code under `android/`.
+  and APS are parsed and interpreted by Kotlin code under `platforms/android/`.
 - **App Review:** app name, manifest ID, version, source, icon, requested
   capabilities, and Cancel/Open app. Apps with no permissions show the green
   “No permissions requested” panel; ToDo 2 shows one yellow BASIC
@@ -76,15 +76,15 @@ inside individual APXs are separate and unchanged.
 
 ## Android implementation map
 
-- `android/app/src/main/java/net/kuyawa/apex/ApexLanguage.kt` — values, APL and
+- `platforms/android/app/src/main/java/net/kuyawa/apex/ApexLanguage.kt` — values, APL and
   APF parsing, the APS lexer/parser/interpreter, and the Compose-state runtime.
-- `android/app/src/main/java/net/kuyawa/apex/Apx.kt` — address shorthand,
+- `platforms/android/app/src/main/java/net/kuyawa/apex/Apx.kt` — address shorthand,
   HTTPS fetch, ZIP reader, manifest validation, and PNG checks.
-- `android/app/src/main/java/net/kuyawa/apex/BrowserUi.kt` — Home, App Review,
+- `platforms/android/app/src/main/java/net/kuyawa/apex/BrowserUi.kt` — Home, App Review,
   App run screen, and the responsive APL renderer including ToDo cards.
-- `android/app/src/main/java/net/kuyawa/apex/Todo2Store.kt` — ToDo 2 JSON load
+- `platforms/android/app/src/main/java/net/kuyawa/apex/Todo2Store.kt` — ToDo 2 JSON load
   and save.
-- `android/app/src/test/java/net/kuyawa/apex/ApexCoreTest.kt` — JVM tests.
+- `platforms/android/app/src/test/java/net/kuyawa/apex/ApexCoreTest.kt` — JVM tests.
 
 ## Verified on the phone
 
@@ -115,7 +115,7 @@ builds may not need these.
 `./gradlew testDebugUnitTest` passes 5 JVM tests covering loading all four
 packs, IDs/icons, Counter actions, ToDo actions, shorthand, and ToDo 2 JSON
 round-trip. `./gradlew assembleDebug` produces
-`android/app/build/outputs/apk/debug/app-debug.apk`.
+`platforms/android/app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Known limits
 

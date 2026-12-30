@@ -217,10 +217,10 @@ this run. Real trackpad nested scrolling was not re-run.
 - `apps/v2/control-sheet/control-sheet.apx`
 - [DesignTokens](DesignTokens.md) — contract + palette
 - [DesignSystem](DesignSystem.md) — direction and first-slice status
-- `android/app/src/main/res/values/themes.xml` — host theme with MIUI
+- `platforms/android/app/src/main/res/values/themes.xml` — host theme with MIUI
   force-dark disabled
 - `tests/control_sheet_package.rs`
-- `android/app/src/test/java/net/kuyawa/apex/ApexCoreTest.kt`
+- `platforms/android/app/src/test/java/net/kuyawa/apex/ApexCoreTest.kt`
 - `docs/images/control-sheet-v2-*.png`
 - `apps/v1/` — untouched v1 app snapshot; `apps/v2/` — working suite
 
