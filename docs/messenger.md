@@ -15,7 +15,7 @@ On a fresh run Messenger shows a text field for a display name. Continue saves i
 the Home chat. Later runs load the saved name and skip this screen, and the name
 is used for presence and message labels.
 
-`apex.lan_profile_name()` reads the name; `apex.lan_profile_set(text)` returns whether
+`apex.lan.profile_name()` reads the name; `apex.lan.profile_set(text)` returns whether
 it was saved. macOS keeps `lan-profile.txt` under
 `~/Library/Application Support/APEX`; Android uses the `apex.lan-profile`
 shared preferences. There is no name editor yet and no account behind it.
@@ -62,7 +62,7 @@ the saved names appeared in presence and messages.
   `lan "Home" { bindings "messages|peers" checked "mine" action "lan_changed" }`.
   The host writes the two text lists plus the boolean mine list and calls the
   action when they change.
-- `apex.lan_send(text)` queues a message for the current Home room. Text is capped
+- `apex.lan.send(text)` queues a message for the current Home room. Text is capped
   at 1,000 characters; empty/oversized text or no room returns false.
 - Presence: `hello` every 2 seconds; a peer with no signal for 7 seconds
   expires. Leaving the app sends `bye`.

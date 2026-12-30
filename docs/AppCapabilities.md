@@ -38,7 +38,7 @@ and `webview` (in-app web pages, Moderate, default off). A host-owned Permission
 switches before opening; ToDo gets its JSON store only when Storage is on, the
 Gallery/QR picker only when Files is on, a camera node only when Camera is on,
 Messenger's `lan` node only when Local network is on, and Feed Reader's
-`apex.fetch_feed` only when Internet access is on. Camera also requires the
+`apex.feed.fetch` only when Internet access is on. Camera also requires the
 platform's runtime permission / `NSCameraUsageDescription`; Local network needs
 the Android Wi-Fi multicast permission and macOS
 `NSLocalNetworkUsageDescription`. The host does not request microphone or

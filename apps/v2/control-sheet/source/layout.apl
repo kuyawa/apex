@@ -14,12 +14,12 @@ scene {
                     fit "true"
                     nowrap "true"
                     button "Theme" {
-                        action "apex.theme_cycle"
+                        action "apex.theme.cycle"
                         icon "theme"
                         format "theme_icon"
                     }
                     button "High contrast" {
-                        action "apex.contrast_toggle"
+                        action "apex.theme.toggle_contrast"
                         icon "contrast"
                         format "theme_icon"
                     }

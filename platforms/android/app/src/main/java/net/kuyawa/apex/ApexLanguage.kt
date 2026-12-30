@@ -6,24 +6,24 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 class ApexError(message: String) : Exception(message)
 
 val APEX_FUNCTIONS: Set<String> = setOf(
-    "apex.canvas_event",
-    "apex.canvas_size",
-    "apex.camera_capture",
-    "apex.decode_qr_image",
-    "apex.fetch_feed",
-    "apex.image_info",
-    "apex.lan_profile_name",
-    "apex.lan_profile_set",
-    "apex.lan_send",
-    "apex.open_url",
-    "apex.pick_image",
-    "apex.picked_image_path",
-    "apex.sqlite_exec",
-    "apex.sqlite_query",
-    "apex.support_image_labels",
-    "apex.support_images",
+    "apex.canvas.event",
+    "apex.canvas.size",
+    "apex.camera.capture",
+    "apex.image.decode_qr",
+    "apex.feed.fetch",
+    "apex.image.info",
+    "apex.lan.profile_name",
+    "apex.lan.profile_set",
+    "apex.lan.send",
+    "apex.browser.open_url",
+    "apex.image.pick",
+    "apex.image.picked_path",
+    "apex.sqlite.exec",
+    "apex.sqlite.query",
+    "apex.support.image_labels",
+    "apex.support.images",
 )
-val APEX_ACTIONS: Set<String> = setOf("apex.contrast_toggle", "apex.theme_cycle")
+val APEX_ACTIONS: Set<String> = setOf("apex.theme.toggle_contrast", "apex.theme.cycle")
 
 sealed interface Value {
     data class IntValue(val value: Long) : Value
@@ -1134,39 +1134,39 @@ private fun evalCall(name: String, args: List<Value>): Value {
                 cells[index]
             })
         }
-        "apex.canvas_event" -> {
+        "apex.canvas.event" -> {
             arity(0)
             HostCanvas.eventValue()
         }
-        "apex.canvas_size" -> {
+        "apex.canvas.size" -> {
             arity(0)
             HostCanvas.sizeValue()
         }
-        "apex.support_images" -> {
+        "apex.support.images" -> {
             arity(0)
             Value.ListValue(SupportResources.paths().map { Value.TextValue(it) })
         }
-        "apex.support_image_labels" -> {
+        "apex.support.image_labels" -> {
             arity(0)
             Value.ListValue(SupportResources.labels().map { Value.TextValue(it) })
         }
-        "apex.pick_image" -> {
+        "apex.image.pick" -> {
             arity(0)
             HostFilePicker.request += 1
             Value.TextValue("")
         }
-        "apex.picked_image_path" -> {
+        "apex.image.picked_path" -> {
             arity(0)
             Value.TextValue(HostFilePicker.pickedPath)
         }
-        "apex.camera_capture" -> {
+        "apex.camera.capture" -> {
             arity(0)
             Value.BoolValue(HostCamera.captureStill())
         }
-        "apex.decode_qr_image" -> {
+        "apex.image.decode_qr" -> {
             arity(1)
             val path = expectText(args[0])
-            if (path.isEmpty()) throw ApexError("apex.decode_qr_image needs a non-empty image path")
+            if (path.isEmpty()) throw ApexError("apex.image.decode_qr needs a non-empty image path")
             val bitmap = android.graphics.BitmapFactory.decodeFile(path)
                 ?: throw ApexError("Could not read image: $path")
             val width = bitmap.width
@@ -1182,27 +1182,27 @@ private fun evalCall(name: String, args: List<Value>): Value {
             }
             Value.TextValue(text)
         }
-        "apex.lan_send" -> {
+        "apex.lan.send" -> {
             arity(1)
             Value.BoolValue(HostLan.send(expectText(args[0])))
         }
-        "apex.lan_profile_name" -> {
+        "apex.lan.profile_name" -> {
             arity(0)
             Value.TextValue(HostLan.profileName())
         }
-        "apex.lan_profile_set" -> {
+        "apex.lan.profile_set" -> {
             arity(1)
             Value.BoolValue(HostLan.saveProfileName(expectText(args[0])))
         }
-        "apex.open_url" -> {
+        "apex.browser.open_url" -> {
             arity(1)
             Value.BoolValue(HostUrlOpener.open(expectText(args[0])))
         }
-        "apex.fetch_feed" -> {
+        "apex.feed.fetch" -> {
             arity(1)
             FeedHost.fetchValue(expectText(args[0]))
         }
-        "apex.image_info" -> {
+        "apex.image.info" -> {
             arity(1)
             val path = expectText(args[0])
             val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -1218,11 +1218,11 @@ private fun evalCall(name: String, args: List<Value>): Value {
                 Value.IntValue(bytes),
             ))
         }
-        "apex.sqlite_query" -> {
+        "apex.sqlite.query" -> {
             arity(2)
             Value.ListValue(SqliteHost.query(expectText(args[0]), expectList(args[1])).map { Value.ListValue(it) })
         }
-        "apex.sqlite_exec" -> {
+        "apex.sqlite.exec" -> {
             arity(2)
             Value.IntValue(SqliteHost.execute(expectText(args[0]), expectList(args[1])))
         }

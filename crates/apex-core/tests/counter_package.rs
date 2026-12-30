@@ -36,8 +36,8 @@ fn counter_layout_references_known_actions() {
     assert_eq!(
         app.layout.referenced_actions(),
         vec![
-            "apex.theme_cycle",
-            "apex.contrast_toggle",
+            "apex.theme.cycle",
+            "apex.theme.toggle_contrast",
             "decrement",
             "reset",
             "increment"

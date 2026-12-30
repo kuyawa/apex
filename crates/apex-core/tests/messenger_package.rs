@@ -44,14 +44,14 @@ fn messenger_is_a_local_network_home_room_with_a_lan_node() {
     fn has_theme_icon(node: &LayoutNode) -> bool {
         node.kind == LayoutKind::Button
             && node.icon.as_deref() == Some("theme")
-            && node.action.as_deref() == Some("apex.theme_cycle")
+            && node.action.as_deref() == Some("apex.theme.cycle")
             || node.children.iter().any(has_theme_icon)
     }
     assert!(has_theme_icon(&app.layout), "Messenger theme icon button");
     assert!(
         app.layout
             .referenced_actions()
-            .contains(&"apex.contrast_toggle")
+            .contains(&"apex.theme.toggle_contrast")
     );
     let chat = find_chat(&app.layout).expect("Messenger chat node");
     assert_eq!(chat.bind.as_deref(), Some("messages"));

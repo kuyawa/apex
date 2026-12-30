@@ -224,7 +224,7 @@ libraries with manifest-declared exports and capabilities. See
 
 An APX may bundle PNG/JPEG/WebP files under `support/`. At load the host copies
 only those app-owned images to a scoped cache and exposes sorted paths/labels via
-`apex.support_images()` and `apex.support_image_labels()`; this does not require the
+`apex.support.images()` and `apex.support.image_labels()`; this does not require the
 `files` grant. A new `thumbnails` layout node binds the path list
 (`bindings`), an integer `select` index, and an `onselect` action. The Gallery
 app uses these for its bundled sample strip; see [Gallery](gallery.md).
@@ -234,14 +234,14 @@ app uses these for its bundled sample strip; see [Gallery](gallery.md).
 
 A `camera` layout node has `facing` (`front` / `back`), `mode` (`photo` /
 `qr`), optional `bind` text and `action`. In QR mode the host writes the
-decoded text to `bind` and calls `action`. In photo mode `apex.camera_capture()`
+decoded text to `bind` and calls `action`. In photo mode `apex.camera.capture()`
 returns whether an asynchronous capture started; on completion the host writes
-the JPEG path to the node's `bind` and calls its `action`. `apex.camera_capture`
+the JPEG path to the node's `bind` and calls its `action`. `apex.camera.capture`
 returns false on a host without capture support (today the macOS host).
 
-`apex.decode_qr_image(path)` returns the text payload or an empty string when no
+`apex.image.decode_qr(path)` returns the text payload or an empty string when no
 QR is found. It backs both the picker fallback and the bundled sample.
-`apex.open_url(text)` returns whether it opened the system browser; only explicit
+`apex.browser.open_url(text)` returns whether it opened the system browser; only explicit
 `http` and `https` URLs are accepted. See [Selfie Booth](selfie-booth.md) and
 [QR Scanner](qr-scanner.md).
 
@@ -252,7 +252,7 @@ QR is found. It backs both the picker fallback and the bundled sample.
 joins a host-owned LAN room while the node is in the visible scene. There is no
 account or URL; hiding the node leaves the room. The host writes the two text
 lists plus the parallel boolean `mine` list and calls the action when anything
-changes. `apex.lan_send(text)` returns whether a message was queued; the host uses
+changes. `apex.lan.send(text)` returns whether a message was queued; the host uses
 multicast plus unicast to known peers, deduped by message id, and never queues
 messages for offline devices.
 
@@ -261,8 +261,8 @@ renders a full-height bubble timeline: the checked boolean selects right-aligned
 violet outgoing bubbles; false renders a left-aligned incoming bubble. A screen
 can opt into a fixed footer and independently scrolling message area with
 `screen { fill "true" ... }` (an optional header and footer are pinned; `chat`
-and `webview` take the remaining height). `apex.lan_profile_name()` reads the saved Messenger display name
-and `apex.lan_profile_set(text)` saves a 1–32 character name. This is a file /
+and `webview` take the remaining height). `apex.lan.profile_name()` reads the saved Messenger display name
+and `apex.lan.profile_set(text)` saves a 1–32 character name. This is a file /
 shared-preferences profile used for presence, not an account API. See
 [Messenger](messenger.md).
 
@@ -271,8 +271,8 @@ reserved button actions and the optional icon artwork; the app chooses the
 buttons, format, and layout. There is no host Appearance bar and no
 `appearance` layout node.
 
-`button "Theme" { action "apex.theme_cycle" icon "theme" format "theme_icon" }`
-cycles System → Light → Dark → System. `action "apex.contrast_toggle"` toggles high
+`button "Theme" { action "apex.theme.cycle" icon "theme" format "theme_icon" }`
+cycles System → Light → Dark → System. `action "apex.theme.toggle_contrast"` toggles high
 contrast. `icon "theme"` draws the current System monitor, sun, or moon; `icon
 "contrast"` draws the on/off contrast icon. Icon buttons are square and use the
 button's text as their accessible name. The theme preference remains per-app
@@ -285,12 +285,12 @@ Example:
 row {
     nowrap "true"
     button "Theme" {
-        action "apex.theme_cycle"
+        action "apex.theme.cycle"
         icon "theme"
         format "theme_icon"
     }
     button "High contrast" {
-        action "apex.contrast_toggle"
+        action "apex.theme.toggle_contrast"
         icon "contrast"
         format "theme_icon"
     }
@@ -311,8 +311,8 @@ frame command list and an event action:
 `canvas "Tetris" { bind "frame" action "canvas_event" tick "ticking" back_when "help_on" }`
 
 The host replays generic `rect`, `line`, `arc`, `polygon` and `text` commands.
-`apex.canvas_size()` returns `[w,h]` in logical points;
-`apex.canvas_event()` returns `ready`, `resize`, `[tap,x,y]`, `[key,name]`,
+`apex.canvas.size()` returns `[w,h]` in logical points;
+`apex.canvas.event()` returns `ready`, `resize`, `[tap,x,y]`, `[key,name]`,
 `[tick,dt_ms]` or `back`. A `tick` state variable enables the timer; `back_when`
 is a boolean state gate for Android system Back. No game or control semantics
 live in the host. The contract is specified in [Canvas](canvas.md), and
@@ -325,7 +325,7 @@ control flow is still `if` + `else`.
 
 ## Feed fetch builtin (2026-12-30)
 
-`apex.fetch_feed(url)` is the host fetch/parse function used by Feed Reader. It
+`apex.feed.fetch(url)` is the host fetch/parse function used by Feed Reader. It
 requires the `internet` capability granted for this run. It only accepts HTTPS
 URLs, uses a 20-second timeout and a 2 MB response limit, and parses RSS 2.0 or
 Atom into a five-item list: `[status, titles, dates, links, summaries]`. The
@@ -333,7 +333,7 @@ four article lists are aligned text lists; empty results and fetch errors yield
 the same shape with empty lists and an explanatory `status`.
 
 The app uses `column(result, i)` or `get(result, i)` to place the lists into
-state. `apex.open_url(text)` remains the explicit browser-open function for an
+state. `apex.browser.open_url(text)` remains the explicit browser-open function for an
 article link. Feed Reader's three URLs are constants in its script; there is no
 add-source API. See [Feed Reader](feed-reader.md).
 

@@ -11,7 +11,7 @@ state {
 
 action "take_photo" {
     if showing_camera {
-        if apex.camera_capture() {
+        if apex.camera.capture() {
             can_capture = false
             message = "Capturing your selfie…"
         } else {

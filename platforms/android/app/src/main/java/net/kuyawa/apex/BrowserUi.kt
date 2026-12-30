@@ -1442,8 +1442,8 @@ private fun RenderNode(
             val appearance = LocalAppearanceControls.current
             val onClick: () -> Unit = {
                 when (node.action) {
-                    "apex.theme_cycle" -> appearance?.onPreferenceChange(nextThemePreference(appearance.preference))
-                    "apex.contrast_toggle" -> appearance?.onHighContrastChange(!appearance.highContrast)
+                    "apex.theme.cycle" -> appearance?.onPreferenceChange(nextThemePreference(appearance.preference))
+                    "apex.theme.toggle_contrast" -> appearance?.onHighContrastChange(!appearance.highContrast)
                     else -> node.action?.let { runAction(runtime, it, onChanged, onError) }
                 }
             }

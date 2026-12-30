@@ -12,66 +12,66 @@ here as guidance. See [AppScript](AppScript.md) for the language and examples.
 
 | Name | Arguments | Returns | Permission | Effect |
 |---|---|---|---|---|
-| `apex.canvas_event()` | — | text or list | — | Reads the most recent canvas event. |
-| `apex.canvas_size()` | — | [width, height] | — | Reads the last measured canvas size in logical points. |
-| `apex.camera_capture()` | — | bool | camera | Starts an asynchronous still capture and returns whether it started. |
-| `apex.decode_qr_image()` | text image path | text | files | Decodes a QR image from the path, returning empty text when no QR is found. |
-| `apex.fetch_feed()` | text HTTPS URL | [status, titles, dates, links, summaries] | internet | Fetches and parses an HTTPS RSS or Atom feed asynchronously through the host. |
-| `apex.image_info()` | text image path | [name, width, height, bytes] | files | Reads image dimensions and file metadata. |
-| `apex.lan_profile_name()` | — | text | local_network | Reads the saved local-network display name. |
-| `apex.lan_profile_set()` | text display name | bool | local_network | Saves a 1–32 character local-network display name. |
-| `apex.lan_send()` | text message | bool | local_network | Queues a message for peers in the current LAN room. |
-| `apex.open_url()` | text URL | bool | — | Opens an explicit http or https URL in the system browser. |
-| `apex.pick_image()` | — | text | files | Opens the system image picker and returns the selected path, or empty text. |
-| `apex.picked_image_path()` | — | text | files | Reads the path selected by the most recent system image picker (the asynchronous Android flow). |
-| `apex.sqlite_exec()` | text SQL, list params | int | storage | Executes SQL against app-private SQLite storage and returns the changed row count. |
-| `apex.sqlite_query()` | text SQL, list params | list of rows | storage | Queries app-private SQLite storage and returns rows of text values. |
-| `apex.support_image_labels()` | — | list of text | — | Reads the labels for app-bundled support images. |
-| `apex.support_images()` | — | list of text | — | Reads sorted paths for app-bundled support images. |
+| `apex.canvas.event()` | — | text or list | — | Reads the most recent canvas event. |
+| `apex.canvas.size()` | — | [width, height] | — | Reads the last measured canvas size in logical points. |
+| `apex.camera.capture()` | — | bool | camera | Starts an asynchronous still capture and returns whether it started. |
+| `apex.image.decode_qr()` | text image path | text | files | Decodes a QR image from the path, returning empty text when no QR is found. |
+| `apex.feed.fetch()` | text HTTPS URL | [status, titles, dates, links, summaries] | internet | Fetches and parses an HTTPS RSS or Atom feed asynchronously through the host. |
+| `apex.image.info()` | text image path | [name, width, height, bytes] | files | Reads image dimensions and file metadata. |
+| `apex.lan.profile_name()` | — | text | local_network | Reads the saved local-network display name. |
+| `apex.lan.profile_set()` | text display name | bool | local_network | Saves a 1–32 character local-network display name. |
+| `apex.lan.send()` | text message | bool | local_network | Queues a message for peers in the current LAN room. |
+| `apex.browser.open_url()` | text URL | bool | — | Opens an explicit http or https URL in the system browser. |
+| `apex.image.pick()` | — | text | files | Opens the system image picker and returns the selected path, or empty text. |
+| `apex.image.picked_path()` | — | text | files | Reads the path selected by the most recent system image picker (the asynchronous Android flow). |
+| `apex.sqlite.exec()` | text SQL, list params | int | storage | Executes SQL against app-private SQLite storage and returns the changed row count. |
+| `apex.sqlite.query()` | text SQL, list params | list of rows | storage | Queries app-private SQLite storage and returns rows of text values. |
+| `apex.support.image_labels()` | — | list of text | — | Reads the labels for app-bundled support images. |
+| `apex.support.images()` | — | list of text | — | Reads sorted paths for app-bundled support images. |
 
 ### Examples
 
-`apex.canvas_event` — `event = apex.canvas_event()`
+`apex.canvas.event` — `event = apex.canvas.event()`
 
-`apex.canvas_size` — `size = apex.canvas_size()`
+`apex.canvas.size` — `size = apex.canvas.size()`
 
-`apex.camera_capture` — `started = apex.camera_capture()`
+`apex.camera.capture` — `started = apex.camera.capture()`
 
-`apex.decode_qr_image` — `payload = apex.decode_qr_image(path)`
+`apex.image.decode_qr` — `payload = apex.image.decode_qr(path)`
 
-`apex.fetch_feed` — `feed = apex.fetch_feed(url)`
+`apex.feed.fetch` — `feed = apex.feed.fetch(url)`
 
-`apex.image_info` — `info = apex.image_info(path)`
+`apex.image.info` — `info = apex.image.info(path)`
 
-`apex.lan_profile_name` — `name = apex.lan_profile_name()`
+`apex.lan.profile_name` — `name = apex.lan.profile_name()`
 
-`apex.lan_profile_set` — `saved = apex.lan_profile_set(name)`
+`apex.lan.profile_set` — `saved = apex.lan.profile_set(name)`
 
-`apex.lan_send` — `queued = apex.lan_send(message)`
+`apex.lan.send` — `queued = apex.lan.send(message)`
 
-`apex.open_url` — `opened = apex.open_url(url)`
+`apex.browser.open_url` — `opened = apex.browser.open_url(url)`
 
-`apex.pick_image` — `path = apex.pick_image()`
+`apex.image.pick` — `path = apex.image.pick()`
 
-`apex.picked_image_path` — `path = apex.picked_image_path()`
+`apex.image.picked_path` — `path = apex.image.picked_path()`
 
-`apex.sqlite_exec` — `changed = apex.sqlite_exec(sql, params)`
+`apex.sqlite.exec` — `changed = apex.sqlite.exec(sql, params)`
 
-`apex.sqlite_query` — `rows = apex.sqlite_query(sql, params)`
+`apex.sqlite.query` — `rows = apex.sqlite.query(sql, params)`
 
-`apex.support_image_labels` — `labels = apex.support_image_labels()`
+`apex.support.image_labels` — `labels = apex.support.image_labels()`
 
-`apex.support_images` — `paths = apex.support_images()`
+`apex.support.images` — `paths = apex.support.images()`
 
 ## Button actions
 
 | Name | Permission | Effect |
 |---|---|---|
-| `apex.theme_cycle` | — | Cycles the app theme preference: System → Light → Dark → System. |
-| `apex.contrast_toggle` | — | Toggles the shared high-contrast setting. |
+| `apex.theme.cycle` | — | Cycles the app theme preference: System → Light → Dark → System. |
+| `apex.theme.toggle_contrast` | — | Toggles the shared high-contrast setting. |
 
 ### Examples
 
-`apex.theme_cycle` — `button "Theme" { action "apex.theme_cycle" icon "theme" format "theme_icon" }`
+`apex.theme.cycle` — `button "Theme" { action "apex.theme.cycle" icon "theme" format "theme_icon" }`
 
-`apex.contrast_toggle` — `button "High contrast" { action "apex.contrast_toggle" icon "contrast" format "theme_icon" }`
+`apex.theme.toggle_contrast` — `button "High contrast" { action "apex.theme.toggle_contrast" icon "contrast" format "theme_icon" }`

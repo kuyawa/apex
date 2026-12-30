@@ -29,7 +29,7 @@ All of that lives in `script.aps`: the 10×20 board, 7 pieces and rotations,
 collision/kicks, line clear and scoring, level timing, ghost position, the
 tap-zone mapping, keyboard handling, help state, and **every visible item**.
 `script.aps` builds `frame` as generic commands (`rect`, `line`, `arc`, `text`)
-and handles the events from `apex.canvas_event()`.
+and handles the events from `apex.canvas.event()`.
 
 The `format.apf` page background is the only host layout colour; the Canvas
 paints its own full page frame. It is a literal-color, non-themed page, so no
@@ -41,7 +41,7 @@ vertically with the drawn **?** help icon. The help icon scales with the header
 so it is comfortably sized on both desktop and high-density mobile.
 
 The layout is responsive: the board is a 10×20 2:5 rectangle sized from
-`apex.canvas_size()`, with only a header above it. There is no bottom control row
+`apex.canvas.size()`, with only a header above it. There is no bottom control row
 or bottom label — the board consumes the freed height. Mac's window is 560×800
 points; Android uses the full safe area in dp, mapped to physical pixels by the
 generic renderer.

@@ -25,7 +25,7 @@ The list shows only headlines; the date remains in the reader metadata. There is
 no add-feed, import, edit, or search field.
 
 The app uses the shared `internet` capability and AppScript's
-`apex.fetch_feed(url)` builtin. The macOS and Android hosts both enforce the
+`apex.feed.fetch(url)` builtin. The macOS and Android hosts both enforce the
 permission, HTTPS-only fetch, timeout and size limits, and parse RSS/Atom into
 aligned title/date/link/summary lists. A source that is unavailable produces a
 visible status and an empty list, not a crash. Each source button selects and

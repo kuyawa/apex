@@ -551,8 +551,8 @@ class ApexCoreTest {
         val chat = nodes.first { it.kind == LayoutKind.CHAT }
         assertEquals("messages", chat.bind)
         assertEquals("mine", chat.checked)
-        assertEquals(1, nodes.count { it.icon == "theme" && it.action == "apex.theme_cycle" })
-        assertEquals(1, nodes.count { it.icon == "contrast" && it.action == "apex.contrast_toggle" })
+        assertEquals(1, nodes.count { it.icon == "theme" && it.action == "apex.theme.cycle" })
+        assertEquals(1, nodes.count { it.icon == "contrast" && it.action == "apex.theme.toggle_contrast" })
         val appName = app.root.children.first { it.kind == LayoutKind.SCENE && it.text == "name" }
         assertTrue(appName.showWhen == "showing_name")
         val chatScene = app.root.children.first { it.kind == LayoutKind.SCENE && it.text == "chat" }
@@ -664,6 +664,7 @@ class ApexCoreTest {
         val names = Regex("""name"\s*:\s*"(apex\.[^"]+)"""").findAll(raw)
             .map { it.groupValues[1] }.toSet()
         assertEquals(APEX_FUNCTIONS + APEX_ACTIONS, names)
+        assertTrue((APEX_FUNCTIONS + APEX_ACTIONS).all { it.count { c -> c == '.' } >= 2 })
         val stateError = runCatching { parseScript("state { apex.foo = 1 }") }
             .exceptionOrNull()?.message.orEmpty()
         assertTrue(stateError, stateError.contains("reserved `apex.`"))
@@ -671,7 +672,7 @@ class ApexCoreTest {
             parseScript("state { x = 1 } action \"apex.custom\" { x = 2 }")
         }.exceptionOrNull()?.message.orEmpty()
         assertTrue(actionError, actionError.contains("reserved `apex.`"))
-        assertEquals("apex.fetch_feed", apexSuggestion("apex.fetchfeed"))
+        assertEquals("apex.feed.fetch", apexSuggestion("apex.feed.fetchh"))
     }
 
     @Test

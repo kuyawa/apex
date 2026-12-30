@@ -1,11 +1,11 @@
 # Gallery: bundled sample thumbnails, a selected preview, and a photo picker.
 # State initializers read the app's own `support/` images (not user files).
 state {
-    photo_paths = apex.support_images()
-    photo_labels = apex.support_image_labels()
+    photo_paths = apex.support.images()
+    photo_labels = apex.support.image_labels()
     selected = 0
     image_path = get(photo_paths, 0)
-    info = apex.image_info(image_path)
+    info = apex.image.info(image_path)
     image_meta = join(["FILE", get(info, 0), "·", get(info, 1), "×", get(info, 2), "·", get(info, 3), "bytes"], "  ")
     picked_path = ""
     message = "Bundled samples are ready. Pick a thumbnail or add a photo."
@@ -15,7 +15,7 @@ action "select_photo" {
     if selected >= 0 {
         if selected < len(photo_paths) {
             image_path = get(photo_paths, selected)
-            info = apex.image_info(image_path)
+            info = apex.image.info(image_path)
             image_meta = join(["FILE", get(info, 0), "·", get(info, 1), "×", get(info, 2), "·", get(info, 3), "bytes"], "  ")
             message = "Previewing the selected thumbnail."
         }
@@ -23,9 +23,9 @@ action "select_photo" {
 }
 
 action "pick_photo" {
-    picked_path = apex.pick_image()
+    picked_path = apex.image.pick()
     if picked_path != "" {
-        info = apex.image_info(picked_path)
+        info = apex.image.info(picked_path)
         photo_paths = append(photo_paths, picked_path)
         photo_labels = append(photo_labels, get(info, 0))
         selected = len(photo_paths) - 1
@@ -40,9 +40,9 @@ action "pick_photo" {
 # On Android the system picker is asynchronous; the host calls this action
 # with the picked image path after the user selects a file.
 action "image_picked" {
-    picked_path = apex.picked_image_path()
+    picked_path = apex.image.picked_path()
     if picked_path != "" {
-        info = apex.image_info(picked_path)
+        info = apex.image.info(picked_path)
         photo_paths = append(photo_paths, picked_path)
         photo_labels = append(photo_labels, get(info, 0))
         selected = len(photo_paths) - 1

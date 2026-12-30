@@ -43,7 +43,7 @@ state {
     table_disabled = [false, false, true]
     guard = "Guard: unchanged after invalid index"
 
-    photo_paths = apex.support_images()
+    photo_paths = apex.support.images()
     photo_selected = 0
     photo_path = get(photo_paths, 0)
     photo_disabled = [false, true, false, false]

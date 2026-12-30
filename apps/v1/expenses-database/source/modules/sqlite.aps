@@ -2,9 +2,9 @@
 state {}
 
 function "sqlite_exec" (sql, params) {
-    result = apex.sqlite_exec(sql, params)
+    result = apex.sqlite.exec(sql, params)
 }
 
 function "sqlite_query" (sql, params) {
-    result = apex.sqlite_query(sql, params)
+    result = apex.sqlite.query(sql, params)
 }

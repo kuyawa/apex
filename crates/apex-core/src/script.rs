@@ -7,25 +7,25 @@ use crate::lexer::{Cursor, Token, TokenKind, lex};
 /// Canonical AppScript-facing host APIs. Keep this list in sync with
 /// docs/apex-api.json and the Kotlin interpreter.
 pub const APEX_FUNCTIONS: &[&str] = &[
-    "apex.canvas_event",
-    "apex.canvas_size",
-    "apex.camera_capture",
-    "apex.decode_qr_image",
-    "apex.fetch_feed",
-    "apex.image_info",
-    "apex.lan_profile_name",
-    "apex.lan_profile_set",
-    "apex.lan_send",
-    "apex.open_url",
-    "apex.pick_image",
-    "apex.picked_image_path",
-    "apex.sqlite_exec",
-    "apex.sqlite_query",
-    "apex.support_image_labels",
-    "apex.support_images",
+    "apex.canvas.event",
+    "apex.canvas.size",
+    "apex.camera.capture",
+    "apex.image.decode_qr",
+    "apex.feed.fetch",
+    "apex.image.info",
+    "apex.lan.profile_name",
+    "apex.lan.profile_set",
+    "apex.lan.send",
+    "apex.browser.open_url",
+    "apex.image.pick",
+    "apex.image.picked_path",
+    "apex.sqlite.exec",
+    "apex.sqlite.query",
+    "apex.support.image_labels",
+    "apex.support.images",
 ];
 /// Reserved action names handled by AppView itself.
-pub const APEX_ACTIONS: &[&str] = &["apex.contrast_toggle", "apex.theme_cycle"];
+pub const APEX_ACTIONS: &[&str] = &["apex.theme.toggle_contrast", "apex.theme.cycle"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Value {
@@ -616,25 +616,25 @@ fn eval_call(name: &str, args: &[Value]) -> Result<Value> {
             }
             Ok(Value::List(result))
         }
-        "apex.canvas_event" => {
+        "apex.canvas.event" => {
             if !args.is_empty() {
                 bail!(
-                    "`apex.canvas_event` expects 0 arguments, got {}",
+                    "`apex.canvas.event` expects 0 arguments, got {}",
                     args.len()
                 );
             }
             Ok(crate::canvas::event())
         }
-        "apex.canvas_size" => {
+        "apex.canvas.size" => {
             if !args.is_empty() {
-                bail!("`apex.canvas_size` expects 0 arguments, got {}", args.len());
+                bail!("`apex.canvas.size` expects 0 arguments, got {}", args.len());
             }
             Ok(crate::canvas::size())
         }
-        "apex.support_images" => {
+        "apex.support.images" => {
             if !args.is_empty() {
                 bail!(
-                    "`apex.support_images` expects 0 arguments, got {}",
+                    "`apex.support.images` expects 0 arguments, got {}",
                     args.len()
                 );
             }
@@ -646,10 +646,10 @@ fn eval_call(name: &str, args: &[Value]) -> Result<Value> {
                     .collect(),
             ))
         }
-        "apex.support_image_labels" => {
+        "apex.support.image_labels" => {
             if !args.is_empty() {
                 bail!(
-                    "`apex.support_image_labels` expects 0 arguments, got {}",
+                    "`apex.support.image_labels` expects 0 arguments, got {}",
                     args.len()
                 );
             }
@@ -660,115 +660,121 @@ fn eval_call(name: &str, args: &[Value]) -> Result<Value> {
                     .collect(),
             ))
         }
-        "apex.pick_image" => {
+        "apex.image.pick" => {
             if !args.is_empty() {
-                bail!("`apex.pick_image` expects 0 arguments, got {}", args.len());
+                bail!("`apex.image.pick` expects 0 arguments, got {}", args.len());
             }
             let selected =
                 crate::file_picker::pick_image().context("opening the system image picker")?;
             Ok(Value::Text(selected.unwrap_or_default()))
         }
-        "apex.picked_image_path" => {
+        "apex.image.picked_path" => {
             if !args.is_empty() {
                 bail!(
-                    "`apex.picked_image_path` expects 0 arguments, got {}",
+                    "`apex.image.picked_path` expects 0 arguments, got {}",
                     args.len()
                 );
             }
             Ok(Value::Text(crate::file_picker::picked_image_path()))
         }
-        "apex.camera_capture" => {
+        "apex.camera.capture" => {
             if !args.is_empty() {
                 bail!(
-                    "`apex.camera_capture` expects 0 arguments, got {}",
+                    "`apex.camera.capture` expects 0 arguments, got {}",
                     args.len()
                 );
             }
             Ok(Value::Bool(crate::camera::capture_still()?.is_some()))
         }
-        "apex.decode_qr_image" => {
+        "apex.image.decode_qr" => {
             if args.len() != 1 {
                 bail!(
-                    "`apex.decode_qr_image` expects 1 argument, got {}",
+                    "`apex.image.decode_qr` expects 1 argument, got {}",
                     args.len()
                 );
             }
             let path = match &args[0] {
                 Value::Text(path) if !path.is_empty() => path,
-                _ => bail!("`apex.decode_qr_image` needs a non-empty image path"),
+                _ => bail!("`apex.image.decode_qr` needs a non-empty image path"),
             };
             Ok(Value::Text(
                 crate::camera::decode_qr_file(path).unwrap_or_default(),
             ))
         }
-        "apex.lan_send" => {
+        "apex.lan.send" => {
             if args.len() != 1 {
-                bail!("`apex.lan_send` expects 1 argument, got {}", args.len());
+                bail!("`apex.lan.send` expects 1 argument, got {}", args.len());
             }
             let text = match &args[0] {
                 Value::Text(text) => text,
                 other => bail!(
-                    "`apex.lan_send` message must be text, got {}",
+                    "`apex.lan.send` message must be text, got {}",
                     other.type_name()
                 ),
             };
             Ok(Value::Bool(crate::lan::send_message(text)))
         }
-        "apex.lan_profile_name" => {
+        "apex.lan.profile_name" => {
             if !args.is_empty() {
                 bail!(
-                    "`apex.lan_profile_name` expects 0 arguments, got {}",
+                    "`apex.lan.profile_name` expects 0 arguments, got {}",
                     args.len()
                 );
             }
             Ok(Value::Text(crate::lan::profile_name()))
         }
-        "apex.lan_profile_set" => {
+        "apex.lan.profile_set" => {
             if args.len() != 1 {
                 bail!(
-                    "`apex.lan_profile_set` expects 1 argument, got {}",
+                    "`apex.lan.profile_set` expects 1 argument, got {}",
                     args.len()
                 );
             }
             let text = match &args[0] {
                 Value::Text(text) => text,
                 other => bail!(
-                    "`apex.lan_profile_set` name must be text, got {}",
+                    "`apex.lan.profile_set` name must be text, got {}",
                     other.type_name()
                 ),
             };
             Ok(Value::Bool(crate::lan::save_profile_name(text)))
         }
-        "apex.open_url" => {
+        "apex.browser.open_url" => {
             if args.len() != 1 {
-                bail!("`apex.open_url` expects 1 argument, got {}", args.len());
+                bail!(
+                    "`apex.browser.open_url` expects 1 argument, got {}",
+                    args.len()
+                );
             }
             let text = match &args[0] {
                 Value::Text(text) => text,
-                other => bail!("`apex.open_url` expects text, got {}", other.type_name()),
+                other => bail!(
+                    "`apex.browser.open_url` expects text, got {}",
+                    other.type_name()
+                ),
             };
             Ok(Value::Bool(crate::camera::open_browser(text)?))
         }
 
-        "apex.fetch_feed" => {
+        "apex.feed.fetch" => {
             if args.len() != 1 {
-                bail!("`apex.fetch_feed` expects 1 argument, got {}", args.len());
+                bail!("`apex.feed.fetch` expects 1 argument, got {}", args.len());
             }
             let url = match &args[0] {
                 Value::Text(url) if !url.is_empty() => url,
-                _ => bail!("`apex.fetch_feed` needs a non-empty URL"),
+                _ => bail!("`apex.feed.fetch` needs a non-empty URL"),
             };
             Ok(crate::feeds::fetch_for_script(url))
         }
 
-        "apex.image_info" => {
+        "apex.image.info" => {
             if args.len() != 1 {
-                bail!("`apex.image_info` expects 1 argument, got {}", args.len());
+                bail!("`apex.image.info` expects 1 argument, got {}", args.len());
             }
             let path = match &args[0] {
                 Value::Text(path) => path,
                 other => bail!(
-                    "`apex.image_info` path must be text, got {}",
+                    "`apex.image.info` path must be text, got {}",
                     other.type_name()
                 ),
             };
@@ -786,37 +792,37 @@ fn eval_call(name: &str, args: &[Value]) -> Result<Value> {
                 Value::Int(size as i64),
             ]))
         }
-        "apex.sqlite_query" => {
+        "apex.sqlite.query" => {
             if args.len() != 2 {
                 bail!(
-                    "`apex.sqlite_query` expects 2 arguments, got {}",
+                    "`apex.sqlite.query` expects 2 arguments, got {}",
                     args.len()
                 );
             }
             let sql = match &args[0] {
                 Value::Text(sql) => sql,
                 other => bail!(
-                    "`apex.sqlite_query` SQL must be text, got {}",
+                    "`apex.sqlite.query` SQL must be text, got {}",
                     other.type_name()
                 ),
             };
-            let params = expect_list(&args[1], "`apex.sqlite_query` params")?;
+            let params = expect_list(&args[1], "`apex.sqlite.query` params")?;
             let rows = crate::sqlite_storage::query(sql, params)
                 .context("querying app-private SQLite storage")?;
             Ok(Value::List(rows.into_iter().map(Value::List).collect()))
         }
-        "apex.sqlite_exec" => {
+        "apex.sqlite.exec" => {
             if args.len() != 2 {
-                bail!("`apex.sqlite_exec` expects 2 arguments, got {}", args.len());
+                bail!("`apex.sqlite.exec` expects 2 arguments, got {}", args.len());
             }
             let sql = match &args[0] {
                 Value::Text(sql) => sql,
                 other => bail!(
-                    "`apex.sqlite_exec` SQL must be text, got {}",
+                    "`apex.sqlite.exec` SQL must be text, got {}",
                     other.type_name()
                 ),
             };
-            let params = expect_list(&args[1], "`apex.sqlite_exec` params")?;
+            let params = expect_list(&args[1], "`apex.sqlite.exec` params")?;
             let changed = crate::sqlite_storage::execute(sql, params)
                 .context("executing app-private SQLite statement")?;
             Ok(Value::Int(changed))
@@ -1817,6 +1823,16 @@ mod apex_api_tests {
         expected_actions.sort();
         assert_eq!(functions, expected_functions);
         assert_eq!(actions, expected_actions);
+        assert!(
+            APEX_FUNCTIONS
+                .iter()
+                .all(|name| name.matches('.').count() >= 2)
+        );
+        assert!(
+            APEX_ACTIONS
+                .iter()
+                .all(|name| name.matches('.').count() >= 2)
+        );
     }
 
     #[test]
@@ -1829,9 +1845,9 @@ mod apex_api_tests {
             .unwrap_err()
             .to_string();
         assert!(action.contains("reserved `apex.`"), "{action}");
-        assert_eq!(apex_suggestion("apex.fetchfeed"), Some("apex.fetch_feed"));
-        let script = Script::parse(r#"state { value = apex.fetchfeed("x") }"#).unwrap();
+        assert_eq!(apex_suggestion("apex.feed.fetchh"), Some("apex.feed.fetch"));
+        let script = Script::parse(r#"state { value = apex.feed.fetchh("x") }"#).unwrap();
         let error = format!("{:#}", Runtime::from_script(Some(&script)).unwrap_err());
-        assert!(error.contains("did you mean `apex.fetch_feed`?"), "{error}");
+        assert!(error.contains("did you mean `apex.feed.fetch`?"), "{error}");
     }
 }

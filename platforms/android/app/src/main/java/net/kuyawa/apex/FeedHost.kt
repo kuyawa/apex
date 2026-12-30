@@ -23,7 +23,7 @@ data class FeedArticle(
     val link: String,
 )
 
-/** Internet-gated RSS/Atom fetching for AppScript's `apex.fetch_feed` builtin. */
+/** Internet-gated RSS/Atom fetching for AppScript's `apex.feed.fetch` builtin. */
 object FeedHost {
     @Volatile
     var internetGranted: Boolean = false

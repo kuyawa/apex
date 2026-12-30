@@ -271,7 +271,7 @@ node. It keeps its priority badge/cycle, mark-done/toggle, and delete actions.
 
 - Theme and contrast UI is app-authored chrome. No host Appearance bar is
   inserted; an app places ordinary `button` nodes with `icon "theme"` /
-  `icon "contrast"` and the reserved `apex.theme_cycle` / `apex.contrast_toggle`
+  `icon "contrast"` and the reserved `apex.theme.cycle` / `apex.theme.toggle_contrast`
   actions where it wants them. AppView supplies the control state, artwork,
   and action dispatch.
 - `System` is the default. Choosing a mode changes the resolved palette in

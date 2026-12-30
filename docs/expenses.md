@@ -32,8 +32,8 @@ expresses this per column with `align "left|left|left|right"`.
 exports are wrappers over hidden host primitives:
 
 ```
-function "sqlite_query" (sql, params) { result = apex.sqlite_query(sql, params) }
-function "sqlite_exec"  (sql, params) { result = apex.sqlite_exec(sql, params) }
+function "sqlite_query" (sql, params) { result = apex.sqlite.query(sql, params) }
+function "sqlite_exec"  (sql, params) { result = apex.sqlite.exec(sql, params) }
 ```
 
 - Modules are bundled inside the APX; there is no registry or remote install.
@@ -47,8 +47,8 @@ AppScript gained the minimal pieces this needs: top-level `import "name"`,
 `function "name" (params) { ... }`, callable user/module functions, and a
 `result` variable as the function return value. Functions execute with a copy
 of state plus their parameters; mutations to that copy are not app-state
-mutations. The host primitives are `apex.sqlite_query(sql, params)` returning rows
-of AppScript values and `apex.sqlite_exec(sql, params)` returning changed rows.
+mutations. The host primitives are `apex.sqlite.query(sql, params)` returning rows
+of AppScript values and `apex.sqlite.exec(sql, params)` returning changed rows.
 `column(rows, index)` extracts one column. SQL placeholders are used for all
 user values.
 

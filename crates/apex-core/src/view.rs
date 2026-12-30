@@ -1368,10 +1368,10 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
 
             if clicked && let Some(action) = &node.action {
                 let appearance = match action.as_str() {
-                    "apex.theme_cycle" => Some(AppearanceAction::SetTheme(next_theme_preference(
+                    "apex.theme.cycle" => Some(AppearanceAction::SetTheme(next_theme_preference(
                         ctx.theme_preference,
                     ))),
-                    "apex.contrast_toggle" => Some(AppearanceAction::ToggleContrast),
+                    "apex.theme.toggle_contrast" => Some(AppearanceAction::ToggleContrast),
                     _ => None,
                 };
                 if let Some(appearance) = appearance {

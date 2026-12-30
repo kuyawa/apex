@@ -19,11 +19,11 @@ optional Choose QR image fallback, including on macOS.
   CameraX `ImageAnalysis` hands Y-plane frames to ZXing on a background
   executor. A detected QR writes its text to `qr_text` and calls `qr_found`.
 - **Result** — shows the decoded text. Opening is never automatic:
-  **Open in browser** calls the host's `apex.open_url`, which accepts only
+  **Open in browser** calls the host's `apex.browser.open_url`, which accepts only
   `http://` and `https://` URLs. Other content stays text. Scan again clears
   `qr_text` and returns to the scanner.
 - **Fallback** — **Choose QR image…** uses the normal host image picker and
-  `apex.decode_qr_image(path)`. On Android the picker is asynchronous and
+  `apex.image.decode_qr(path)`. On Android the picker is asynchronous and
   `image_picked` completes the flow; on macOS the pick is synchronous.
 - **Bundled sample** — `support/test-qr-code.png` (generated locally, payload
   `https://example.com`) is available through Try sample QR. That path needs
