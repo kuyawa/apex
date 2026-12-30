@@ -847,7 +847,6 @@ impl eframe::App for BrowserApp {
         let mut permission_action = view::PermissionReviewAction::None;
         let mut appearance_action: Option<view::AppearanceAction> = None;
         let themed = matches!(&self.state, BrowserState::App(app) if app.formats.is_themed());
-        let inline_appearance = matches!(&self.state, BrowserState::App(app) if view::has_inline_appearance(&app.layout));
         let mut theme_mode = if ui.ctx().theme() == eframe::egui::Theme::Dark {
             ThemeMode::Dark
         } else {
@@ -864,43 +863,6 @@ impl eframe::App for BrowserApp {
             } else {
                 ThemeMode::Light
             };
-            if !inline_appearance
-                && view::draw_theme_bar(
-                    ui,
-                    &mut self.theme_preference,
-                    theme_mode,
-                    &mut self.high_contrast,
-                )
-            {
-                ui.ctx().set_theme(self.theme_preference);
-                theme_mode = if ui.ctx().theme() == eframe::egui::Theme::Dark {
-                    ThemeMode::Dark
-                } else {
-                    ThemeMode::Light
-                };
-                if let BrowserState::App(app) = &self.state {
-                    let app_id = app.manifest.id.clone();
-                    let app_has_hint = app.manifest.theme_hint.is_some();
-                    match theme_preference_key(self.theme_preference) {
-                        Some(key) => {
-                            self.theme_preferences.insert(app_id, key.to_owned());
-                        }
-                        None if app_has_hint => {
-                            self.theme_preferences.insert(app_id, "system".to_owned());
-                        }
-                        None => {
-                            self.theme_preferences.remove(&app_id);
-                        }
-                    }
-                    if let Err(error) = theme_prefs::save(&self.theme_preferences) {
-                        eprintln!("apex-appbrowser: could not save theme preference: {error:#}");
-                    }
-                }
-                if let Err(error) = theme_prefs::save_high_contrast(self.high_contrast) {
-                    eprintln!("apex-appbrowser: could not save high contrast: {error:#}");
-                }
-                ui.ctx().request_repaint();
-            }
         }
         match &mut self.state {
             BrowserState::App(app) => {

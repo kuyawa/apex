@@ -71,3 +71,11 @@ format "footer_hint" {
     color "text-muted"
     size 12
 }
+
+format "theme_icon" {
+    role "secondary"
+    size 13
+    weight 600
+    density "compact"
+    radius 12
+}

@@ -93,7 +93,7 @@ class ApexCoreTest {
             node.children.fold(setOf(node.kind)) { found, child -> found + kinds(child) }
 
         assertEquals(
-            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.IMAGE, LayoutKind.THUMBNAILS, LayoutKind.CAMERA, LayoutKind.LAN, LayoutKind.CHAT, LayoutKind.APPEARANCE, LayoutKind.CANVAS, LayoutKind.WEBVIEW),
+            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.IMAGE, LayoutKind.THUMBNAILS, LayoutKind.CAMERA, LayoutKind.LAN, LayoutKind.CHAT, LayoutKind.CANVAS, LayoutKind.WEBVIEW),
             kinds(app.root),
         )
     }
@@ -551,7 +551,8 @@ class ApexCoreTest {
         val chat = nodes.first { it.kind == LayoutKind.CHAT }
         assertEquals("messages", chat.bind)
         assertEquals("mine", chat.checked)
-        assertEquals(1, nodes.count { it.kind == LayoutKind.APPEARANCE })
+        assertEquals(1, nodes.count { it.icon == "theme" && it.action == "__theme_cycle" })
+        assertEquals(1, nodes.count { it.icon == "contrast" && it.action == "__contrast_toggle" })
         val appName = app.root.children.first { it.kind == LayoutKind.SCENE && it.text == "name" }
         assertTrue(appName.showWhen == "showing_name")
         val chatScene = app.root.children.first { it.kind == LayoutKind.SCENE && it.text == "chat" }
@@ -655,6 +656,25 @@ class ApexCoreTest {
             ),
             urls,
         )
+    }
+
+    @Test
+    fun iconIsAButtonOnlyThemeOrContrastProperty() {
+        val root = parseLayout("scene { button \"Theme\" { action \"go\" icon \"theme\" } }")
+        assertEquals("theme", root.children.single().icon)
+        val invalid = runCatching {
+            parseLayout("scene { button \"Theme\" { action \"go\" icon \"sun\" } }")
+        }.exceptionOrNull()?.message.orEmpty()
+        assertTrue(invalid, invalid.contains("`theme`") || invalid.contains("`contrast`"))
+        val wrongKind = runCatching {
+            parseLayout("scene { label \"Theme\" { icon \"theme\" } }")
+        }.exceptionOrNull()?.message.orEmpty()
+        assertTrue(wrongKind, wrongKind.contains("only valid on `button`"))
+        val fitRow = parseLayout("scene { row { fit \"true\" label \"x\" { } } }")
+        assertTrue(fitRow.children.single().fit)
+        val badFit = runCatching { parseLayout("scene { label \"x\" { fit \"true\" } }") }
+            .exceptionOrNull()?.message.orEmpty()
+        assertTrue(badFit, badFit.contains("only valid on `row`"))
     }
 
     @Test

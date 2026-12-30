@@ -40,15 +40,15 @@ independently (sticking to the newest message).
   name alone persists. Closing or reloading clears the room. There is no
   offline queue or history.
 
-### Inline appearance controls
+### Theme and contrast icon buttons
 
-Messenger opts out of the separate full-width Appearance bar. Its header
-contains an `appearance { }` node beside the **Home** title: a theme icon
-cycles System → Light → Dark → System (monitor / sun / moon artwork) and a
-contrast icon toggles high contrast on/off. Hover text and accessibility labels
-name the current state. These controls apply and persist the same per-app theme
-preference and high-contrast setting as the host bar; changing theme does not
-touch the LAN session. Both were verified to persist across app restarts.
+Messenger’s **Home** header has two ordinary app-authored buttons with the
+`theme_icon` format and reserved actions. The theme button cycles
+System → Light → Dark → System (monitor / sun / moon artwork); the contrast
+button toggles high contrast on/off. Their text supplies the accessible name
+and the host artwork updates with the current state. These controls apply and
+persist the same per-app theme preference and high-contrast setting as any
+app-authored controls; changing theme does not touch the LAN session.
 
 The fresh-run screens and thread were checked on both hosts: Alex on the Mac and
 Sam on Android. On subsequent opens/installs the name prompt was skipped and

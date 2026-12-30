@@ -9,7 +9,21 @@ scene {
                 sides {
                     nowrap "true"
                     label "Gallery" { format "title" }
-                    button "Add photo…" { action "pick_photo" format "primary_button" }
+                    row {
+                        fit "true"
+                        nowrap "true"
+                        button "Theme" {
+                            action "__theme_cycle"
+                            icon "theme"
+                            format "theme_icon"
+                        }
+                        button "High contrast" {
+                            action "__contrast_toggle"
+                            icon "contrast"
+                            format "theme_icon"
+                        }
+                        button "Add photo…" { action "pick_photo" format "primary_button" }
+                    }
                 }
                 label { bind "message" format "message" }
             }
@@ -34,7 +48,24 @@ scene {
         when "showing_preview"
         screen {
             header {
-                label "APEX  /  GALLERY  /  PREVIEW" { format "eyebrow" }
+                sides {
+                    nowrap "true"
+                    label "APEX  /  GALLERY  /  PREVIEW" { format "eyebrow" }
+                    row {
+                        fit "true"
+                        nowrap "true"
+                        button "Theme" {
+                            action "__theme_cycle"
+                            icon "theme"
+                            format "theme_icon"
+                        }
+                        button "High contrast" {
+                            action "__contrast_toggle"
+                            icon "contrast"
+                            format "theme_icon"
+                        }
+                    }
+                }
                 label { bind "image_label" format "title" }
                 label { bind "image_meta" format "summary" }
                 row {

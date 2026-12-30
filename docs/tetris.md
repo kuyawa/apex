@@ -33,7 +33,7 @@ and handles the events from `__canvas_event()`.
 
 The `format.apf` page background is the only host layout colour; the Canvas
 paints its own full page frame. It is a literal-color, non-themed page, so no
-host Appearance bar is inserted. The Canvas exposes one accessible image
+theme controls are inserted. The Canvas exposes one accessible image
 labelled “Tetris”; the painted regions are app-owned hit targets.
 
 The header has no SCORE caption: the score number is right-aligned and centred
@@ -100,8 +100,8 @@ from the browser. `script.aps` is now the sole source for rules and visuals.
 - Script-level tests drive the Canvas protocol directly: ready → Enter →
   center-tap rotate → left/right column taps → lower-row hard drop → timed
   tick gravity → help/back → pause/resume, plus a full-row clear scoring 100.
-- `cargo test --quiet` — 97 tests; `cargo clippy --all-targets -- -D warnings`
-  clean; `./gradlew testDebugUnitTest` — 43 tests.
+- `cargo test --quiet` — 98 tests; `cargo clippy --all-targets -- -D warnings`
+  clean; `./gradlew testDebugUnitTest` — 44 tests.
 
 ## Screenshots
 

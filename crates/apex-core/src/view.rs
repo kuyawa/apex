@@ -52,6 +52,11 @@ const THUMBNAIL_HEIGHT: f32 = 116.0;
 const THUMBNAIL_GAP: f32 = crate::geometry::SPACE_SM;
 
 /// Everything the draw functions need to resolve semantic appearance.
+/// Ordinary button actions handled by AppView rather than the app script.
+pub fn is_reserved_action(name: &str) -> bool {
+    matches!(name, "__theme_cycle" | "__contrast_toggle")
+}
+
 #[derive(Clone, Copy)]
 pub enum AppearanceAction {
     SetTheme(egui::ThemePreference),
@@ -294,12 +299,6 @@ pub fn draw(
     }
 }
 
-/// True when an app has opted into host-drawn appearance controls in its own
-/// layout. Such apps hide the separate Appearance bar.
-pub fn has_inline_appearance(layout: &LayoutNode) -> bool {
-    layout.kind == LayoutKind::Appearance || layout.children.iter().any(has_inline_appearance)
-}
-
 #[derive(Clone, Copy)]
 enum AppearanceIcon {
     Sun,
@@ -308,36 +307,37 @@ enum AppearanceIcon {
     Contrast(bool),
 }
 
-fn appearance_icon(
-    ui: &mut egui::Ui,
+fn theme_preference_label(value: egui::ThemePreference) -> &'static str {
+    match value {
+        egui::ThemePreference::System => "System",
+        egui::ThemePreference::Light => "Light",
+        egui::ThemePreference::Dark => "Dark",
+    }
+}
+
+fn next_theme_preference(value: egui::ThemePreference) -> egui::ThemePreference {
+    match value {
+        egui::ThemePreference::System => egui::ThemePreference::Light,
+        egui::ThemePreference::Light => egui::ThemePreference::Dark,
+        egui::ThemePreference::Dark => egui::ThemePreference::System,
+    }
+}
+
+fn theme_preference_icon(value: egui::ThemePreference) -> AppearanceIcon {
+    match value {
+        egui::ThemePreference::System => AppearanceIcon::System,
+        egui::ThemePreference::Light => AppearanceIcon::Sun,
+        egui::ThemePreference::Dark => AppearanceIcon::Moon,
+    }
+}
+
+fn paint_appearance_icon(
+    painter: &egui::Painter,
+    center: egui::Pos2,
     icon: AppearanceIcon,
-    label: &str,
-    active: bool,
-    ctx: &ViewContext<'_>,
-) -> bool {
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(36.0, 36.0), egui::Sense::click());
-    let hovered = response.hovered();
-    let fill = if active {
-        ctx.token("accent-subtle")
-    } else if hovered {
-        ctx.token("surface-muted")
-    } else {
-        ctx.token("surface-raised")
-    };
-    let color = if active {
-        ctx.token("accent-text")
-    } else {
-        ctx.token("text")
-    };
-    let painter = ui.painter();
-    painter.rect_filled(rect, egui::CornerRadius::same(12), fill);
-    painter.rect_stroke(
-        rect,
-        egui::CornerRadius::same(12),
-        egui::Stroke::new(1.0, ctx.token("border")),
-        egui::StrokeKind::Inside,
-    );
-    let center = rect.center();
+    color: Color32,
+    backdrop: Color32,
+) {
     let ink = egui::Stroke::new(1.6, color);
     match icon {
         AppearanceIcon::Sun => {
@@ -350,7 +350,7 @@ fn appearance_icon(
         }
         AppearanceIcon::Moon => {
             painter.circle_filled(center + egui::vec2(-0.5, -0.2), 6.6, color);
-            painter.circle_filled(center + egui::vec2(2.7, -2.5), 5.9, fill);
+            painter.circle_filled(center + egui::vec2(2.7, -2.5), 5.9, backdrop);
         }
         AppearanceIcon::System => {
             let screen = egui::Rect::from_center_size(
@@ -401,174 +401,6 @@ fn appearance_icon(
             }
         }
     }
-    let response = response.on_hover_text(label);
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, label));
-    response.clicked()
-}
-
-fn theme_preference_label(value: egui::ThemePreference) -> &'static str {
-    match value {
-        egui::ThemePreference::System => "System",
-        egui::ThemePreference::Light => "Light",
-        egui::ThemePreference::Dark => "Dark",
-    }
-}
-
-fn draw_appearance(ui: &mut egui::Ui, ctx: &ViewContext<'_>) {
-    if !ctx.themed {
-        return;
-    }
-    let preference = ctx.theme_preference;
-    let next = match preference {
-        egui::ThemePreference::System => egui::ThemePreference::Light,
-        egui::ThemePreference::Light => egui::ThemePreference::Dark,
-        egui::ThemePreference::Dark => egui::ThemePreference::System,
-    };
-    let icon = match preference {
-        egui::ThemePreference::System => AppearanceIcon::System,
-        egui::ThemePreference::Light => AppearanceIcon::Sun,
-        egui::ThemePreference::Dark => AppearanceIcon::Moon,
-    };
-    let theme_hover = format!(
-        "Theme: {} · click for {}",
-        theme_preference_label(preference),
-        theme_preference_label(next)
-    );
-    let contrast_hover = if ctx.high_contrast {
-        "High contrast: on · click to turn off"
-    } else {
-        "High contrast: off · click to turn on"
-    };
-    let (theme_clicked, contrast_clicked) = ui
-        .horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 6.0;
-            // This slot lives in a right-to-left Sides UI: the first widget
-            // is placed nearest the edge. Draw contrast first so theme reads
-            // first when scanning left to right.
-            let contrast_clicked = appearance_icon(
-                ui,
-                AppearanceIcon::Contrast(ctx.high_contrast),
-                contrast_hover,
-                ctx.high_contrast,
-                ctx,
-            );
-            let theme_clicked = appearance_icon(ui, icon, &theme_hover, false, ctx);
-            (theme_clicked, contrast_clicked)
-        })
-        .inner;
-    if theme_clicked {
-        *ctx.appearance_action.borrow_mut() = Some(AppearanceAction::SetTheme(next));
-    } else if contrast_clicked {
-        *ctx.appearance_action.borrow_mut() = Some(AppearanceAction::ToggleContrast);
-    }
-}
-
-fn theme_choice(ui: &mut egui::Ui, label: &str, palette: &Palette, selected: bool) -> bool {
-    let token = |name: &str| {
-        rgb(palette
-            .get(name)
-            .unwrap_or_else(|| panic!("built-in color token `{name}` is missing")))
-    };
-    let font = egui::FontId::proportional(13.0);
-    let probe = ui
-        .painter()
-        .layout_no_wrap(label.to_owned(), font.clone(), token("text"));
-    let width = (probe.size().x + 22.0).max(68.0);
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, 30.0), egui::Sense::click());
-    let hovered = response.hovered();
-    let fill = if selected {
-        token("accent-subtle")
-    } else if hovered {
-        token("surface-muted")
-    } else {
-        Color32::TRANSPARENT
-    };
-    let text_color = if selected {
-        token("accent-text")
-    } else {
-        token("text-muted")
-    };
-    let painter = ui.painter();
-    if fill != Color32::TRANSPARENT {
-        painter.rect_filled(rect, egui::CornerRadius::same(THEMED_CONTROL_RADIUS), fill);
-    }
-    let galley = painter.layout_no_wrap(label.to_owned(), font, text_color);
-    painter.galley(rect.center() - galley.size() * 0.5, galley, text_color);
-    if response.has_focus() {
-        painter.rect_stroke(
-            rect.expand(2.0),
-            egui::CornerRadius::same(THEMED_CONTROL_RADIUS + 2),
-            egui::Stroke::new(2.0, token("focus-ring")),
-            egui::StrokeKind::Outside,
-        );
-    }
-    if hovered {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-    }
-    response.widget_info(|| {
-        egui::WidgetInfo::selected(egui::accesskit::Role::RadioButton, true, selected, label)
-    });
-    response.clicked()
-}
-
-/// Host-owned appearance switch for token-aware apps. It changes the active
-/// palette without touching app runtime state.
-pub fn draw_theme_bar(
-    ui: &mut egui::Ui,
-    preference: &mut egui::ThemePreference,
-    mode: ThemeMode,
-    high_contrast: &mut bool,
-) -> bool {
-    let palette = Palette::builtin_with_contrast(mode, *high_contrast);
-    let token = |name: &str| {
-        rgb(palette
-            .get(name)
-            .unwrap_or_else(|| panic!("built-in color token `{name}` is missing")))
-    };
-    let mut changed = false;
-    egui::Panel::top("apex-appearance")
-        .frame(
-            egui::Frame::NONE
-                .fill(token("surface"))
-                .inner_margin(egui::Margin::symmetric(24, 6)),
-        )
-        .show_separator_line(false)
-        .show(ui, |ui| {
-            ui.set_min_width(ui.available_width());
-            ui.horizontal_centered(|ui| {
-                ui.add(
-                    egui::Label::new(
-                        egui::RichText::new("APPEARANCE")
-                            .size(12.0)
-                            .color(token("text-muted")),
-                    )
-                    .selectable(false),
-                );
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    for (option, label) in [
-                        (egui::ThemePreference::Dark, "Dark"),
-                        (egui::ThemePreference::Light, "Light"),
-                        (egui::ThemePreference::System, "System"),
-                    ] {
-                        if theme_choice(ui, label, &palette, *preference == option) {
-                            *preference = option;
-                            changed = true;
-                        }
-                    }
-                    if theme_choice(ui, "High contrast", &palette, *high_contrast) {
-                        *high_contrast = !*high_contrast;
-                        changed = true;
-                    }
-                });
-            });
-            let rect = ui.min_rect();
-            ui.painter().hline(
-                rect.x_range(),
-                rect.bottom(),
-                egui::Stroke::new(1.0, token("border")),
-            );
-        });
-    changed
 }
 
 /// The first named child scene whose `when` bool is true.
@@ -1534,11 +1366,19 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
                 ui.add_enabled(enabled, button).clicked()
             };
 
-            if clicked
-                && let Some(action) = &node.action
-                && let Err(error) = runtime.perform(action)
-            {
-                eprintln!("apex-appbrowser: action `{action}` failed: {error:#}");
+            if clicked && let Some(action) = &node.action {
+                let appearance = match action.as_str() {
+                    "__theme_cycle" => Some(AppearanceAction::SetTheme(next_theme_preference(
+                        ctx.theme_preference,
+                    ))),
+                    "__contrast_toggle" => Some(AppearanceAction::ToggleContrast),
+                    _ => None,
+                };
+                if let Some(appearance) = appearance {
+                    *ctx.appearance_action.borrow_mut() = Some(appearance);
+                } else if let Err(error) = runtime.perform(action) {
+                    eprintln!("apex-appbrowser: action `{action}` failed: {error:#}");
+                }
             }
         }
         LayoutKind::TextField => draw_text_field(ui, node, ctx, runtime),
@@ -1854,7 +1694,6 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
         LayoutKind::Camera => draw_camera(ui, node, ctx, runtime),
         LayoutKind::Lan => {}
         LayoutKind::Chat => draw_chat(ui, node, ctx, runtime),
-        LayoutKind::Appearance => draw_appearance(ui, ctx),
         LayoutKind::Canvas => draw_canvas(ui, node, runtime),
         LayoutKind::WebView => draw_webview(ui, node, ctx, runtime),
     }
@@ -1951,13 +1790,18 @@ fn draw_themed_button(
     }
     let probe = ui.painter().layout_job(probe_job);
     let square = node.square.as_deref() == Some("true");
+    let button_icon = match node.icon.as_deref() {
+        Some("theme") => Some(theme_preference_icon(ctx.theme_preference)),
+        Some("contrast") => Some(AppearanceIcon::Contrast(ctx.high_contrast)),
+        _ => None,
+    };
     let compact = format.and_then(|format| format.density) == Some(ControlDensity::Compact);
     let height = if compact {
         THEMED_COMPACT_BUTTON_HEIGHT
     } else {
         THEMED_BUTTON_HEIGHT
     };
-    let width = if square {
+    let width = if square || button_icon.is_some() {
         height
     } else if node.fill.as_deref() == Some("true") {
         ui.available_width().max(92.0)
@@ -1992,13 +1836,18 @@ fn draw_themed_button(
             egui::StrokeKind::Inside,
         );
     }
-    let mut job = egui::text::LayoutJob::simple(text.to_owned(), font, text_color, f32::INFINITY);
-    if let Some(weight) = weight {
-        job.sections[0].format.coords.push("wght", weight as f32);
+    if let Some(icon) = button_icon {
+        paint_appearance_icon(painter, rect.center(), icon, text_color, fill);
+    } else {
+        let mut job =
+            egui::text::LayoutJob::simple(text.to_owned(), font, text_color, f32::INFINITY);
+        if let Some(weight) = weight {
+            job.sections[0].format.coords.push("wght", weight as f32);
+        }
+        let galley = painter.layout_job(job);
+        let pos = rect.center() - galley.size() * 0.5;
+        painter.galley(pos, galley, text_color);
     }
-    let galley = painter.layout_job(job);
-    let pos = rect.center() - galley.size() * 0.5;
-    painter.galley(pos, galley, text_color);
     if enabled && (response.has_focus() || activated) {
         painter.rect_stroke(
             rect.expand(2.0),
@@ -2010,8 +1859,19 @@ fn draw_themed_button(
     if hovered {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
-    response
-        .widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Button, enabled, text));
+    let accessible_label = match node.icon.as_deref() {
+        Some("theme") => format!(
+            "Theme: {} · click for {}",
+            theme_preference_label(ctx.theme_preference),
+            theme_preference_label(next_theme_preference(ctx.theme_preference))
+        ),
+        Some("contrast") if ctx.high_contrast => "High contrast: on · click to turn off".to_owned(),
+        Some("contrast") => "High contrast: off · click to turn on".to_owned(),
+        _ => text.to_owned(),
+    };
+    response.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::accesskit::Role::Button, enabled, &accessible_label)
+    });
     activated
 }
 

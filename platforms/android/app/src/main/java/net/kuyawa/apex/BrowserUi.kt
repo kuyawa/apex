@@ -231,6 +231,12 @@ private enum class ThemePreference(val label: String) {
     DARK("Dark"),
 }
 
+private fun nextThemePreference(preference: ThemePreference): ThemePreference = when (preference) {
+    ThemePreference.SYSTEM -> ThemePreference.LIGHT
+    ThemePreference.LIGHT -> ThemePreference.DARK
+    ThemePreference.DARK -> ThemePreference.SYSTEM
+}
+
 private const val THEME_PREFERENCES = "apex.theme-preferences"
 
 private fun loadThemePreference(context: Context, appId: String): ThemePreference? =
@@ -287,9 +293,6 @@ private data class AppearanceControls(
     val onHighContrastChange: (Boolean) -> Unit,
 )
 private val LocalAppearanceControls = compositionLocalOf<AppearanceControls?> { null }
-
-private fun hasLayoutKind(node: LayoutNode, kind: LayoutKind): Boolean =
-    node.kind == kind || node.children.any { hasLayoutKind(it, kind) }
 
 private val LocalApexTheme = compositionLocalOf<ThemePalette> {
     error("ApexTheme is only available inside a themed AppSurface")
@@ -1238,15 +1241,6 @@ private fun AppSurface(
             .safeDrawingPadding()
             .imePadding()
     ) {
-        if (app.formats.themed && !hasLayoutKind(app.root, LayoutKind.APPEARANCE)) {
-            AppearanceBar(
-                palette,
-                themePreference,
-                onThemePreferenceChange,
-                highContrast,
-                onHighContrastChange,
-            )
-        }
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             key(sceneKey) {
                 if (activeChildren.any { it.kind == LayoutKind.CANVAS }) {
@@ -1287,74 +1281,6 @@ private fun AppSurface(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun AppearanceBar(
-    palette: ThemePalette,
-    current: ThemePreference,
-    onChange: (ThemePreference) -> Unit,
-    highContrast: Boolean,
-    onHighContrastChange: (Boolean) -> Unit,
-) {
-    Column(Modifier.fillMaxWidth().background(palette.color("surface"))) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "THEME",
-                color = palette.color("text-muted"),
-                fontSize = 12.sp,
-                modifier = Modifier.weight(1f),
-            )
-            for (option in ThemePreference.entries) {
-                val selected = option == current
-                Box(
-                    modifier = Modifier
-                        .padding(horizontal = 2.dp)
-                        .clip(RoundedCornerShape(ControlCornerRadius))
-                        .background(
-                            if (selected) palette.color("accent-subtle") else Color.Transparent
-                        )
-                        .clickable(role = Role.RadioButton) { onChange(option) }
-                        .heightIn(min = 44.dp)
-                        .widthIn(min = 68.dp)
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        option.label,
-                        color = if (selected) palette.color("accent-text") else palette.color("text-muted"),
-                        fontSize = 13.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    )
-                }
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "CONTRAST",
-                color = palette.color("text-muted"),
-                fontSize = 12.sp,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                "High contrast",
-                color = if (highContrast) palette.color("accent-text") else palette.color("text-muted"),
-                fontSize = 13.sp,
-            )
-            Spacer(Modifier.width(8.dp))
-            Switch(
-                checked = highContrast,
-                onCheckedChange = onHighContrastChange,
-            )
-        }
-        HorizontalDivider(color = palette.color("border"))
     }
 }
 
@@ -1456,12 +1382,13 @@ private fun RenderNode(
         ) {
             node.children.forEach { RenderNode(it, app, runtime, onChanged, onError, palette) }
         }
-        LayoutKind.ROW -> BoxWithConstraints(modifier.fillMaxWidth()) {
+        LayoutKind.ROW -> BoxWithConstraints(if (node.fit) modifier else modifier.fillMaxWidth()) {
             val wide = maxWidth >= 600.dp || node.nowrap
             val hasFill = node.children.any { it.fill }
+            val rowWidth = if (node.fit) Modifier else Modifier.fillMaxWidth()
             if (wide) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = rowWidth,
                     horizontalArrangement = if (hasFill) {
                         Arrangement.spacedBy(8.dp)
                     } else {
@@ -1476,7 +1403,7 @@ private fun RenderNode(
                 }
             } else {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = rowWidth,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = if (hasFill) {
                         Alignment.Start
@@ -1511,8 +1438,13 @@ private fun RenderNode(
             val isEnabled = node.enabled?.let {
                 (runtime.state[it] as? Value.BoolValue)?.value ?: true
             } ?: true
+            val appearance = LocalAppearanceControls.current
             val onClick: () -> Unit = {
-                node.action?.let { runAction(runtime, it, onChanged, onError) }
+                when (node.action) {
+                    "__theme_cycle" -> appearance?.onPreferenceChange(nextThemePreference(appearance.preference))
+                    "__contrast_toggle" -> appearance?.onHighContrastChange(!appearance.highContrast)
+                    else -> node.action?.let { runAction(runtime, it, onChanged, onError) }
+                }
             }
             if (palette.themed) {
                 ThemedButton(node, label, isEnabled, palette, fmt, modifier, onClick)
@@ -1590,7 +1522,6 @@ private fun RenderNode(
         LayoutKind.CAMERA -> CameraNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.LAN -> LanNode(node, runtime, onChanged, onError, modifier)
         LayoutKind.CHAT -> ChatNode(node, runtime, fmt, modifier)
-        LayoutKind.APPEARANCE -> InlineAppearanceControls(modifier)
         LayoutKind.CANVAS -> CanvasNode(node, runtime, onChanged, onError, modifier)
         LayoutKind.WEBVIEW -> WebViewNode(node, runtime, modifier)
         LayoutKind.LIST -> ListNode(node, runtime, onChanged, onError, fmt, modifier)
@@ -1660,13 +1591,34 @@ private fun ThemedButton(
     val role = fmt?.role ?: ControlRole.SECONDARY
     val compact = fmt?.density == ControlDensity.COMPACT
     val minHeight = if (compact) 36.dp else 48.dp
+    val appearance = LocalAppearanceControls.current
+    val preference = appearance?.preference ?: ThemePreference.SYSTEM
+    val iconGlyph = when (node.icon) {
+        "theme" -> when (preference) {
+            ThemePreference.SYSTEM -> "◐"
+            ThemePreference.LIGHT -> "☀"
+            ThemePreference.DARK -> "☾"
+        }
+        "contrast" -> if (appearance?.highContrast == true) "◉" else "◌"
+        else -> null
+    }
+    val iconLabel = when (node.icon) {
+        "theme" -> "Theme: ${preference.label}. Switch theme"
+        "contrast" -> if (appearance?.highContrast == true) {
+            "High contrast: on. Turn off"
+        } else {
+            "High contrast: off. Turn on"
+        }
+        else -> null
+    }
+    val isIconButton = iconGlyph != null
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
     val (fill, border, content) = themedButtonColors(palette, role, enabled, hovered, pressed)
     val shape = RoundedCornerShape(fmt?.radius?.dp ?: ControlCornerRadius)
-    val sizing = if (node.square) {
+    val sizing = if (node.square || isIconButton) {
         if (node.fill) Modifier.heightIn(min = minHeight).aspectRatio(1f)
         else Modifier.size(minHeight)
     } else {
@@ -1689,15 +1641,20 @@ private fun ThemedButton(
                 role = Role.Button,
                 onClick = onClick,
             )
+            .then(if (iconLabel != null) Modifier.semantics { contentDescription = iconLabel } else Modifier)
             .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 4.dp else 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            label,
-            color = content,
-            fontSize = fmt.fontSize(palette).sp,
-            fontWeight = fmt.fontWeight(),
-        )
+        if (iconGlyph != null) {
+            Text(iconGlyph, color = content, fontSize = 19.sp)
+        } else {
+            Text(
+                label,
+                color = content,
+                fontSize = fmt.fontSize(palette).sp,
+                fontWeight = fmt.fontWeight(),
+            )
+        }
     }
 }
 
@@ -2799,73 +2756,6 @@ private fun ChatNode(
                 }
             }
         }
-    }
-}
-
-
-@Composable
-private fun InlineAppearanceControls(modifier: Modifier = Modifier) {
-    val controls = LocalAppearanceControls.current ?: return
-    val next = when (controls.preference) {
-        ThemePreference.SYSTEM -> ThemePreference.LIGHT
-        ThemePreference.LIGHT -> ThemePreference.DARK
-        ThemePreference.DARK -> ThemePreference.SYSTEM
-    }
-    val themeIcon = when (controls.preference) {
-        ThemePreference.SYSTEM -> "◐"
-        ThemePreference.LIGHT -> "☀"
-        ThemePreference.DARK -> "☾"
-    }
-    val themeName = when (controls.preference) {
-        ThemePreference.SYSTEM -> "System"
-        ThemePreference.LIGHT -> "Light"
-        ThemePreference.DARK -> "Dark"
-    }
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AppearanceIconButton(
-            glyph = themeIcon,
-            description = "Theme: $themeName. Switch theme",
-            active = false,
-            onClick = { controls.onPreferenceChange(next) },
-        )
-        AppearanceIconButton(
-            glyph = if (controls.highContrast) "◉" else "◌",
-            description = if (controls.highContrast) "High contrast: on. Turn off"
-            else "High contrast: off. Turn on",
-            active = controls.highContrast,
-            onClick = { controls.onHighContrastChange(!controls.highContrast) },
-        )
-    }
-}
-
-@Composable
-private fun AppearanceIconButton(
-    glyph: String,
-    description: String,
-    active: Boolean,
-    onClick: () -> Unit,
-) {
-    val palette = LocalApexTheme.current
-    val shape = RoundedCornerShape(12.dp)
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(shape)
-            .background(if (active) palette.color("accent-subtle") else palette.color("surface-raised"))
-            .border(1.dp, palette.color("border"), shape)
-            .semantics { contentDescription = description }
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            glyph,
-            color = if (active) palette.color("accent-text") else palette.color("text"),
-            fontSize = 19.sp,
-        )
     }
 }
 

@@ -4,13 +4,30 @@ scene {
 
     screen {
         header {
-            label "APEX  /  THEME LAB  /  0.2.0" {
-                format "eyebrow"
+            sides {
+                nowrap "true"
+                label "APEX  /  THEME LAB  /  0.2.0" {
+                    format "eyebrow"
+                }
+                row {
+                    fit "true"
+                    nowrap "true"
+                    button "Theme" {
+                        action "__theme_cycle"
+                        icon "theme"
+                        format "theme_icon"
+                    }
+                    button "High contrast" {
+                        action "__contrast_toggle"
+                        icon "contrast"
+                        format "theme_icon"
+                    }
+                }
             }
             label "Theme Lab" {
                 format "title"
             }
-            label "Every control role and state in one live page. Switch appearance or High contrast from the host bar." {
+            label "Every control role and state in one live page. Switch theme or High contrast with the buttons above." {
                 format "subtitle"
             }
         }

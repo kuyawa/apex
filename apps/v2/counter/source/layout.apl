@@ -4,8 +4,25 @@ scene {
 
     screen {
         header {
-            label "APEX  /  COUNTER  /  02" {
-                format "eyebrow"
+            sides {
+                nowrap "true"
+                label "APEX  /  COUNTER  /  02" {
+                    format "eyebrow"
+                }
+                row {
+                    fit "true"
+                    nowrap "true"
+                    button "Theme" {
+                        action "__theme_cycle"
+                        icon "theme"
+                        format "theme_icon"
+                    }
+                    button "High contrast" {
+                        action "__contrast_toggle"
+                        icon "contrast"
+                        format "theme_icon"
+                    }
+                }
             }
             label "Counter" {
                 format "title"

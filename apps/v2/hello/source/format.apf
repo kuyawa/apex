@@ -8,3 +8,11 @@ format "title" {
     size 44
     weight 600
 }
+
+format "theme_icon" {
+    role "secondary"
+    size 13
+    weight 600
+    density "compact"
+    radius 12
+}

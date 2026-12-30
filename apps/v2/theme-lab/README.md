@@ -11,8 +11,9 @@ disabled rows), and the thumbnail/image selection states.
   choice still wins)
 - Source: `source/`; packed package: `theme-lab.apx`
 
-Open it from App Review, then use the host Appearance bar to compare System,
-Light, Dark, and High contrast. The host remembers the choice.
+Open it from App Review, then use the theme and contrast icon buttons in the
+header to compare System, Light, Dark, and High contrast. The host remembers
+the choice.
 
 Repack after editing:
 

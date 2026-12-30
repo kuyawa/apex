@@ -41,12 +41,17 @@ fn messenger_is_a_local_network_home_room_with_a_lan_node() {
         node.children.iter().find_map(find_chat)
     }
     assert!(matches!(app.runtime.value("mine"), Some(Value::List(_))));
-    fn has_appearance(node: &LayoutNode) -> bool {
-        node.kind == LayoutKind::Appearance || node.children.iter().any(has_appearance)
+    fn has_theme_icon(node: &LayoutNode) -> bool {
+        node.kind == LayoutKind::Button
+            && node.icon.as_deref() == Some("theme")
+            && node.action.as_deref() == Some("__theme_cycle")
+            || node.children.iter().any(has_theme_icon)
     }
+    assert!(has_theme_icon(&app.layout), "Messenger theme icon button");
     assert!(
-        has_appearance(&app.layout),
-        "Messenger inline appearance controls"
+        app.layout
+            .referenced_actions()
+            .contains(&"__contrast_toggle")
     );
     let chat = find_chat(&app.layout).expect("Messenger chat node");
     assert_eq!(chat.bind.as_deref(), Some("messages"));

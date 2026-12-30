@@ -158,7 +158,7 @@ Physical phone — Xiaomi M2101K7BL, Android 11 / API 30, MIUI 12.5,
 | Probe | Observed result |
 |---|---|
 | App Review | Control Sheet icon, `net.kuyawa.controlsheet · v0.2.0`, green **No permissions requested** |
-| System / Light / Dark | The host Appearance bar changes the palette in place; both top-of-sheet states shown above |
+| System / Light / Dark | The app’s theme icon button cycles the palette in place; both top-of-sheet states shown above |
 | Selected row across theme switch | Selected “Buttons” row, detail line, and focus ring survive switching Dark ↔ Light |
 | Data table | Four columns and eight rows; click/AX selection; Down moved selection from Buttons to Text field and Enter fired the row action; focus ring around the card; selected row uses `selection` + accent lead mark. Home/End/Page keys use the same tested navigation path |
 | Button roles | Primary blue, secondary outlined surface, quiet accent text, destructive red, disabled gray; `Count +1` increments; Reset returns count to zero |
@@ -203,10 +203,10 @@ this run. Real trackpad nested scrolling was not re-run.
 
 | Check | Result |
 |---|---|
-| `cargo test --quiet` | **97 passed** — 56 unit tests plus package, app, gallery, game, recents, theme-preference and validation tests |
+| `cargo test --quiet` | **98 passed** — 56 unit tests plus package, app, gallery, game, recents, theme-preference and validation tests |
 | `cargo clippy --all-targets -- -D warnings` | clean |
 | `cargo fmt --check` | clean |
-| `./gradlew testDebugUnitTest` | **43 passed** |
+| `./gradlew testDebugUnitTest` | **44 passed** |
 | `./gradlew assembleDebug` | success (debug APK installed on emulator) |
 | Rust token tests | every named token has both palette values; core AA text pairs ≥ 4.5:1; focus ring and strong border against page/surface ≥ 3:1; parse errors for unknown tokens/roles/weights |
 

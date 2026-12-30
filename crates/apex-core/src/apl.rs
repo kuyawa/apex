@@ -24,7 +24,6 @@ pub enum LayoutKind {
     Camera,
     Lan,
     Chat,
-    Appearance,
     Canvas,
     WebView,
 }
@@ -54,6 +53,8 @@ pub struct LayoutNode {
     pub disabled: Option<String>,
     pub nowrap: Option<String>,
     pub square: Option<String>,
+    pub icon: Option<String>,
+    pub fit: Option<String>,
     pub when: Option<String>,
     pub headers: Option<String>,
     pub bindings: Option<String>,
@@ -210,7 +211,6 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         "camera" => LayoutKind::Camera,
         "lan" => LayoutKind::Lan,
         "chat" => LayoutKind::Chat,
-        "appearance" => LayoutKind::Appearance,
         "canvas" => LayoutKind::Canvas,
         "webview" => LayoutKind::WebView,
         _ => bail!("line {line}: unknown layout node `{word}`"),
@@ -243,6 +243,8 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
     let mut disabled = None;
     let mut nowrap = None;
     let mut square = None;
+    let mut icon = None;
+    let mut fit = None;
     let mut when = None;
     let mut headers = None;
     let mut bindings = None;
@@ -268,7 +270,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                         | "checked" | "toggle" | "delete" | "badge" | "cycle" | "onselect"
                         | "empty" | "fill" | "enabled" | "invalid" | "helper" | "warning"
                         | "disabled" | "nowrap" | "square" | "when" | "headers" | "bindings"
-                        | "align" | "facing" | "mode" | "tick" | "back_when" => {
+                        | "align" | "facing" | "mode" | "tick" | "back_when" | "icon" | "fit" => {
                             let (_, property_line) = cursor.expect_ident("a node property")?;
                             let (value, _) =
                                 cursor.expect_string("a string value for the property")?;
@@ -437,6 +439,18 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                                     }
                                     square = Some(value);
                                 }
+                                "icon" => {
+                                    if icon.is_some() {
+                                        bail!("line {property_line}: duplicate `icon` on `{word}`");
+                                    }
+                                    icon = Some(value);
+                                }
+                                "fit" => {
+                                    if fit.is_some() {
+                                        bail!("line {property_line}: duplicate `fit` on `{word}`");
+                                    }
+                                    fit = Some(value);
+                                }
                                 "when" => {
                                     if when.is_some() {
                                         bail!("line {property_line}: duplicate `when` on `{word}`");
@@ -538,6 +552,8 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         disabled,
         nowrap,
         square,
+        icon,
+        fit,
         when,
         headers,
         bindings,
@@ -653,6 +669,29 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
     }
     if node.square.is_some() && node.kind != LayoutKind::Button {
         bail!("`square` is only valid on `button` nodes");
+    }
+    if node.icon.is_some() && node.kind != LayoutKind::Button {
+        bail!("`icon` is only valid on `button` nodes");
+    }
+    if node.fit.is_some() && node.kind != LayoutKind::Row {
+        bail!("`fit` is only valid on `row` nodes");
+    }
+    if node
+        .fit
+        .as_deref()
+        .is_some_and(|fit| !matches!(fit, "true" | "false"))
+    {
+        bail!("`fit` must be `\"true\"` or `\"false\"`");
+    }
+    if node.fill.as_deref() == Some("true") && node.fit.as_deref() == Some("true") {
+        bail!("a `row` cannot be both `fill` and `fit`");
+    }
+    if node
+        .icon
+        .as_deref()
+        .is_some_and(|icon| !matches!(icon, "theme" | "contrast"))
+    {
+        bail!("`icon` must be `\"theme\"` or `\"contrast\"`");
     }
     for (name, value) in [("nowrap", &node.nowrap), ("square", &node.square)] {
         if value
@@ -932,20 +971,6 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
                 bail!("`webview` cannot contain child nodes");
             }
         }
-        LayoutKind::Appearance => {
-            if node.text.is_some() {
-                bail!("`appearance` does not take a text literal");
-            }
-            if node.format.is_some() {
-                bail!("`appearance` does not accept a `format` property");
-            }
-            if has_binding_or_action_properties(node) {
-                bail!("`appearance` cannot have binding or action properties");
-            }
-            if !node.children.is_empty() {
-                bail!("`appearance` cannot contain child nodes");
-            }
-        }
         LayoutKind::Chat => {
             if node.text.is_some() {
                 bail!("`chat` does not take a text literal");
@@ -1136,7 +1161,7 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
                 || node.delete.is_some()
             {
                 bail!(
-                    "`button` only accepts `format`, `action`, `bind`, `enabled`, `fill` and `square` properties"
+                    "`button` only accepts `format`, `action`, `bind`, `enabled`, `fill`, `square` and `icon` properties"
                 );
             }
             if !node.children.is_empty() {
@@ -1563,6 +1588,35 @@ mod tests {
             let error = parse(layout).unwrap_err().to_string();
             assert!(error.contains(expected), "{error}");
         }
+    }
+
+    #[test]
+    fn icon_is_a_button_only_theme_or_contrast_property() {
+        let root = parse(r#"scene { button "Theme" { action "go" icon "theme" } }"#).unwrap();
+        assert_eq!(root.children[0].icon.as_deref(), Some("theme"));
+
+        let invalid = parse(r#"scene { button "Theme" { action "go" icon "sun" } }"#)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            invalid.contains("theme") && invalid.contains("contrast"),
+            "{invalid}"
+        );
+
+        let wrong_kind = parse(r#"scene { label "Theme" { icon "theme" } }"#)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            wrong_kind.contains("only valid on `button`"),
+            "{wrong_kind}"
+        );
+
+        let fit_row = parse(r#"scene { row { fit "true" label "x" } }"#).unwrap();
+        assert_eq!(fit_row.children[0].fit.as_deref(), Some("true"));
+        let bad_fit = parse(r#"scene { label "x" { fit "true" } }"#)
+            .unwrap_err()
+            .to_string();
+        assert!(bad_fit.contains("only valid on `row`"), "{bad_fit}");
     }
 
     #[test]

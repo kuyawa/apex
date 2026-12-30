@@ -100,7 +100,7 @@ pub fn load_path(path: &Path) -> Result<LoadedApp> {
         }
     }
     for action in layout.referenced_actions() {
-        if !runtime.has_action(action) {
+        if !runtime.has_action(action) && !crate::view::is_reserved_action(action) {
             bail!("layout references unknown action `{action}`");
         }
     }

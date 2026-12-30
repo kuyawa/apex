@@ -62,7 +62,7 @@ format "primary_button" {
   Control Sheet v2, Counter v2, and ToDo v2 have opted in; the other v2 apps
   remain literal.
 - Theme switching is host-owned and currently per window/session. The app
-  selects from System/Light/Dark through the host Appearance bar; app
+  selects from System/Light/Dark through its own theme buttons; app
   preference hints and persistence are not implemented yet.
 
 Errors are reported at load time: unknown token names, unknown roles, duplicate

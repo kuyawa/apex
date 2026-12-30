@@ -59,3 +59,11 @@ format "photo" {
 format "thumbs" {
     color "text-muted"
 }
+
+format "theme_icon" {
+    role "secondary"
+    size 13
+    weight 600
+    density "compact"
+    radius 12
+}

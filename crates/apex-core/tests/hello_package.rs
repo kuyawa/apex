@@ -16,8 +16,12 @@ fn hello_archive_loads() {
     assert_eq!(app.manifest.window.height, 360);
     assert_eq!(app.layout.kind, LayoutKind::Scene);
 
-    let center = &app.layout.children[0];
-    assert_eq!(center.kind, LayoutKind::Center);
+    let center = app
+        .layout
+        .children
+        .iter()
+        .find(|child| child.kind == LayoutKind::Center)
+        .expect("Hello center");
     let label = &center.children[0];
     assert_eq!(label.kind, LayoutKind::Label);
     assert_eq!(label.text.as_deref(), Some("Hello, World!"));

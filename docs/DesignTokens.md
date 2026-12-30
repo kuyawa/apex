@@ -269,15 +269,18 @@ node. It keeps its priority badge/cycle, mark-done/toggle, and delete actions.
 
 ## Theme switching and scope
 
-- The host owns a compact **Appearance** bar with `System`, `Light`, and
-  `Dark`. It appears only for token-aware apps.
+- Theme and contrast UI is app-authored chrome. No host Appearance bar is
+  inserted; an app places ordinary `button` nodes with `icon "theme"` /
+  `icon "contrast"` and the reserved `__theme_cycle` / `__contrast_toggle`
+  actions where it wants them. AppView supplies the control state, artwork,
+  and action dispatch.
 - `System` is the default. Choosing a mode changes the resolved palette in
   place; runtime state, selection, and scroll state are not remounted. Both
   hosts remember the chosen mode per app ID (see below).
 - The Android host theme sets `android:forceDarkAllowed=false`: MIUI 12.5's
   force-dark pass rewrote Compose label colors after a theme switch. The
-  semantic palette and host bar own theming; system bars follow the effective
-  mode.
+  semantic palette and app-authored controls own theming; system bars follow
+  the effective mode.
 - Host chrome uses the built-in palette; app overrides affect app content.
 - The host persists a **user-selected** Light/Dark override per app ID across
   launches. macOS stores it in

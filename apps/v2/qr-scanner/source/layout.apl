@@ -6,8 +6,25 @@ scene {
         when "showing_scanner"
         screen {
             header {
-                label "APEX  /  QR SCANNER  /  0.1.0" {
-                    format "eyebrow"
+                sides {
+                    nowrap "true"
+                    label "APEX  /  QR SCANNER  /  0.1.0" {
+                        format "eyebrow"
+                    }
+                    row {
+                        fit "true"
+                        nowrap "true"
+                        button "Theme" {
+                            action "__theme_cycle"
+                            icon "theme"
+                            format "theme_icon"
+                        }
+                        button "High contrast" {
+                            action "__contrast_toggle"
+                            icon "contrast"
+                            format "theme_icon"
+                        }
+                    }
                 }
                 label "QR Scanner" {
                     format "title"
@@ -44,8 +61,25 @@ scene {
         when "showing_result"
         screen {
             header {
-                label "APEX  /  QR SCANNER  /  RESULT" {
-                    format "eyebrow"
+                sides {
+                    nowrap "true"
+                    label "APEX  /  QR SCANNER  /  RESULT" {
+                        format "eyebrow"
+                    }
+                    row {
+                        fit "true"
+                        nowrap "true"
+                        button "Theme" {
+                            action "__theme_cycle"
+                            icon "theme"
+                            format "theme_icon"
+                        }
+                        button "High contrast" {
+                            action "__contrast_toggle"
+                            icon "contrast"
+                            format "theme_icon"
+                        }
+                    }
                 }
                 label "QR code found" {
                     format "title"

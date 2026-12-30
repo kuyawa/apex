@@ -21,7 +21,7 @@ fun Value.displayText(): String? = when (this) {
 
 enum class LayoutKind {
     SCENE, CENTER, SCREEN, HEADER, FOOTER, SIDES, LABEL, STACK, ROW,
-    BUTTON, TEXTFIELD, LIST, CHECKLIST, TABLE, DATATABLE, IMAGE, THUMBNAILS, CAMERA, LAN, CHAT, APPEARANCE, CANVAS, WEBVIEW
+    BUTTON, TEXTFIELD, LIST, CHECKLIST, TABLE, DATATABLE, IMAGE, THUMBNAILS, CAMERA, LAN, CHAT, CANVAS, WEBVIEW
 }
 
 data class LayoutNode(
@@ -57,6 +57,8 @@ data class LayoutNode(
     val tick: String? = null,
     val backWhen: String? = null,
     val align: String? = null,
+    val icon: String? = null,
+    val fit: Boolean = false,
 )
 
 sealed interface ColorSpec {
@@ -345,7 +347,7 @@ private val layoutProperties = setOf(
     "format", "bind", "action", "submit", "placeholder", "select", "checked",
     "toggle", "delete", "badge", "cycle", "onselect", "empty", "fill",
     "enabled", "invalid", "helper", "warning", "disabled", "nowrap", "square", "when", "headers",
-    "bindings", "align", "facing", "mode", "tick", "back_when"
+    "bindings", "align", "facing", "mode", "tick", "back_when", "icon", "fit"
 )
 
 fun parseLayout(source: String): LayoutNode {
@@ -355,11 +357,29 @@ fun parseLayout(source: String): LayoutNode {
     if (!p.at(TokKind.EOF)) throw ApexError("unexpected content after scene")
     validateDataTableNodes(root)
     validateWebViewNodes(root)
+    validateIconNodes(root)
+    validateFitNodes(root)
     validateCameraNodes(root)
     validateLanNodes(root)
     validateChatNodes(root)
     validateCanvasNodes(root)
     return root
+}
+
+private fun validateFitNodes(node: LayoutNode) {
+    if (node.fit && node.kind != LayoutKind.ROW) throw ApexError("`fit` is only valid on `row` nodes")
+    if (node.fit && node.fill) throw ApexError("a `row` cannot be both `fill` and `fit`")
+    for (child in node.children) validateFitNodes(child)
+}
+
+private fun validateIconNodes(node: LayoutNode) {
+    if (node.icon != null) {
+        if (node.kind != LayoutKind.BUTTON) throw ApexError("`icon` is only valid on `button` nodes")
+        if (node.icon !in setOf("theme", "contrast")) {
+            throw ApexError("`icon` must be `theme` or `contrast`")
+        }
+    }
+    for (child in node.children) validateIconNodes(child)
 }
 
 private fun validateWebViewNodes(node: LayoutNode) {
@@ -483,6 +503,8 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
     var tick: String? = null
     var backWhen: String? = null
     var align: String? = null
+    var icon: String? = null
+    var fit = false
     val children = mutableListOf<LayoutNode>()
     while (!p.at(TokKind.RBRACE)) {
         if (!p.at(TokKind.IDENT)) throw ApexError("line ${p.peek().line}: expected a property or node")
@@ -520,6 +542,8 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
                 "tick" -> tick = v
                 "back_when" -> backWhen = v
                 "align" -> align = v
+                "icon" -> icon = v
+                "fit" -> fit = v == "true"
             }
         } else {
             children += parseLayoutNode(p)
@@ -530,7 +554,7 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
         kind, text, format, bind, action, submit, placeholder, select, checked,
         toggle, delete, badge, cycle, onselect, empty, fill, enabled, invalid, helper, warning,
         disabled, nowrap, square, children, showWhen, headers, bindings, facing, mode, tick, backWhen,
-        align
+        align, icon, fit
     )
 }
 

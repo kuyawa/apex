@@ -14,7 +14,20 @@ scene {
                     label "Feed Reader" {
                         format "title"
                     }
-                    appearance { }
+                    row {
+                        fit "true"
+                        nowrap "true"
+                        button "Theme" {
+                            action "__theme_cycle"
+                            icon "theme"
+                            format "theme_icon"
+                        }
+                        button "High contrast" {
+                            action "__contrast_toggle"
+                            icon "contrast"
+                            format "theme_icon"
+                        }
+                    }
                 }
                 label "Three fixed sources. Choose a source to load its headlines, then pick one to read." {
                     format "subtitle"

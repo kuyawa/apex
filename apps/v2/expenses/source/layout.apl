@@ -6,8 +6,25 @@ scene {
         when "showing_list"
         screen {
             header {
-                label "APEX  /  UTILITY 04" {
-                    format "eyebrow"
+                sides {
+                    nowrap "true"
+                    label "APEX  /  UTILITY 04" {
+                        format "eyebrow"
+                    }
+                    row {
+                        fit "true"
+                        nowrap "true"
+                        button "Theme" {
+                            action "__theme_cycle"
+                            icon "theme"
+                            format "theme_icon"
+                        }
+                        button "High contrast" {
+                            action "__contrast_toggle"
+                            icon "contrast"
+                            format "theme_icon"
+                        }
+                    }
                 }
                 label "Expenses" {
                     format "title"
@@ -75,8 +92,25 @@ scene {
         when "showing_form"
         screen {
             header {
-                label "APEX  /  UTILITY 04  /  FORM" {
-                    format "eyebrow"
+                sides {
+                    nowrap "true"
+                    label "APEX  /  UTILITY 04  /  FORM" {
+                        format "eyebrow"
+                    }
+                    row {
+                        fit "true"
+                        nowrap "true"
+                        button "Theme" {
+                            action "__theme_cycle"
+                            icon "theme"
+                            format "theme_icon"
+                        }
+                        button "High contrast" {
+                            action "__contrast_toggle"
+                            icon "contrast"
+                            format "theme_icon"
+                        }
+                    }
                 }
                 label {
                     bind "form_title"

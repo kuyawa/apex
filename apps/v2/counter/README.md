@@ -36,7 +36,8 @@ cargo run -- apps/v2/counter/counter.apx
 ```
 
 Click **+1**, **−1**, or **Reset** to change the displayed count; use the host
-Appearance bar for System / Light / Dark.
+theme icon button for System / Light / Dark and the contrast icon button for
+high contrast.
 
 ## Edit and repack
 

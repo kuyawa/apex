@@ -6,8 +6,25 @@ scene {
         when "showing_camera"
         screen {
             header {
-                label "APEX  /  SELFIE BOOTH  /  0.1.0" {
-                    format "eyebrow"
+                sides {
+                    nowrap "true"
+                    label "APEX  /  SELFIE BOOTH  /  0.1.0" {
+                        format "eyebrow"
+                    }
+                    row {
+                        fit "true"
+                        nowrap "true"
+                        button "Theme" {
+                            action "__theme_cycle"
+                            icon "theme"
+                            format "theme_icon"
+                        }
+                        button "High contrast" {
+                            action "__contrast_toggle"
+                            icon "contrast"
+                            format "theme_icon"
+                        }
+                    }
                 }
                 label "Selfie Booth" {
                     format "title"
@@ -52,8 +69,25 @@ scene {
         when "showing_review"
         screen {
             header {
-                label "APEX  /  SELFIE BOOTH  /  REVIEW" {
-                    format "eyebrow"
+                sides {
+                    nowrap "true"
+                    label "APEX  /  SELFIE BOOTH  /  REVIEW" {
+                        format "eyebrow"
+                    }
+                    row {
+                        fit "true"
+                        nowrap "true"
+                        button "Theme" {
+                            action "__theme_cycle"
+                            icon "theme"
+                            format "theme_icon"
+                        }
+                        button "High contrast" {
+                            action "__contrast_toggle"
+                            icon "contrast"
+                            format "theme_icon"
+                        }
+                    }
                 }
                 label "Keep this selfie?" {
                     format "title"

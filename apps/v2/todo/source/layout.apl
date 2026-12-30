@@ -3,8 +3,25 @@
 scene {
     screen {
         header {
-            label "APEX  /  TASKS" {
-                format "eyebrow"
+            sides {
+                nowrap "true"
+                label "APEX  /  TASKS" {
+                    format "eyebrow"
+                }
+                row {
+                    fit "true"
+                    nowrap "true"
+                    button "Theme" {
+                        action "__theme_cycle"
+                        icon "theme"
+                        format "theme_icon"
+                    }
+                    button "High contrast" {
+                        action "__contrast_toggle"
+                        icon "contrast"
+                        format "theme_icon"
+                    }
+                }
             }
             label "ToDo" {
                 format "title"

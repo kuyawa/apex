@@ -35,7 +35,13 @@ fn counter_layout_references_known_actions() {
     assert_eq!(app.layout.referenced_bindings(), vec!["count"]);
     assert_eq!(
         app.layout.referenced_actions(),
-        vec!["decrement", "reset", "increment"]
+        vec![
+            "__theme_cycle",
+            "__contrast_toggle",
+            "decrement",
+            "reset",
+            "increment"
+        ]
     );
 }
 

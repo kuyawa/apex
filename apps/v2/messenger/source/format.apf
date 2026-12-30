@@ -54,3 +54,11 @@ format "quiet_button" {
     size 16
     weight 600
 }
+
+format "theme_icon" {
+    role "secondary"
+    size 13
+    weight 600
+    density "compact"
+    radius 12
+}

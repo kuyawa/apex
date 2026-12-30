@@ -261,13 +261,40 @@ and `__lan_profile_set(text)` saves a 1–32 character name. This is a file /
 shared-preferences profile used for presence, not an account API. See
 [Messenger](messenger.md).
 
-`appearance { }` draws host-owned inline appearance controls where it appears:
-a theme cycle icon (System → Light → Dark, with a status tooltip/semantic
-label) and a high-contrast on/off icon. Including this node hides AppBrowser's
-separate full-width Appearance bar for that app; the chosen theme remains
-per-app and contrast remains the shared host setting. It takes no properties
-or children. Messenger places it at the right of a `sides` row opposite the
-Home title.
+Theme and contrast controls are ordinary app-authored UI. AppView supplies two
+reserved button actions and the optional icon artwork; the app chooses the
+buttons, format, and layout. There is no host Appearance bar and no
+`appearance` layout node.
+
+`button "Theme" { action "__theme_cycle" icon "theme" format "theme_icon" }`
+cycles System → Light → Dark → System. `action "__contrast_toggle"` toggles high
+contrast. `icon "theme"` draws the current System monitor, sun, or moon; `icon
+"contrast"` draws the on/off contrast icon. Icon buttons are square and use the
+button's text as their accessible name. The theme preference remains per-app
+and high contrast remains the shared host setting; both are persisted by the
+host. An app that wants no theme UI simply omits these buttons.
+
+Example:
+
+```apl
+row {
+    nowrap "true"
+    button "Theme" {
+        action "__theme_cycle"
+        icon "theme"
+        format "theme_icon"
+    }
+    button "High contrast" {
+        action "__contrast_toggle"
+        icon "contrast"
+        format "theme_icon"
+    }
+}
+```
+
+`row { fit "true" ... }` makes a row hug its content; use it for the icon row
+when it is the right side of a `sides` header so it does not claim the whole
+row width.
 
 
 ## Generic Canvas and while loops (2026-12-29)

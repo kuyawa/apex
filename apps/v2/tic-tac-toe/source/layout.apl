@@ -4,8 +4,25 @@ scene {
 
     screen {
         header {
-            label "APEX  /  GAME 01" {
-                format "eyebrow"
+            sides {
+                nowrap "true"
+                label "APEX  /  GAME 01" {
+                    format "eyebrow"
+                }
+                row {
+                    fit "true"
+                    nowrap "true"
+                    button "Theme" {
+                        action "__theme_cycle"
+                        icon "theme"
+                        format "theme_icon"
+                    }
+                    button "High contrast" {
+                        action "__contrast_toggle"
+                        icon "contrast"
+                        format "theme_icon"
+                    }
+                }
             }
             label "Tic-Tac-Toe" {
                 format "title"

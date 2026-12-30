@@ -16,7 +16,8 @@ new components.
 ## What v2 changes
 
 - **No literal colors.** Every color in `format.apf` is a semantic token; the
-  host Appearance bar appears automatically for System / Light / Dark.
+  app’s own theme and contrast icon buttons cycle System / Light / Dark and
+  high contrast.
 - **Role hierarchy.** `+1` is `primary`, `−1` is `secondary`, and `Reset` is
   `quiet`. Rest, hover, pressed, keyboard focus, and disabled colors come from
   the shared host recipes. All three labels use weight 600 at 16.
