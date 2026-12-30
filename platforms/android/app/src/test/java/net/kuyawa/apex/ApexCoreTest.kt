@@ -637,7 +637,7 @@ class ApexCoreTest {
         assertEquals(
             listOf(
                 "https://news.ycombinator.com/rss",
-                "https://www.engadget.com/feed/",
+                "https://feeds.arstechnica.com/arstechnica/index",
                 "https://theverge.com/rss/index.xml",
             ),
             urls,

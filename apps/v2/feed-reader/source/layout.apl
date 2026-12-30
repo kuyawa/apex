@@ -27,8 +27,8 @@ scene {
                     fill "true"
                     format "feed_button"
                 }
-                button "Engadget" {
-                    action "select_engadget"
+                button "Ars Technica" {
+                    action "select_ars"
                     fill "true"
                     format "feed_button"
                 }

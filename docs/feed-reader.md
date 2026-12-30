@@ -8,7 +8,7 @@
 Feed Reader is a small internet app with exactly three predefined sources:
 
 - `https://news.ycombinator.com/rss` — Hacker News
-- `https://www.engadget.com/feed/` — Engadget
+- `https://feeds.arstechnica.com/arstechnica/index` — Ars Technica
 - `https://theverge.com/rss/index.xml` — The Verge
 
 ![Feed Reader on macOS](images/feed-reader-mac.png)
@@ -22,9 +22,8 @@ add-feed, import, edit, or search field.
 The app uses the shared `internet` capability and AppScript's
 `__fetch_feed(url)` builtin. The macOS and Android hosts both enforce the
 permission, HTTPS-only fetch, timeout and size limits, and parse RSS/Atom into
-aligned title/date/link/summary lists. A source that is unavailable (for
-example Engadget's current HTTP 202 WAF challenge from this network) produces
-a visible refresh status and an empty list, not a crash. Access to feed URLs
+aligned title/date/link/summary lists. A source that is unavailable produces a visible refresh status and an empty
+list, not a crash. Access to feed URLs
 is refreshed on each press; nothing is cached.
 
 The `internet` permission is requested in App Review. Turning it off leaves

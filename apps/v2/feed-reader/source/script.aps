@@ -2,10 +2,10 @@
 state {
     showing_list = true
     showing_reader = false
-    feed_names = ["Hacker News", "Engadget", "The Verge"]
+    feed_names = ["Hacker News", "Ars Technica", "The Verge"]
     feed_urls = [
         "https://news.ycombinator.com/rss",
-        "https://www.engadget.com/feed/",
+        "https://feeds.arstechnica.com/arstechnica/index",
         "https://theverge.com/rss/index.xml"
     ]
     selected_feed = 0
@@ -41,9 +41,9 @@ action "select_hn" {
     status = "Hacker News selected. Press Refresh to load it."
 }
 
-action "select_engadget" {
+action "select_ars" {
     selected_feed = 1
-    source_name = "Engadget"
+    source_name = "Ars Technica"
     selected_article = -1
     titles = []
     dates = []
@@ -55,7 +55,7 @@ action "select_engadget" {
     detail_link = ""
     showing_reader = false
     showing_list = true
-    status = "Engadget selected. Press Refresh to load it."
+    status = "Ars Technica selected. Press Refresh to load it."
 }
 
 action "select_verge" {

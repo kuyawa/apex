@@ -3,7 +3,7 @@
 Feed Reader is a small APEX internet app. It has exactly three built-in sources:
 
 - [Hacker News](https://news.ycombinator.com/rss)
-- [Engadget](https://www.engadget.com/feed/)
+- [Ars Technica](https://feeds.arstechnica.com/arstechnica/index)
 - [The Verge](https://theverge.com/rss/index.xml)
 
 There is no add-feed, import, or search field. Select a source, press
