@@ -11,6 +11,10 @@ the unified full-row datatable (desktop keyboard navigation included), but its
 records live in an app-private **SQLite database**. The SQLite access is a
 bundled first-party AppScript module, not code in the main app script.
 
+The Amount column in the wide desktop datatable is right-aligned, including
+its header. The mobile card layout remains left-aligned. The datatable
+expresses this per column with `align "left|left|left|right"`.
+
 ![Expenses on macOS](images/expenses-database-mac.png)
 
 ![Expenses on Android](images/expenses-database-android.png)
@@ -51,7 +55,7 @@ user values.
 ## Host connection and schema
 
 - Rust host uses bundled `rusqlite`; its default DB path is the app-private
-  data directory under `.../APEX/net.kuyawa.expensesdb/expenses.sqlite`
+  data directory under `.../APEX/net.kuyawa.expenses/expenses.sqlite`
   (`APEX_SQLITE_DB` overrides it for tests). Android uses an app-private
   SQLite file via `SQLiteDatabase`. Neither gets arbitrary filesystem access.
 - On a granted `storage` review the host opens the connection and runs the app

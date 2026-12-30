@@ -394,6 +394,22 @@ class ApexCoreTest {
     }
 
     @Test
+    fun datatableAlignTakesOneLeftOrRightValuePerColumn() {
+        val root = parseLayout(
+            "scene { datatable { headers \"A|B\" bindings \"aa|bb\" select \"sel\" align \"left|right\" } }"
+        )
+        assertEquals("left|right", root.children.single().align)
+        val badCount = runCatching {
+            parseLayout("scene { datatable { headers \"A|B\" bindings \"aa|bb\" select \"sel\" align \"right\" } }")
+        }.exceptionOrNull()?.message.orEmpty()
+        assertTrue(badCount, badCount.contains("one value per column"))
+        assertEquals(
+            "`align` is only valid on `datatable` nodes",
+            runCatching { parseLayout("scene { label \"x\" { align \"right\" } }") }.exceptionOrNull()?.message,
+        )
+    }
+
+    @Test
     fun datatableParsesTheDisabledRowMask() {
         val table = parseLayout(
             "scene { datatable { headers \"A\" bindings \"rows\" disabled \"off\" } }"

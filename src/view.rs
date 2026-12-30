@@ -3294,6 +3294,18 @@ fn draw_themed_datatable(
         .map(str::trim)
         .filter(|binding| !binding.is_empty())
         .collect();
+    let alignment: Vec<&str> = node
+        .align
+        .as_deref()
+        .map(|align| align.split('|').map(str::trim).collect())
+        .unwrap_or_default();
+    let column_layout = |column: usize| {
+        if alignment.get(column).copied() == Some("right") {
+            egui::Layout::right_to_left(egui::Align::Center)
+        } else {
+            egui::Layout::left_to_right(egui::Align::Center)
+        }
+    };
     let columns: Vec<Vec<String>> = bindings
         .iter()
         .map(|binding| match runtime.value(binding) {
@@ -3442,10 +3454,10 @@ fn draw_themed_datatable(
                             |ui| {
                                 ui.set_min_width(total_width);
                                 ui.add_space(16.0);
-                                for header in &headers {
+                                for (column, header) in headers.iter().enumerate() {
                                     ui.allocate_ui_with_layout(
                                         egui::vec2(cell_width, 38.0),
-                                        egui::Layout::left_to_right(egui::Align::Center),
+                                        column_layout(column),
                                         |ui| {
                                             ui.set_min_size(egui::vec2(cell_width, 38.0));
                                             ui.add(
@@ -3511,10 +3523,10 @@ fn draw_themed_datatable(
                                 |ui| {
                                     ui.set_min_width(total_width);
                                     ui.add_space(16.0);
-                                    for column in &columns {
+                                    for (column_index, column) in columns.iter().enumerate() {
                                         ui.allocate_ui_with_layout(
                                             egui::vec2(cell_width, 42.0),
-                                            egui::Layout::left_to_right(egui::Align::Center),
+                                            column_layout(column_index),
                                             |ui| {
                                                 ui.set_min_size(egui::vec2(cell_width, 42.0));
                                                 ui.add(

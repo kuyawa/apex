@@ -56,6 +56,7 @@ data class LayoutNode(
     val mode: String? = null,
     val tick: String? = null,
     val backWhen: String? = null,
+    val align: String? = null,
 )
 
 sealed interface ColorSpec {
@@ -330,7 +331,7 @@ private val layoutProperties = setOf(
     "format", "bind", "action", "submit", "placeholder", "select", "checked",
     "toggle", "delete", "badge", "cycle", "onselect", "empty", "fill",
     "enabled", "invalid", "helper", "warning", "disabled", "nowrap", "square", "when", "headers",
-    "bindings", "facing", "mode", "tick", "back_when"
+    "bindings", "align", "facing", "mode", "tick", "back_when"
 )
 
 fun parseLayout(source: String): LayoutNode {
@@ -338,11 +339,27 @@ fun parseLayout(source: String): LayoutNode {
     val root = parseLayoutNode(p)
     if (root.kind != LayoutKind.SCENE) throw ApexError("layout must start with scene")
     if (!p.at(TokKind.EOF)) throw ApexError("unexpected content after scene")
+    validateDataTableNodes(root)
     validateCameraNodes(root)
     validateLanNodes(root)
     validateChatNodes(root)
     validateCanvasNodes(root)
     return root
+}
+
+private fun validateDataTableNodes(node: LayoutNode) {
+    if (node.align != null) {
+        if (node.kind != LayoutKind.DATATABLE) {
+            throw ApexError("`align` is only valid on `datatable` nodes")
+        }
+        val headers = node.headers.orEmpty().split('|').map { it.trim() }.filter { it.isNotEmpty() }
+        val values = node.align.split('|').map { it.trim() }
+        if (values.size != headers.size) throw ApexError("`datatable` align needs one value per column")
+        if (values.any { it != "left" && it != "right" }) {
+            throw ApexError("`datatable` align must use `left` or `right`")
+        }
+    }
+    for (child in node.children) validateDataTableNodes(child)
 }
 
 private fun validateCameraNodes(node: LayoutNode) {
@@ -434,6 +451,7 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
     var mode: String? = null
     var tick: String? = null
     var backWhen: String? = null
+    var align: String? = null
     val children = mutableListOf<LayoutNode>()
     while (!p.at(TokKind.RBRACE)) {
         if (!p.at(TokKind.IDENT)) throw ApexError("line ${p.peek().line}: expected a property or node")
@@ -470,6 +488,7 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
                 "mode" -> mode = v
                 "tick" -> tick = v
                 "back_when" -> backWhen = v
+                "align" -> align = v
             }
         } else {
             children += parseLayoutNode(p)
@@ -479,7 +498,8 @@ private fun parseLayoutNode(p: Parser): LayoutNode {
     return LayoutNode(
         kind, text, format, bind, action, submit, placeholder, select, checked,
         toggle, delete, badge, cycle, onselect, empty, fill, enabled, invalid, helper, warning,
-        disabled, nowrap, square, children, showWhen, headers, bindings, facing, mode, tick, backWhen
+        disabled, nowrap, square, children, showWhen, headers, bindings, facing, mode, tick, backWhen,
+        align
     )
 }
 

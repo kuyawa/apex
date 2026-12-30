@@ -56,6 +56,7 @@ pub struct LayoutNode {
     pub when: Option<String>,
     pub headers: Option<String>,
     pub bindings: Option<String>,
+    pub align: Option<String>,
     pub facing: Option<String>,
     pub mode: Option<String>,
     pub tick: Option<String>,
@@ -243,6 +244,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
     let mut when = None;
     let mut headers = None;
     let mut bindings = None;
+    let mut align = None;
     let mut facing = None;
     let mut mode = None;
     let mut tick = None;
@@ -264,7 +266,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                         | "checked" | "toggle" | "delete" | "badge" | "cycle" | "onselect"
                         | "empty" | "fill" | "enabled" | "invalid" | "helper" | "warning"
                         | "disabled" | "nowrap" | "square" | "when" | "headers" | "bindings"
-                        | "facing" | "mode" | "tick" | "back_when" => {
+                        | "align" | "facing" | "mode" | "tick" | "back_when" => {
                             let (_, property_line) = cursor.expect_ident("a node property")?;
                             let (value, _) =
                                 cursor.expect_string("a string value for the property")?;
@@ -455,6 +457,14 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
                                     }
                                     bindings = Some(value);
                                 }
+                                "align" => {
+                                    if align.is_some() {
+                                        bail!(
+                                            "line {property_line}: duplicate `align` on `{word}`"
+                                        );
+                                    }
+                                    align = Some(value);
+                                }
                                 "facing" => {
                                     if facing.is_some() {
                                         bail!(
@@ -529,6 +539,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         when,
         headers,
         bindings,
+        align,
         facing,
         mode,
         tick,
@@ -540,6 +551,9 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
 fn validate_node(node: &LayoutNode) -> Result<()> {
     if node.when.is_some() && node.kind != LayoutKind::Scene {
         bail!("`when` is only valid on `scene` nodes");
+    }
+    if node.align.is_some() && node.kind != LayoutKind::DataTable {
+        bail!("`align` is only valid on `datatable` nodes");
     }
     if node.kind != LayoutKind::Table && (node.badge.is_some() || node.cycle.is_some()) {
         bail!("`badge` and `cycle` are only valid on `table` nodes");
@@ -687,6 +701,26 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             }
             if node.select.is_none() {
                 bail!("`datatable` needs a `select` binding");
+            }
+            if let Some(align) = &node.align {
+                let header_count = node
+                    .headers
+                    .as_deref()
+                    .unwrap_or_default()
+                    .split('|')
+                    .map(str::trim)
+                    .filter(|header| !header.is_empty())
+                    .count();
+                let values: Vec<&str> = align.split('|').map(str::trim).collect();
+                if values.len() != header_count {
+                    bail!("`datatable` align needs one value per column");
+                }
+                if !values
+                    .iter()
+                    .all(|value| matches!(*value, "left" | "right"))
+                {
+                    bail!("`datatable` align must use `left` or `right`");
+                }
             }
             if node.bind.is_some()
                 || node.checked.is_some()
@@ -1456,6 +1490,33 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(bad_fill.contains("fill"), "{bad_fill}");
+    }
+
+    #[test]
+    fn datatable_align_takes_one_left_or_right_value_per_column() {
+        let root = parse(
+            r#"scene { datatable { headers "A|B" bindings "aa|bb" select "sel" align "left|right" } }"#,
+        )
+        .unwrap();
+        assert_eq!(root.children[0].align.as_deref(), Some("left|right"));
+
+        for (layout, expected) in [
+            (
+                r#"scene { datatable { headers "A|B" bindings "aa|bb" select "sel" align "right" } }"#,
+                "one value per column",
+            ),
+            (
+                r#"scene { datatable { headers "A|B" bindings "aa|bb" select "sel" align "left|middle" } }"#,
+                "left` or `right",
+            ),
+            (
+                r#"scene { label "no" { align "right" } }"#,
+                "only valid on `datatable`",
+            ),
+        ] {
+            let error = parse(layout).unwrap_err().to_string();
+            assert!(error.contains(expected), "{error}");
+        }
     }
 
     #[test]

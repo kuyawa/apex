@@ -2046,6 +2046,7 @@ private fun DataTableNode(
     val palette = LocalApexTheme.current
     val headers = node.headers.orEmpty().split("|").map { it.trim() }.filter { it.isNotEmpty() }
     val bindings = node.bindings.orEmpty().split("|").map { it.trim() }.filter { it.isNotEmpty() }
+    val alignment = node.align?.split("|")?.map { it.trim() } ?: emptyList()
     val columns = bindings.map { binding ->
         ((runtime.state[binding] as? Value.ListValue)?.items ?: emptyList())
             .mapNotNull { (it as? Value.TextValue)?.value }
@@ -2111,6 +2112,7 @@ private fun DataTableNode(
                             color = headerColor,
                             fontSize = maxOf(fmt.fontSize(palette, 18f) * 0.78f, 12f).sp,
                             fontWeight = if (palette.themed) FontWeight.SemiBold else FontWeight.Normal,
+                            textAlign = if (alignment.getOrNull(col) == "right") TextAlign.End else TextAlign.Start,
                             modifier = Modifier.weight(if (palette.themed) 1f else if (col == 2) 2.2f else 1f),
                         )
                     }
@@ -2149,6 +2151,7 @@ private fun DataTableNode(
                                     else if (palette.themed && isSelected) palette.color("selection-text") else textColor,
                                 fontSize = textSize,
                                 fontWeight = fmt.fontWeight(),
+                                textAlign = if (alignment.getOrNull(col) == "right") TextAlign.End else TextAlign.Start,
                                 modifier = Modifier.weight(if (palette.themed) 1f else if (col == 2) 2.2f else 1f),
                             )
                         }

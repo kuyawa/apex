@@ -28,6 +28,7 @@ scene {
             datatable {
                 headers "Date|Category|Note|Amount"
                 bindings "dates|categories|notes|amount_texts"
+                align "left|left|left|right"
                 select "selected"
                 onselect "row_selected"
                 action "begin_edit"
