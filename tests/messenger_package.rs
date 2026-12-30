@@ -38,6 +38,14 @@ fn messenger_is_a_local_network_home_room_with_a_lan_node() {
         }
         node.children.iter().find_map(find_chat)
     }
+    assert!(matches!(app.runtime.value("mine"), Some(Value::List(_))));
+    fn has_appearance(node: &LayoutNode) -> bool {
+        node.kind == LayoutKind::Appearance || node.children.iter().any(has_appearance)
+    }
+    assert!(
+        has_appearance(&app.layout),
+        "Messenger inline appearance controls"
+    );
     let chat = find_chat(&app.layout).expect("Messenger chat node");
     assert_eq!(chat.bind.as_deref(), Some("messages"));
     assert_eq!(chat.checked.as_deref(), Some("mine"));

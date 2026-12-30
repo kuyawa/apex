@@ -108,7 +108,7 @@ class ApexCoreTest {
             node.children.fold(setOf(node.kind)) { found, child -> found + kinds(child) }
 
         assertEquals(
-            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.IMAGE, LayoutKind.THUMBNAILS, LayoutKind.CAMERA, LayoutKind.LAN, LayoutKind.CHAT),
+            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.IMAGE, LayoutKind.THUMBNAILS, LayoutKind.CAMERA, LayoutKind.LAN, LayoutKind.CHAT, LayoutKind.APPEARANCE),
             kinds(app.root),
         )
     }
@@ -601,6 +601,7 @@ class ApexCoreTest {
         val chat = nodes.first { it.kind == LayoutKind.CHAT }
         assertEquals("messages", chat.bind)
         assertEquals("mine", chat.checked)
+        assertEquals(1, nodes.count { it.kind == LayoutKind.APPEARANCE })
         val appName = app.root.children.first { it.kind == LayoutKind.SCENE && it.text == "name" }
         assertTrue(appName.showWhen == "showing_name")
         val chatScene = app.root.children.first { it.kind == LayoutKind.SCENE && it.text == "chat" }

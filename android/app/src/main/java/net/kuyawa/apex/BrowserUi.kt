@@ -88,6 +88,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -242,6 +244,17 @@ private fun saveHighContrastPreference(context: Context, enabled: Boolean) {
 
 private val LocalCameraGranted = compositionLocalOf { false }
 private val LocalNetworkGranted = compositionLocalOf { false }
+
+private data class AppearanceControls(
+    val preference: ThemePreference,
+    val highContrast: Boolean,
+    val onPreferenceChange: (ThemePreference) -> Unit,
+    val onHighContrastChange: (Boolean) -> Unit,
+)
+private val LocalAppearanceControls = compositionLocalOf<AppearanceControls?> { null }
+
+private fun hasLayoutKind(node: LayoutNode, kind: LayoutKind): Boolean =
+    node.kind == kind || node.children.any { hasLayoutKind(it, kind) }
 
 private val LocalApexTheme = compositionLocalOf<ThemePalette> {
     error("ApexTheme is only available inside a themed AppSurface")
@@ -953,6 +966,12 @@ private fun RunScreen(
         LocalApexTheme provides palette,
         LocalCameraGranted provides run.cameraGranted,
         LocalNetworkGranted provides run.localNetworkGranted,
+        LocalAppearanceControls provides AppearanceControls(
+            themePreference,
+            highContrast,
+            onThemePreferenceChange,
+            onHighContrastChange,
+        ),
     ) {
         AppSurface(
             app = run.app,
@@ -1043,7 +1062,7 @@ private fun AppSurface(
             .safeDrawingPadding()
             .imePadding()
     ) {
-        if (app.formats.themed) {
+        if (app.formats.themed && !hasLayoutKind(app.root, LayoutKind.APPEARANCE)) {
             AppearanceBar(
                 palette,
                 themePreference,
@@ -1391,6 +1410,7 @@ private fun RenderNode(
         LayoutKind.CAMERA -> CameraNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.LAN -> LanNode(node, runtime, onChanged, onError, modifier)
         LayoutKind.CHAT -> ChatNode(node, runtime, fmt, modifier)
+        LayoutKind.APPEARANCE -> InlineAppearanceControls(modifier)
         LayoutKind.LIST -> ListNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.CHECKLIST -> ChecklistNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.TABLE -> TableNode(node, app, runtime, onChanged, onError, fmt, modifier)
@@ -2510,5 +2530,72 @@ private fun ChatNode(
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun InlineAppearanceControls(modifier: Modifier = Modifier) {
+    val controls = LocalAppearanceControls.current ?: return
+    val next = when (controls.preference) {
+        ThemePreference.SYSTEM -> ThemePreference.LIGHT
+        ThemePreference.LIGHT -> ThemePreference.DARK
+        ThemePreference.DARK -> ThemePreference.SYSTEM
+    }
+    val themeIcon = when (controls.preference) {
+        ThemePreference.SYSTEM -> "◐"
+        ThemePreference.LIGHT -> "☀"
+        ThemePreference.DARK -> "☾"
+    }
+    val themeName = when (controls.preference) {
+        ThemePreference.SYSTEM -> "System"
+        ThemePreference.LIGHT -> "Light"
+        ThemePreference.DARK -> "Dark"
+    }
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppearanceIconButton(
+            glyph = themeIcon,
+            description = "Theme: $themeName. Switch theme",
+            active = false,
+            onClick = { controls.onPreferenceChange(next) },
+        )
+        AppearanceIconButton(
+            glyph = if (controls.highContrast) "◉" else "◌",
+            description = if (controls.highContrast) "High contrast: on. Turn off"
+            else "High contrast: off. Turn on",
+            active = controls.highContrast,
+            onClick = { controls.onHighContrastChange(!controls.highContrast) },
+        )
+    }
+}
+
+@Composable
+private fun AppearanceIconButton(
+    glyph: String,
+    description: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    val palette = LocalApexTheme.current
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(shape)
+            .background(if (active) palette.color("accent-subtle") else palette.color("surface-raised"))
+            .border(1.dp, palette.color("border"), shape)
+            .semantics { contentDescription = description }
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            glyph,
+            color = if (active) palette.color("accent-text") else palette.color("text"),
+            fontSize = 19.sp,
+        )
     }
 }

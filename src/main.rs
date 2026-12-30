@@ -794,7 +794,9 @@ impl eframe::App for BrowserApp {
         let loading = self.remote_job.is_some();
         let mut home_action = view::HomeAction::default();
         let mut permission_action = view::PermissionReviewAction::None;
+        let mut appearance_action: Option<view::AppearanceAction> = None;
         let themed = matches!(&self.state, BrowserState::App(app) if app.formats.is_themed());
+        let inline_appearance = matches!(&self.state, BrowserState::App(app) if view::has_inline_appearance(&app.layout));
         let mut theme_mode = if ui.ctx().theme() == eframe::egui::Theme::Dark {
             ThemeMode::Dark
         } else {
@@ -811,12 +813,14 @@ impl eframe::App for BrowserApp {
             } else {
                 ThemeMode::Light
             };
-            if view::draw_theme_bar(
-                ui,
-                &mut self.theme_preference,
-                theme_mode,
-                &mut self.high_contrast,
-            ) {
+            if !inline_appearance
+                && view::draw_theme_bar(
+                    ui,
+                    &mut self.theme_preference,
+                    theme_mode,
+                    &mut self.high_contrast,
+                )
+            {
                 ui.ctx().set_theme(self.theme_preference);
                 theme_mode = if ui.ctx().theme() == eframe::egui::Theme::Dark {
                     ThemeMode::Dark
@@ -860,14 +864,17 @@ impl eframe::App for BrowserApp {
                     Ok(false) => {}
                     Err(error) => eprintln!("apex-appbrowser: LAN state sync failed: {error:#}"),
                 }
-                view::draw(
+                appearance_action = view::draw(
                     ui,
                     &app.layout,
                     &app.formats,
                     &mut app.runtime,
-                    theme_mode,
-                    self.high_contrast,
-                    &app.manifest.id,
+                    &view::ViewDrawOptions {
+                        theme_mode,
+                        high_contrast: self.high_contrast,
+                        theme_preference: self.theme_preference,
+                        app_id: &app.manifest.id,
+                    },
                 );
             }
             BrowserState::Home(home) => {
@@ -901,6 +908,39 @@ impl eframe::App for BrowserApp {
                 };
                 permission_action = view::draw_permission_review(ui, &mut permission_ui);
             }
+        }
+        if let Some(action) = appearance_action {
+            match action {
+                view::AppearanceAction::SetTheme(preference) => {
+                    self.theme_preference = preference;
+                    ui.ctx().set_theme(preference);
+                }
+                view::AppearanceAction::ToggleContrast => {
+                    self.high_contrast = !self.high_contrast;
+                }
+            }
+            if let BrowserState::App(app) = &self.state {
+                let app_id = app.manifest.id.clone();
+                let app_has_hint = app.manifest.theme_hint.is_some();
+                match theme_preference_key(self.theme_preference) {
+                    Some(key) => {
+                        self.theme_preferences.insert(app_id, key.to_owned());
+                    }
+                    None if app_has_hint => {
+                        self.theme_preferences.insert(app_id, "system".to_owned());
+                    }
+                    None => {
+                        self.theme_preferences.remove(&app_id);
+                    }
+                }
+                if let Err(error) = theme_prefs::save(&self.theme_preferences) {
+                    eprintln!("apex-appbrowser: could not save theme preference: {error:#}");
+                }
+            }
+            if let Err(error) = theme_prefs::save_high_contrast(self.high_contrast) {
+                eprintln!("apex-appbrowser: could not save high contrast: {error:#}");
+            }
+            ui.ctx().request_repaint();
         }
         if home_action.submitted {
             self.open_home_address(ui.ctx());

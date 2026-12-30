@@ -1,4 +1,5 @@
 use eframe::egui::{self, Color32};
+use std::cell::RefCell;
 use std::path::PathBuf;
 
 use crate::apf::{ControlRole, FormatDef, Formats, Palette, Rgb, ThemeMode};
@@ -50,6 +51,12 @@ const THUMBNAIL_HEIGHT: f32 = 116.0;
 const THUMBNAIL_GAP: f32 = crate::geometry::SPACE_SM;
 
 /// Everything the draw functions need to resolve semantic appearance.
+#[derive(Clone, Copy)]
+pub enum AppearanceAction {
+    SetTheme(egui::ThemePreference),
+    ToggleContrast,
+}
+
 struct ViewContext<'a> {
     formats: &'a Formats,
     palette: Palette,
@@ -57,6 +64,9 @@ struct ViewContext<'a> {
     mode: ThemeMode,
     short_desktop_tables: bool,
     tall_image_preview: bool,
+    theme_preference: egui::ThemePreference,
+    high_contrast: bool,
+    appearance_action: &'a RefCell<Option<AppearanceAction>>,
 }
 
 impl<'a> ViewContext<'a> {
@@ -188,22 +198,34 @@ pub fn install_system_fonts(ctx: &egui::Context) {
 /// egui is only the temporary drawing backend. AppView owns the scene semantics
 /// (nodes, bindings, actions, and format references) and the egui calls sit
 /// behind this module.
+pub struct ViewDrawOptions<'a> {
+    pub theme_mode: ThemeMode,
+    pub high_contrast: bool,
+    pub theme_preference: egui::ThemePreference,
+    pub app_id: &'a str,
+}
+
 pub fn draw(
     ui: &mut egui::Ui,
     layout: &LayoutNode,
     formats: &Formats,
     runtime: &mut Runtime,
-    theme_mode: ThemeMode,
-    high_contrast: bool,
-    app_id: &str,
-) {
+    options: &ViewDrawOptions<'_>,
+) -> Option<AppearanceAction> {
+    let appearance_action = RefCell::new(None);
     let ctx = ViewContext {
         formats,
-        palette: formats.palette_with_contrast(theme_mode, high_contrast),
+        palette: formats.palette_with_contrast(options.theme_mode, options.high_contrast),
         themed: formats.is_themed(),
-        mode: theme_mode,
-        short_desktop_tables: matches!(app_id, "net.kuyawa.controlsheet" | "net.kuyawa.themelab"),
-        tall_image_preview: app_id == "net.kuyawa.themelab",
+        mode: options.theme_mode,
+        short_desktop_tables: matches!(
+            options.app_id,
+            "net.kuyawa.controlsheet" | "net.kuyawa.themelab"
+        ),
+        tall_image_preview: options.app_id == "net.kuyawa.themelab",
+        theme_preference: options.theme_preference,
+        high_contrast: options.high_contrast,
+        appearance_action: &appearance_action,
     };
     if ctx.themed {
         ui.style_mut().visuals = themed_visuals(&ctx);
@@ -238,6 +260,177 @@ pub fn draw(
                 draw_children(ui, &layout.children, &ctx, runtime);
             }
         });
+    drop(ctx);
+    appearance_action.into_inner()
+}
+
+/// True when an app has opted into host-drawn appearance controls in its own
+/// layout. Such apps hide the separate Appearance bar.
+pub fn has_inline_appearance(layout: &LayoutNode) -> bool {
+    layout.kind == LayoutKind::Appearance || layout.children.iter().any(has_inline_appearance)
+}
+
+#[derive(Clone, Copy)]
+enum AppearanceIcon {
+    Sun,
+    Moon,
+    System,
+    Contrast(bool),
+}
+
+fn appearance_icon(
+    ui: &mut egui::Ui,
+    icon: AppearanceIcon,
+    label: &str,
+    active: bool,
+    ctx: &ViewContext<'_>,
+) -> bool {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(36.0, 36.0), egui::Sense::click());
+    let hovered = response.hovered();
+    let fill = if active {
+        ctx.token("accent-subtle")
+    } else if hovered {
+        ctx.token("surface-muted")
+    } else {
+        ctx.token("surface-raised")
+    };
+    let color = if active {
+        ctx.token("accent-text")
+    } else {
+        ctx.token("text")
+    };
+    let painter = ui.painter();
+    painter.rect_filled(rect, egui::CornerRadius::same(12), fill);
+    painter.rect_stroke(
+        rect,
+        egui::CornerRadius::same(12),
+        egui::Stroke::new(1.0, ctx.token("border")),
+        egui::StrokeKind::Inside,
+    );
+    let center = rect.center();
+    let ink = egui::Stroke::new(1.6, color);
+    match icon {
+        AppearanceIcon::Sun => {
+            for index in 0..8 {
+                let angle = index as f32 * std::f32::consts::PI / 4.0;
+                let direction = egui::vec2(angle.cos(), angle.sin());
+                painter.line_segment([center + direction * 6.7, center + direction * 8.5], ink);
+            }
+            painter.circle_stroke(center, 4.4, ink);
+        }
+        AppearanceIcon::Moon => {
+            painter.circle_filled(center + egui::vec2(-0.5, -0.2), 6.6, color);
+            painter.circle_filled(center + egui::vec2(2.7, -2.5), 5.9, fill);
+        }
+        AppearanceIcon::System => {
+            let screen = egui::Rect::from_center_size(
+                center + egui::vec2(0.0, -1.5),
+                egui::vec2(15.0, 10.0),
+            );
+            painter.rect_stroke(
+                screen,
+                egui::CornerRadius::same(2),
+                ink,
+                egui::StrokeKind::Inside,
+            );
+            painter.line_segment(
+                [center + egui::vec2(0.0, 3.5), center + egui::vec2(0.0, 5.5)],
+                ink,
+            );
+            painter.line_segment(
+                [
+                    center + egui::vec2(-4.0, 6.0),
+                    center + egui::vec2(4.0, 6.0),
+                ],
+                ink,
+            );
+        }
+        AppearanceIcon::Contrast(on) => {
+            let radius = 5.7;
+            painter.circle_stroke(center, radius, ink);
+            if on {
+                let mut points = vec![center];
+                for index in 0..=20 {
+                    let angle =
+                        -std::f32::consts::FRAC_PI_2 + std::f32::consts::PI * index as f32 / 20.0;
+                    points.push(center + egui::vec2(angle.cos(), angle.sin()) * radius);
+                }
+                painter.add(egui::Shape::convex_polygon(
+                    points,
+                    color,
+                    egui::Stroke::NONE,
+                ));
+            } else {
+                painter.line_segment(
+                    [
+                        center - egui::vec2(0.0, radius),
+                        center + egui::vec2(0.0, radius),
+                    ],
+                    egui::Stroke::new(1.0, color),
+                );
+            }
+        }
+    }
+    let response = response.on_hover_text(label);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, label));
+    response.clicked()
+}
+
+fn theme_preference_label(value: egui::ThemePreference) -> &'static str {
+    match value {
+        egui::ThemePreference::System => "System",
+        egui::ThemePreference::Light => "Light",
+        egui::ThemePreference::Dark => "Dark",
+    }
+}
+
+fn draw_appearance(ui: &mut egui::Ui, ctx: &ViewContext<'_>) {
+    if !ctx.themed {
+        return;
+    }
+    let preference = ctx.theme_preference;
+    let next = match preference {
+        egui::ThemePreference::System => egui::ThemePreference::Light,
+        egui::ThemePreference::Light => egui::ThemePreference::Dark,
+        egui::ThemePreference::Dark => egui::ThemePreference::System,
+    };
+    let icon = match preference {
+        egui::ThemePreference::System => AppearanceIcon::System,
+        egui::ThemePreference::Light => AppearanceIcon::Sun,
+        egui::ThemePreference::Dark => AppearanceIcon::Moon,
+    };
+    let theme_hover = format!(
+        "Theme: {} · click for {}",
+        theme_preference_label(preference),
+        theme_preference_label(next)
+    );
+    let contrast_hover = if ctx.high_contrast {
+        "High contrast: on · click to turn off"
+    } else {
+        "High contrast: off · click to turn on"
+    };
+    let (theme_clicked, contrast_clicked) = ui
+        .horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            // This slot lives in a right-to-left Sides UI: the first widget
+            // is placed nearest the edge. Draw contrast first so theme reads
+            // first when scanning left to right.
+            let contrast_clicked = appearance_icon(
+                ui,
+                AppearanceIcon::Contrast(ctx.high_contrast),
+                contrast_hover,
+                ctx.high_contrast,
+                ctx,
+            );
+            let theme_clicked = appearance_icon(ui, icon, &theme_hover, false, ctx);
+            (theme_clicked, contrast_clicked)
+        })
+        .inner;
+    if theme_clicked {
+        *ctx.appearance_action.borrow_mut() = Some(AppearanceAction::SetTheme(next));
+    } else if contrast_clicked {
+        *ctx.appearance_action.borrow_mut() = Some(AppearanceAction::ToggleContrast);
+    }
 }
 
 fn theme_choice(ui: &mut egui::Ui, label: &str, palette: &Palette, selected: bool) -> bool {
@@ -1539,6 +1732,7 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
         LayoutKind::Camera => draw_camera(ui, node, ctx, runtime),
         LayoutKind::Lan => {}
         LayoutKind::Chat => draw_chat(ui, node, ctx, runtime),
+        LayoutKind::Appearance => draw_appearance(ui, ctx),
     }
 }
 

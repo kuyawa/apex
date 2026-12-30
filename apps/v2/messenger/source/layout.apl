@@ -46,8 +46,12 @@ scene {
                 label "APEX  /  LOCAL MESSENGER" {
                     format "eyebrow"
                 }
-                label "Home" {
-                    format "title"
+                sides {
+                    nowrap "true"
+                    label "Home" {
+                        format "title"
+                    }
+                    appearance { }
                 }
                 label { bind "presence" format "subtitle" }
             }

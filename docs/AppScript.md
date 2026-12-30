@@ -260,3 +260,11 @@ remaining height). `__lan_profile_name()` reads the saved Messenger display name
 and `__lan_profile_set(text)` saves a 1–32 character name. This is a file /
 shared-preferences profile used for presence, not an account API. See
 [Messenger](messenger.md).
+
+`appearance { }` draws host-owned inline appearance controls where it appears:
+a theme cycle icon (System → Light → Dark, with a status tooltip/semantic
+label) and a high-contrast on/off icon. Including this node hides AppBrowser's
+separate full-width Appearance bar for that app; the chosen theme remains
+per-app and contrast remains the shared host setting. It takes no properties
+or children. Messenger places it at the right of a `sides` row opposite the
+Home title.
