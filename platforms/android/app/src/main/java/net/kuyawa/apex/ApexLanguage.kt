@@ -1101,6 +1101,10 @@ private fun evalCall(name: String, args: List<Value>): Value {
             arity(1)
             Value.BoolValue(HostUrlOpener.open(expectText(args[0])))
         }
+        "__fetch_feed" -> {
+            arity(1)
+            FeedHost.fetchValue(expectText(args[0]))
+        }
         "__image_info" -> {
             arity(1)
             val path = expectText(args[0])

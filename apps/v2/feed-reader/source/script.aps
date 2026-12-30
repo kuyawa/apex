@@ -1,0 +1,118 @@
+# Feed Reader — three fixed feeds. No add/import/edit path exists.
+state {
+    showing_list = true
+    showing_reader = false
+    feed_names = ["Hacker News", "Engadget", "The Verge"]
+    feed_urls = [
+        "https://news.ycombinator.com/rss",
+        "https://www.engadget.com/rss.xml",
+        "https://theverge.com/rss/index.xml"
+    ]
+    selected_feed = 0
+    source_name = "Hacker News"
+    status = "Hacker News selected. Press Refresh to load it."
+    result = []
+    titles = []
+    dates = []
+    links = []
+    summaries = []
+    selected_article = -1
+    detail_title = ""
+    detail_meta = ""
+    detail_summary = ""
+    detail_link = ""
+    opened = false
+}
+
+action "select_hn" {
+    selected_feed = 0
+    source_name = "Hacker News"
+    selected_article = -1
+    titles = []
+    dates = []
+    links = []
+    summaries = []
+    detail_title = ""
+    detail_meta = ""
+    detail_summary = ""
+    detail_link = ""
+    showing_reader = false
+    showing_list = true
+    status = "Hacker News selected. Press Refresh to load it."
+}
+
+action "select_engadget" {
+    selected_feed = 1
+    source_name = "Engadget"
+    selected_article = -1
+    titles = []
+    dates = []
+    links = []
+    summaries = []
+    detail_title = ""
+    detail_meta = ""
+    detail_summary = ""
+    detail_link = ""
+    showing_reader = false
+    showing_list = true
+    status = "Engadget selected. Press Refresh to load it."
+}
+
+action "select_verge" {
+    selected_feed = 2
+    source_name = "The Verge"
+    selected_article = -1
+    titles = []
+    dates = []
+    links = []
+    summaries = []
+    detail_title = ""
+    detail_meta = ""
+    detail_summary = ""
+    detail_link = ""
+    showing_reader = false
+    showing_list = true
+    status = "The Verge selected. Press Refresh to load it."
+}
+
+action "refresh" {
+    source_name = get(feed_names, selected_feed)
+    result = __fetch_feed(get(feed_urls, selected_feed))
+    status = get(result, 0)
+    titles = get(result, 1)
+    dates = get(result, 2)
+    links = get(result, 3)
+    summaries = get(result, 4)
+    selected_article = -1
+    showing_reader = false
+    showing_list = true
+}
+
+action "select_article" {
+    if selected_article >= 0 {
+        if selected_article < len(titles) {
+            detail_title = get(titles, selected_article)
+            detail_meta = join([source_name, "·", get(dates, selected_article)], "  ")
+            detail_summary = get(summaries, selected_article)
+            if detail_summary == "" {
+                detail_summary = "No summary was included in this feed. Open the original article to read it."
+            }
+            detail_link = get(links, selected_article)
+            showing_list = false
+            showing_reader = true
+        }
+    }
+}
+
+action "back" {
+    if showing_reader {
+        showing_reader = false
+        showing_list = true
+    }
+}
+
+action "open_article" {
+    if detail_link != "" {
+        opened = __open_url(detail_link)
+    }
+}

@@ -24,6 +24,14 @@
     "icon": "icons/expenses.png"
   },
   {
+    "slug": "feed-reader",
+    "appId": "net.kuyawa.feedreader",
+    "name": "Feed Reader",
+    "version": "0.2.0",
+    "url": "app://kuyawa.net/apex/feed-reader.apx",
+    "icon": "icons/feed-reader.png"
+  },
+  {
     "slug": "gallery",
     "appId": "net.kuyawa.gallery",
     "name": "Gallery",

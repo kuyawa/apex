@@ -6,6 +6,7 @@ pub mod apx;
 pub mod camera;
 pub mod canvas;
 pub mod capabilities;
+pub mod feeds;
 pub mod file_picker;
 pub mod geometry;
 pub mod install;

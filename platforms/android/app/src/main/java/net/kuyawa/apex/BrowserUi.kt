@@ -407,6 +407,7 @@ fun ApexBrowserApp(
         }
         SqliteHost.close()
         HostFilePicker.reset()
+        FeedHost.internetGranted = false
         SupportResources.clear()
         screen = Screen.Home
         homeError = null
@@ -433,6 +434,7 @@ fun ApexBrowserApp(
     ) {
         recentApps = rememberRecentApp(context, recentApps, app, source)
         SupportResources.install(context, app.manifest.id, app.supportImages)
+        FeedHost.internetGranted = choices["internet"] == true
         val runtime = ScriptRuntime.fromScript(app.script)
         val storageGranted = choices["storage"] == true
         var initialError: String? = null
@@ -1005,6 +1007,9 @@ private fun AppReviewScreen(
                 )
                 for (id in app.manifest.permissions) {
                     val enabled = choices[id] == true
+                    val moderateRisk = id == "internet"
+                    val badgeColor = if (moderateRisk) Color(0xFFFDBA74) else Basic
+                    val badgeBackground = if (moderateRisk) Color(0xFF402A16) else BasicBg
                     Surface(color = Panel, shape = RoundedCornerShape(14.dp)) {
                         Column(Modifier.fillMaxWidth().padding(14.dp)) {
                             Row(
@@ -1014,15 +1019,16 @@ private fun AppReviewScreen(
                                 Box(
                                     Modifier
                                         .clip(RoundedCornerShape(6.dp))
-                                        .background(BasicBg)
+                                        .background(badgeBackground)
                                         .padding(horizontal = 8.dp, vertical = 3.dp)
-                                ) { Text("BASIC", color = Basic, fontSize = 11.sp) }
+                                ) { Text(if (moderateRisk) "MODERATE" else "BASIC", color = badgeColor, fontSize = 11.sp) }
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     when (id) {
                                         "files" -> "Files you choose"
                                         "camera" -> "Camera while in use"
                                         "local_network" -> "Local network"
+                                        "internet" -> "Internet access"
                                         else -> "App storage"
                                     },
                                     color = TextLight,
@@ -1039,6 +1045,7 @@ private fun AppReviewScreen(
                                     "files" -> "Read only files you pick with the system file picker. No folder or photo library access."
                                     "camera" -> "Use the camera only while this app is open. No microphone or photo library access."
                                     "local_network" -> "Send and receive messages with other APEX apps on this Wi-Fi. No internet access."
+                                    "internet" -> "Fetch public feeds and other HTTPS content when this app asks. No access to files or local-network devices."
                                     else -> "Read and write its own app data."
                                 },
                                 color = Muted,

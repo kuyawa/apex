@@ -10,6 +10,7 @@ use anyhow::{Context, Result, bail};
 use apex_core::apf::ThemeMode;
 use apex_core::apx::{self, LoadedApp};
 use apex_core::capabilities;
+use apex_core::feeds;
 use apex_core::file_picker;
 use apex_core::install;
 use apex_core::lan;
@@ -391,6 +392,13 @@ impl BrowserApp {
                     .granted
                     .iter()
                     .any(|permission| permission == capabilities::FILES),
+        );
+        feeds::set_granted(
+            matches!(self.state, BrowserState::App(_))
+                && self
+                    .granted
+                    .iter()
+                    .any(|permission| permission == capabilities::INTERNET),
         );
         self.attach_lan_service();
         self.initial_repaints = 2;

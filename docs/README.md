@@ -18,6 +18,7 @@ A piece document collects its responsibilities, vocabulary, accepted boundaries,
 | [Semantic design tokens](DesignTokens.md) | APF token contract | Built-in light/dark palettes, roles, state recipes, data-table contract | Implemented first slice |
 | [Counter v2](counter.md) | Counter — second themed app | Live integer on the default tokens, role hierarchy, equal-width action row | Implemented — macOS + Android |
 | [ToDo v2](todo.md) | ToDo — persistent styled workspace | Default text, field, table, selection, priorities, JSON task store | Implemented — macOS + Android |
+| [Feed Reader](feed-reader.md) | Feed Reader — internet reader | Three fixed RSS/Atom sources, refresh, headlines, article summaries | Implemented — macOS + Android |
 | [Theme Lab](theme-lab.md) | Theme Lab — state matrix | Roles, field states, disabled rows, thumbnails, theme hint | Implemented — macOS + Android |
 | [Selfie Booth](selfie-booth.md) | Selfie Booth — camera photo probe | Front viewfinder → review → session gallery | Android live camera; macOS no-camera |
 | [QR Scanner](qr-scanner.md) | QR Scanner — camera QR probe | Live scan → result → safe browser open; sample/file fallback | Android live preview; macOS fallback |

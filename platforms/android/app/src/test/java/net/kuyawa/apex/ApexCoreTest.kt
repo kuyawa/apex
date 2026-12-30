@@ -616,7 +616,7 @@ class ApexCoreTest {
     @Test
     fun defaultAppGalleryMatchesTheV2Packages() {
         val catalog = parseAppCatalog(File(repoRoot, "gallery/apps.json").readText())
-        assertEquals(12, catalog.size)
+        assertEquals(13, catalog.size)
         for (entry in catalog) {
             assertEquals("app://kuyawa.net/apex/${entry.slug}.apx", entry.url)
             assertTrue("missing gallery icon ${entry.icon}", File(repoRoot, "gallery/${entry.icon}").isFile)
@@ -625,5 +625,60 @@ class ApexCoreTest {
             assertEquals(entry.name, app.manifest.name)
             assertEquals(entry.version, app.manifest.version)
         }
+    }
+
+    @Test
+    fun feedReaderDeclaresInternetAndOnlyThreeFixedFeedUrls() {
+        val app = load("feed-reader")
+        assertEquals("net.kuyawa.feedreader", app.manifest.id)
+        assertEquals(listOf("internet"), app.manifest.permissions)
+        val runtime = ScriptRuntime.fromScript(app.script)
+        val urls = (runtime.state["feed_urls"] as Value.ListValue).items.map { (it as Value.TextValue).value }
+        assertEquals(
+            listOf(
+                "https://news.ycombinator.com/rss",
+                "https://www.engadget.com/rss.xml",
+                "https://theverge.com/rss/index.xml",
+            ),
+            urls,
+        )
+    }
+
+    @Test
+    fun feedRefreshWithoutInternetGrantShowsAStatusInsteadOfFetching() {
+        FeedHost.internetGranted = false
+        try {
+            val app = load("feed-reader")
+            val runtime = ScriptRuntime.fromScript(app.script)
+            assertTrue(runtime.perform("refresh"))
+            assertTrue(runtime.text("status").contains("Internet access is off for this run"))
+            assertTrue((runtime.state["titles"] as Value.ListValue).items.isEmpty())
+        } finally {
+            FeedHost.internetGranted = false
+        }
+    }
+
+    @Test
+    fun feedParserHandlesRssCdataAndAtomLinks() {
+        val rss = """<rss><channel><title>Feed</title><item><title>First &amp; Best</title><link>https://example.com/a</link><pubDate>Wed, 30 Dec 2026 16:50:14 +0000</pubDate><description><![CDATA[<p>Hello <b>world</b> &amp; welcome.</p>]]></description></item></channel></rss>"""
+        val rssItems = parseFeedXml(rss, "https://example.com/feed")
+        assertEquals(1, rssItems.size)
+        assertEquals("First & Best", rssItems[0].title)
+        assertEquals("2026-12-30", rssItems[0].date)
+        assertEquals("Hello world & welcome.", rssItems[0].summary)
+        val numeric = parseFeedXml(
+            """<rss><channel><item><title>N</title><link>https://example.com/n</link><description>More&#8230; &#x2713;</description></item></channel></rss>""",
+            "https://example.com/feed",
+        )
+        assertEquals("More… ✓", numeric[0].summary)
+        assertEquals("https://example.com/a", rssItems[0].link)
+
+        val atom = """<feed xmlns="http://www.w3.org/2005/Atom"><title>Feed</title><entry><title>Atom story</title><link rel="alternate" href="https://example.com/atom"/><published>2026-12-30T12:04:09-05:00</published><summary>Plain summary.</summary></entry></feed>"""
+        val atomItems = parseFeedXml(atom, "https://example.com/feed")
+        assertEquals(1, atomItems.size)
+        assertEquals("Atom story", atomItems[0].title)
+        assertEquals("2026-12-30", atomItems[0].date)
+        assertEquals("Plain summary.", atomItems[0].summary)
+        assertEquals("https://example.com/atom", atomItems[0].link)
     }
 }

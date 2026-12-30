@@ -190,6 +190,7 @@ dependencies = [
  "anyhow",
  "eframe",
  "image",
+ "quick-xml",
  "rfd",
  "rqrr",
  "rusqlite",

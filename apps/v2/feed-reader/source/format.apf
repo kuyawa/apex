@@ -1,0 +1,87 @@
+# Feed Reader v2 — semantic, three-source reading workspace.
+
+format "page" {
+    background "background"
+}
+
+format "eyebrow" {
+    color "accent-text"
+    size 12
+    weight 600
+}
+
+format "title" {
+    color "text"
+    size 30
+    weight 600
+}
+
+format "article_title" {
+    color "text"
+    size 26
+    weight 600
+}
+
+format "subtitle" {
+    color "text-muted"
+    size 16
+}
+
+format "section" {
+    color "accent-text"
+    size 12
+    weight 600
+}
+
+format "source" {
+    color "text"
+    size 22
+    weight 600
+}
+
+format "message" {
+    color "accent-text"
+    size 14
+}
+
+format "feed_button" {
+    role "secondary"
+    size 16
+    weight 600
+}
+
+format "primary_button" {
+    role "primary"
+    size 16
+    weight 600
+}
+
+format "quiet_button" {
+    role "quiet"
+    size 16
+    weight 600
+}
+
+format "articles" {
+    color "text"
+    size 16
+}
+
+format "body" {
+    color "text"
+    size 18
+}
+
+format "link" {
+    color "text-muted"
+    size 13
+}
+
+format "footer" {
+    background "surface"
+}
+
+format "footer_hint" {
+    color "text-muted"
+    size 12
+}

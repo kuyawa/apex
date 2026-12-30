@@ -289,3 +289,18 @@ live in the host. The contract is specified in [Canvas](canvas.md), and
 AppScript also gained `while condition { ... }` for app-owned state updates.
 It is the prototype's only loop and is bounded at 100,000 iterations. All other
 control flow is still `if` + `else`.
+
+
+## Feed fetch builtin (2026-12-30)
+
+`__fetch_feed(url)` is the host fetch/parse function used by Feed Reader. It
+requires the `internet` capability granted for this run. It only accepts HTTPS
+URLs, uses a 20-second timeout and a 2 MB response limit, and parses RSS 2.0 or
+Atom into a five-item list: `[status, titles, dates, links, summaries]`. The
+four article lists are aligned text lists; empty results and fetch errors yield
+the same shape with empty lists and an explanatory `status`.
+
+The app uses `column(result, i)` or `get(result, i)` to place the lists into
+state. `__open_url(text)` remains the explicit browser-open function for an
+article link. Feed Reader's three URLs are constants in its script; there is no
+add-source API. See [Feed Reader](feed-reader.md).

@@ -703,6 +703,17 @@ fn eval_call(name: &str, args: &[Value]) -> Result<Value> {
             Ok(Value::Bool(crate::camera::open_browser(text)?))
         }
 
+        "__fetch_feed" => {
+            if args.len() != 1 {
+                bail!("`__fetch_feed` expects 1 argument, got {}", args.len());
+            }
+            let url = match &args[0] {
+                Value::Text(url) if !url.is_empty() => url,
+                _ => bail!("`__fetch_feed` needs a non-empty URL"),
+            };
+            Ok(crate::feeds::fetch_for_script(url))
+        }
+
         "__image_info" => {
             if args.len() != 1 {
                 bail!("`__image_info` expects 1 argument, got {}", args.len());

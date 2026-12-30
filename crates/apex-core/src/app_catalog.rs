@@ -53,6 +53,7 @@ fn icon_png(icon: &str) -> Option<&'static [u8]> {
         "icons/control-sheet.png" => include_bytes!("../../../gallery/icons/control-sheet.png"),
         "icons/counter.png" => include_bytes!("../../../gallery/icons/counter.png"),
         "icons/expenses.png" => include_bytes!("../../../gallery/icons/expenses.png"),
+        "icons/feed-reader.png" => include_bytes!("../../../gallery/icons/feed-reader.png"),
         "icons/gallery.png" => include_bytes!("../../../gallery/icons/gallery.png"),
         "icons/hello.png" => include_bytes!("../../../gallery/icons/hello.png"),
         "icons/messenger.png" => include_bytes!("../../../gallery/icons/messenger.png"),

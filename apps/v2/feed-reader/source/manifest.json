@@ -1,0 +1,20 @@
+{
+  "schema": "apx-proto-1",
+  "id": "net.kuyawa.feedreader",
+  "name": "Feed Reader",
+  "version": "0.2.0",
+  "window": {
+    "title": "Feed Reader — APEX",
+    "width": 980,
+    "height": 780
+  },
+  "entry": {
+    "layout": "layout.apl",
+    "format": "format.apf",
+    "script": "script.aps"
+  },
+  "permissions": [
+    "internet"
+  ],
+  "icon": "icon.png"
+}
