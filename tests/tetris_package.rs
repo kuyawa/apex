@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::sync::Mutex;
 
 use apex_appbrowser::apl::{LayoutKind, LayoutNode};
 use apex_appbrowser::apx;
@@ -40,6 +41,8 @@ fn tetris_is_a_single_custom_drawn_canvas_with_no_widgets() {
 }
 
 use apex_appbrowser::script::{Runtime, Value};
+
+static CANVAS_TEST_LOCK: Mutex<()> = Mutex::new(());
 
 fn send_tetris_event(runtime: &mut Runtime, event: Vec<Value>) {
     apex_appbrowser::canvas::publish_event(event, 560, 800);
@@ -97,6 +100,9 @@ fn key(runtime: &mut Runtime, name: &str) {
 
 #[test]
 fn tetris_canvas_script_handles_taps_gravity_help_back_and_pause() {
+    let _guard = CANVAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let mut app = apx::load_path(&package_path()).expect("load Tetris");
     send_tetris_event(&mut app.runtime, vec![Value::Text("ready".into())]);
     assert_eq!(app.runtime.int("phase"), Some(0));
@@ -177,6 +183,9 @@ fn tetris_canvas_script_handles_taps_gravity_help_back_and_pause() {
 
 #[test]
 fn tetris_canvas_script_clears_a_full_row_for_score() {
+    let _guard = CANVAS_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
     let mut app = apx::load_path(&package_path()).expect("load Tetris");
     send_tetris_event(&mut app.runtime, vec![Value::Text("ready".into())]);
     key(&mut app.runtime, "enter");
