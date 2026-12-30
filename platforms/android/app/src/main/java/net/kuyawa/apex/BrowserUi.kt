@@ -871,7 +871,6 @@ private fun GalleryAppTile(
             textAlign = TextAlign.Center,
             maxLines = 2,
         )
-        Text("v${entry.version}", color = Muted, fontSize = 10.sp)
     }
 }
 
@@ -924,7 +923,6 @@ private fun RecentAppTile(
             textAlign = TextAlign.Center,
             maxLines = 2,
         )
-        Text("v${entry.version}", color = Muted, fontSize = 10.sp)
     }
 }
 

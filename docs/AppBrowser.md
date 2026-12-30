@@ -118,7 +118,7 @@ a separate list for local files once there are any.
   entry per app id. Only local opens are recorded; remote-address history is
   not included.
 - Home is 760×652 and shows the same centered **RECENT APPS** gallery as
-  Android (three columns, name + version under each icon). Clicking a tile
+  Android (three columns, name under each icon). Clicking a tile
   passes its source path through the normal APX loader and App Review;
   **Clear recent apps** removes the records and cached icons.
 - Capture: `docs/images/appbrowser-0.2.0-macos-recents.png`.

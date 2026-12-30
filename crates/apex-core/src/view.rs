@@ -592,7 +592,6 @@ fn draw_home_gallery_tile(
     action: &mut HomeAction,
 ) {
     const TEXT: Color32 = Color32::from_rgb(0xf8, 0xfa, 0xfc);
-    const MUTED: Color32 = Color32::from_rgb(0x94, 0xa3, 0xb8);
     const ACCENT: Color32 = Color32::from_rgb(0x60, 0xa5, 0xfa);
 
     let inner = ui.allocate_ui_with_layout(
@@ -632,14 +631,6 @@ fn draw_home_gallery_tile(
                 ui.add(
                     egui::Label::new(egui::RichText::new(&app.name).size(13.0).color(TEXT))
                         .selectable(false),
-                );
-                ui.add(
-                    egui::Label::new(
-                        egui::RichText::new(format!("v{}", app.version))
-                            .size(11.0)
-                            .color(MUTED),
-                    )
-                    .selectable(false),
                 );
             });
         },
@@ -718,7 +709,6 @@ fn draw_home_recent_tile(
     open_recent: &mut Option<PathBuf>,
 ) {
     const TEXT: Color32 = Color32::from_rgb(0xf8, 0xfa, 0xfc);
-    const MUTED: Color32 = Color32::from_rgb(0x94, 0xa3, 0xb8);
     const ACCENT: Color32 = Color32::from_rgb(0x60, 0xa5, 0xfa);
 
     let inner = ui.allocate_ui_with_layout(
@@ -758,14 +748,6 @@ fn draw_home_recent_tile(
                 ui.add(
                     egui::Label::new(egui::RichText::new(&entry.name).size(13.0).color(TEXT))
                         .selectable(false),
-                );
-                ui.add(
-                    egui::Label::new(
-                        egui::RichText::new(format!("v{}", entry.version))
-                            .size(11.0)
-                            .color(MUTED),
-                    )
-                    .selectable(false),
                 );
             });
         },
