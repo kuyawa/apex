@@ -2107,21 +2107,33 @@ fn draw_chat(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
                     Some((sender, body)) => (sender, body),
                     None => ("", raw.as_str()),
                 };
-                let display = if is_mine {
-                    body.to_owned()
-                } else if sender.is_empty() {
-                    raw.clone()
-                } else {
-                    format!("{sender}\n{body}")
-                };
                 let fg = if is_mine { my_fg } else { text_color };
                 let bg = if is_mine { my_bg } else { incoming_bg };
                 let wrap = (max_bubble - 24.0).max(60.0);
-                let galley =
-                    ui.painter()
-                        .layout(display, egui::FontId::proportional(size), fg, wrap);
-                let bubble_w = (galley.size().x + 24.0).max(56.0).min(max_bubble);
-                let bubble_h = galley.size().y + 16.0;
+                let body_galley = ui.painter().layout(
+                    body.to_owned(),
+                    egui::FontId::proportional(size),
+                    fg,
+                    wrap,
+                );
+                let sender_galley = if !is_mine && !sender.is_empty() {
+                    Some(ui.painter().layout(
+                        sender.to_owned(),
+                        egui::FontId::proportional((size - 3.0).max(11.0)),
+                        ctx.token("accent-text"),
+                        wrap,
+                    ))
+                } else {
+                    None
+                };
+                let mut content_w = body_galley.size().x;
+                let mut content_h = body_galley.size().y;
+                if let Some(sender_galley) = &sender_galley {
+                    content_w = content_w.max(sender_galley.size().x);
+                    content_h += sender_galley.size().y + 4.0;
+                }
+                let bubble_w = (content_w + 24.0).max(56.0).min(max_bubble);
+                let bubble_h = content_h + 16.0;
                 let (row, _) =
                     ui.allocate_exact_size(egui::vec2(width, bubble_h), egui::Sense::hover());
                 let x = if is_mine {
@@ -2135,7 +2147,13 @@ fn draw_chat(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
                 );
                 let painter = ui.painter();
                 painter.rect_filled(bubble, egui::CornerRadius::same(14), bg);
-                painter.galley(bubble.min + egui::vec2(12.0, 8.0), galley, fg);
+                let mut cursor = bubble.min + egui::vec2(12.0, 8.0);
+                if let Some(sender_galley) = sender_galley {
+                    let sender_height = sender_galley.size().y;
+                    painter.galley(cursor, sender_galley, ctx.token("accent-text"));
+                    cursor.y += sender_height + 4.0;
+                }
+                painter.galley(cursor, body_galley, fg);
             }
         });
 }

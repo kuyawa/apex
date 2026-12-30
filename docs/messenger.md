@@ -30,7 +30,9 @@ independently (sticking to the newest message).
 
 - `chat` binds the message text list and the parallel `mine` boolean list.
 - Outgoing bubbles are violet and right-aligned; incoming bubbles are dark,
-  left-aligned, and show the sender name above the text.
+  left-aligned, and show the sender name above the text. The sender label uses
+  the theme's `accent-text` token — purple in the violet theme — on both Mac and
+  Android.
 - The bottom row has a full-width `Message Home` text field followed by a
   compact square send button with a `➤` arrow glyph instead of a text label.
   Enter in the field also sends.
@@ -115,3 +117,6 @@ and Dark with high contrast on:
 Mac inline appearance header, restored to System theme and contrast off:
 
 ![Mac inline appearance header](images/mac-messenger-appearance.webp)
+
+
+![Mac incoming sender label in purple](images/mac-messenger-purple-sender.webp)
