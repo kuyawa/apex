@@ -29,7 +29,7 @@ pub struct FeedArticle {
 
 /// Fetches and parses an RSS 2.0 or Atom feed.
 ///
-/// This is the implementation behind AppScript's `__fetch_feed` host function.
+/// This is the implementation behind AppScript's `apex.fetch_feed` host function.
 /// Its return shape is `[status, titles, dates, links, summaries]`.
 pub fn fetch_for_script(url: &str) -> Value {
     match fetch(url) {

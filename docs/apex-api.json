@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "namespace": "apex",
+  "naming": "lowercase snake_case; dots are reserved for the apex namespace",
+  "note": "Functions are available in AppScript and actions can be used as button action names. Capability requirements are enforced by the app manifest and App Review; this registry is descriptive, not a grant.",
+  "functions": [
+    {
+      "name": "apex.canvas_event",
+      "args": [],
+      "returns": "text or list",
+      "permission": null,
+      "effect": "Reads the most recent canvas event.",
+      "example": "event = apex.canvas_event()"
+    },
+    {
+      "name": "apex.canvas_size",
+      "args": [],
+      "returns": "[width, height]",
+      "permission": null,
+      "effect": "Reads the last measured canvas size in logical points.",
+      "example": "size = apex.canvas_size()"
+    },
+    {
+      "name": "apex.camera_capture",
+      "args": [],
+      "returns": "bool",
+      "permission": "camera",
+      "effect": "Starts an asynchronous still capture and returns whether it started.",
+      "example": "started = apex.camera_capture()"
+    },
+    {
+      "name": "apex.decode_qr_image",
+      "args": ["text image path"],
+      "returns": "text",
+      "permission": "files",
+      "effect": "Decodes a QR image from the path, returning empty text when no QR is found.",
+      "example": "payload = apex.decode_qr_image(path)"
+    },
+    {
+      "name": "apex.fetch_feed",
+      "args": ["text HTTPS URL"],
+      "returns": "[status, titles, dates, links, summaries]",
+      "permission": "internet",
+      "effect": "Fetches and parses an HTTPS RSS or Atom feed asynchronously through the host.",
+      "example": "feed = apex.fetch_feed(url)"
+    },
+    {
+      "name": "apex.image_info",
+      "args": ["text image path"],
+      "returns": "[name, width, height, bytes]",
+      "permission": "files",
+      "effect": "Reads image dimensions and file metadata.",
+      "example": "info = apex.image_info(path)"
+    },
+    {
+      "name": "apex.lan_profile_name",
+      "args": [],
+      "returns": "text",
+      "permission": "local_network",
+      "effect": "Reads the saved local-network display name.",
+      "example": "name = apex.lan_profile_name()"
+    },
+    {
+      "name": "apex.lan_profile_set",
+      "args": ["text display name"],
+      "returns": "bool",
+      "permission": "local_network",
+      "effect": "Saves a 1–32 character local-network display name.",
+      "example": "saved = apex.lan_profile_set(name)"
+    },
+    {
+      "name": "apex.lan_send",
+      "args": ["text message"],
+      "returns": "bool",
+      "permission": "local_network",
+      "effect": "Queues a message for peers in the current LAN room.",
+      "example": "queued = apex.lan_send(message)"
+    },
+    {
+      "name": "apex.open_url",
+      "args": ["text URL"],
+      "returns": "bool",
+      "permission": null,
+      "effect": "Opens an explicit http or https URL in the system browser.",
+      "example": "opened = apex.open_url(url)"
+    },
+    {
+      "name": "apex.pick_image",
+      "args": [],
+      "returns": "text",
+      "permission": "files",
+      "effect": "Opens the system image picker and returns the selected path, or empty text.",
+      "example": "path = apex.pick_image()"
+    },
+    {
+      "name": "apex.picked_image_path",
+      "args": [],
+      "returns": "text",
+      "permission": "files",
+      "effect": "Reads the path selected by the most recent system image picker (the asynchronous Android flow).",
+      "example": "path = apex.picked_image_path()"
+    },
+    {
+      "name": "apex.sqlite_exec",
+      "args": ["text SQL", "list params"],
+      "returns": "int",
+      "permission": "storage",
+      "effect": "Executes SQL against app-private SQLite storage and returns the changed row count.",
+      "example": "changed = apex.sqlite_exec(sql, params)"
+    },
+    {
+      "name": "apex.sqlite_query",
+      "args": ["text SQL", "list params"],
+      "returns": "list of rows",
+      "permission": "storage",
+      "effect": "Queries app-private SQLite storage and returns rows of text values.",
+      "example": "rows = apex.sqlite_query(sql, params)"
+    },
+    {
+      "name": "apex.support_image_labels",
+      "args": [],
+      "returns": "list of text",
+      "permission": null,
+      "effect": "Reads the labels for app-bundled support images.",
+      "example": "labels = apex.support_image_labels()"
+    },
+    {
+      "name": "apex.support_images",
+      "args": [],
+      "returns": "list of text",
+      "permission": null,
+      "effect": "Reads sorted paths for app-bundled support images.",
+      "example": "paths = apex.support_images()"
+    }
+  ],
+  "actions": [
+    {
+      "name": "apex.theme_cycle",
+      "permission": null,
+      "effect": "Cycles the app theme preference: System → Light → Dark → System.",
+      "example": "button \"Theme\" { action \"apex.theme_cycle\" icon \"theme\" format \"theme_icon\" }"
+    },
+    {
+      "name": "apex.contrast_toggle",
+      "permission": null,
+      "effect": "Toggles the shared high-contrast setting.",
+      "example": "button \"High contrast\" { action \"apex.contrast_toggle\" icon \"contrast\" format \"theme_icon\" }"
+    }
+  ]
+}

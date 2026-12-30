@@ -28,6 +28,7 @@ A piece document collects its responsibilities, vocabulary, accepted boundaries,
 | [Canvas](canvas.md) | Generic scripted Canvas | Frame commands, events, ticks, Android Back gate | Implemented — macOS + Android |
 | [macOS sign-off](macos-signoff.md) | Final v2 app sign-off | All ten apps opened and validated on macOS | Passed — 2026-12-29 |
 | [AppScript](AppScript.md) | AppScript / APS (`.aps`) | State, logic, action handlers, AI-first language direction | Working draft |
+| [APEX API reference](apex-api.md) | Host APIs (`apex.*`) | Generated from the machine-readable registry; functions, actions, permissions, examples | Current |
 | [AppModules](AppModules.md) | AppModule / APM (`.apm`) | Loading, composition, module graph | Seed |
 | [AppPackage](AppPackage.md) | APX (`.apx`) | App package, identity, signature, manifest | Seed |
 | [AppCapabilities](AppCapabilities.md) | Capability layer | Sandbox, permissions, capability brokerage | Seed |

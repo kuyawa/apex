@@ -37,7 +37,7 @@ in App Review.
 The control is an AppView surface, not an iframe or HTML document node. The
 web engine owns the page content; APEX owns its rectangle, lifecycle, and
 permission gate. The first slice permits one main-frame web view per app
-window. `Open in browser` remains available to apps through `__open_url`.
+window. `Open in browser` remains available to apps through `apex.open_url`.
 
 ## Follow-ups
 

@@ -54,7 +54,7 @@ const THUMBNAIL_GAP: f32 = crate::geometry::SPACE_SM;
 /// Everything the draw functions need to resolve semantic appearance.
 /// Ordinary button actions handled by AppView rather than the app script.
 pub fn is_reserved_action(name: &str) -> bool {
-    matches!(name, "__theme_cycle" | "__contrast_toggle")
+    crate::script::APEX_ACTIONS.contains(&name)
 }
 
 #[derive(Clone, Copy)]
@@ -1368,10 +1368,10 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
 
             if clicked && let Some(action) = &node.action {
                 let appearance = match action.as_str() {
-                    "__theme_cycle" => Some(AppearanceAction::SetTheme(next_theme_preference(
+                    "apex.theme_cycle" => Some(AppearanceAction::SetTheme(next_theme_preference(
                         ctx.theme_preference,
                     ))),
-                    "__contrast_toggle" => Some(AppearanceAction::ToggleContrast),
+                    "apex.contrast_toggle" => Some(AppearanceAction::ToggleContrast),
                     _ => None,
                 };
                 if let Some(appearance) = appearance {

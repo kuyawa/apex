@@ -16,7 +16,7 @@ requested.
 
 - **Viewfinder** — a front-facing CameraX preview with a Take photo button.
   `camera { facing "front" mode "photo" bind "shot" action "photo_ready" }`.
-- **Capture** — Take photo calls `__camera_capture()`. The call returns whether
+- **Capture** — Take photo calls `apex.camera_capture()`. The call returns whether
   the capture request started; the device writes the resulting JPEG path into
   `shot` and calls `photo_ready` when the asynchronous camera callback lands.
   The UI stays responsive while the capture is in flight.
@@ -46,7 +46,7 @@ The debug build on the phone showed:
 
 This Mac mini has no camera. Its App Review still shows the Camera switch, and
 opening without it gives the same no-camera state. Take photo returns the
-no-photo guidance without blocking because `__camera_capture()` reports no
+no-photo guidance without blocking because `apex.camera_capture()` reports no
 capture. A live macOS camera capture path is not implemented in this host.
 
 ## Not included yet

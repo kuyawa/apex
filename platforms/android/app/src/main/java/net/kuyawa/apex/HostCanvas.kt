@@ -1,6 +1,6 @@
 package net.kuyawa.apex
 
-/** Transient Canvas event and geometry for AppScript's __canvas_event/__canvas_size builtins. */
+/** Transient Canvas event and geometry for AppScript's apex.canvas_event/apex.canvas_size builtins. */
 object HostCanvas {
     var event: Value = Value.ListValue(emptyList())
         private set

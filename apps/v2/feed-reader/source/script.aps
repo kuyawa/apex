@@ -27,7 +27,7 @@ state {
 action "on_open" {
     selected_feed = 0
     source_name = "Hacker News"
-    result = __fetch_feed(get(feed_urls, selected_feed))
+    result = apex.fetch_feed(get(feed_urls, selected_feed))
     status = get(result, 0)
     titles = get(result, 1)
     dates = get(result, 2)
@@ -41,7 +41,7 @@ action "on_open" {
 action "select_hn" {
     selected_feed = 0
     source_name = "Hacker News"
-    result = __fetch_feed(get(feed_urls, selected_feed))
+    result = apex.fetch_feed(get(feed_urls, selected_feed))
     status = get(result, 0)
     titles = get(result, 1)
     dates = get(result, 2)
@@ -55,7 +55,7 @@ action "select_hn" {
 action "select_ars" {
     selected_feed = 1
     source_name = "Ars Technica"
-    result = __fetch_feed(get(feed_urls, selected_feed))
+    result = apex.fetch_feed(get(feed_urls, selected_feed))
     status = get(result, 0)
     titles = get(result, 1)
     dates = get(result, 2)
@@ -69,7 +69,7 @@ action "select_ars" {
 action "select_verge" {
     selected_feed = 2
     source_name = "The Verge"
-    result = __fetch_feed(get(feed_urls, selected_feed))
+    result = apex.fetch_feed(get(feed_urls, selected_feed))
     status = get(result, 0)
     titles = get(result, 1)
     dates = get(result, 2)
@@ -105,6 +105,6 @@ action "back" {
 
 action "open_article" {
     if detail_link != "" {
-        opened = __open_url(detail_link)
+        opened = apex.open_url(detail_link)
     }
 }

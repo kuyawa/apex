@@ -38,10 +38,10 @@ Everything game-specific lives in APX state, script and commands.
 
 ## Events and builtins
 
-An action reads the current event through `__canvas_event()` and the logical
-surface size through `__canvas_size()`.
+An action reads the current event through `apex.canvas_event()` and the logical
+surface size through `apex.canvas_size()`.
 
-| `__canvas_event()` | Meaning |
+| `apex.canvas_event()` | Meaning |
 |---|---|
 | `["ready"]` | First event for a mounted Canvas. Build the initial frame here. |
 | `["resize"]` | Logical width/height changed. |
@@ -50,7 +50,7 @@ surface size through `__canvas_size()`.
 | `["tick", dt_ms]` | Sent while the `tick` state variable is true. `dt_ms` is clamped to 0–100 ms. |
 | `["back"]` | Android system Back sent while `back_when` is true. |
 
-`__canvas_size()` returns `[width, height]` in logical points. It is the same
+`apex.canvas_size()` returns `[width, height]` in logical points. It is the same
 coordinate system used by draw commands: macOS points and Android density-
 independent pixels. The Android renderer scales commands to physical pixels;
 APX code does not deal with density.
@@ -92,7 +92,7 @@ list: each event usually builds a new list and assigns it to `frame`.
 
 ## Update loop
 
-The app calls `__canvas_event()` from the action named by `action`. It branches
+The app calls `apex.canvas_event()` from the action named by `action`. It branches
 on the event kind, mutates state, and assigns the next `frame`. Setting the
 `tick` state variable to true asks the host for timer events; assigning false
 stops them. The host does not interpret game states such as ready, playing or

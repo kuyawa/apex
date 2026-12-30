@@ -101,7 +101,10 @@ pub fn load_path(path: &Path) -> Result<LoadedApp> {
     }
     for action in layout.referenced_actions() {
         if !runtime.has_action(action) && !crate::view::is_reserved_action(action) {
-            bail!("layout references unknown action `{action}`");
+            let hint = crate::script::apex_suggestion(action)
+                .map(|candidate| format!("; did you mean `{candidate}`?"))
+                .unwrap_or_default();
+            bail!("layout references unknown action `{action}`{hint}");
         }
     }
     validate_binding_types(&layout, &runtime)?;

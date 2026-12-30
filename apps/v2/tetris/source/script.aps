@@ -117,7 +117,7 @@ state {
 # Metric list indices (P = points): 0 w, 1 h, 2 outer, 3 header, 4 bx, 5 by,
 # 6 bw, 7 bh, 8 help size, 9 help x, 10 help y, 11 grid x, 12 grid y, 13 cell.
 function "canvas_geometry"() {
-    size = __canvas_size()
+    size = apex.canvas_size()
     w = get(size, 0)
     h = get(size, 1)
     m = w
@@ -510,7 +510,7 @@ function "point_in"(x, y, lx, ty, ww, hh) {
 }
 
 action "canvas_event" {
-    ev = __canvas_event()
+    ev = apex.canvas_event()
     kind = get(ev, 0)
     g = canvas_geometry()
     act = "none"

@@ -4,6 +4,29 @@ use anyhow::{Context, Result, bail};
 
 use crate::lexer::{Cursor, Token, TokenKind, lex};
 
+/// Canonical AppScript-facing host APIs. Keep this list in sync with
+/// docs/apex-api.json and the Kotlin interpreter.
+pub const APEX_FUNCTIONS: &[&str] = &[
+    "apex.canvas_event",
+    "apex.canvas_size",
+    "apex.camera_capture",
+    "apex.decode_qr_image",
+    "apex.fetch_feed",
+    "apex.image_info",
+    "apex.lan_profile_name",
+    "apex.lan_profile_set",
+    "apex.lan_send",
+    "apex.open_url",
+    "apex.pick_image",
+    "apex.picked_image_path",
+    "apex.sqlite_exec",
+    "apex.sqlite_query",
+    "apex.support_image_labels",
+    "apex.support_images",
+];
+/// Reserved action names handled by AppView itself.
+pub const APEX_ACTIONS: &[&str] = &["apex.contrast_toggle", "apex.theme_cycle"];
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Value {
     Int(i64),
@@ -593,21 +616,27 @@ fn eval_call(name: &str, args: &[Value]) -> Result<Value> {
             }
             Ok(Value::List(result))
         }
-        "__canvas_event" => {
+        "apex.canvas_event" => {
             if !args.is_empty() {
-                bail!("`__canvas_event` expects 0 arguments, got {}", args.len());
+                bail!(
+                    "`apex.canvas_event` expects 0 arguments, got {}",
+                    args.len()
+                );
             }
             Ok(crate::canvas::event())
         }
-        "__canvas_size" => {
+        "apex.canvas_size" => {
             if !args.is_empty() {
-                bail!("`__canvas_size` expects 0 arguments, got {}", args.len());
+                bail!("`apex.canvas_size` expects 0 arguments, got {}", args.len());
             }
             Ok(crate::canvas::size())
         }
-        "__support_images" => {
+        "apex.support_images" => {
             if !args.is_empty() {
-                bail!("`__support_images` expects 0 arguments, got {}", args.len());
+                bail!(
+                    "`apex.support_images` expects 0 arguments, got {}",
+                    args.len()
+                );
             }
             Ok(Value::List(
                 crate::support_resources::names()
@@ -617,10 +646,10 @@ fn eval_call(name: &str, args: &[Value]) -> Result<Value> {
                     .collect(),
             ))
         }
-        "__support_image_labels" => {
+        "apex.support_image_labels" => {
             if !args.is_empty() {
                 bail!(
-                    "`__support_image_labels` expects 0 arguments, got {}",
+                    "`apex.support_image_labels` expects 0 arguments, got {}",
                     args.len()
                 );
             }
@@ -631,97 +660,115 @@ fn eval_call(name: &str, args: &[Value]) -> Result<Value> {
                     .collect(),
             ))
         }
-        "__pick_image" => {
+        "apex.pick_image" => {
             if !args.is_empty() {
-                bail!("`__pick_image` expects 0 arguments, got {}", args.len());
+                bail!("`apex.pick_image` expects 0 arguments, got {}", args.len());
             }
             let selected =
                 crate::file_picker::pick_image().context("opening the system image picker")?;
             Ok(Value::Text(selected.unwrap_or_default()))
         }
-        "__camera_capture" => {
+        "apex.picked_image_path" => {
             if !args.is_empty() {
-                bail!("`__camera_capture` expects 0 arguments, got {}", args.len());
+                bail!(
+                    "`apex.picked_image_path` expects 0 arguments, got {}",
+                    args.len()
+                );
+            }
+            Ok(Value::Text(crate::file_picker::picked_image_path()))
+        }
+        "apex.camera_capture" => {
+            if !args.is_empty() {
+                bail!(
+                    "`apex.camera_capture` expects 0 arguments, got {}",
+                    args.len()
+                );
             }
             Ok(Value::Bool(crate::camera::capture_still()?.is_some()))
         }
-        "__decode_qr_image" => {
+        "apex.decode_qr_image" => {
             if args.len() != 1 {
-                bail!("`__decode_qr_image` expects 1 argument, got {}", args.len());
+                bail!(
+                    "`apex.decode_qr_image` expects 1 argument, got {}",
+                    args.len()
+                );
             }
             let path = match &args[0] {
                 Value::Text(path) if !path.is_empty() => path,
-                _ => bail!("`__decode_qr_image` needs a non-empty image path"),
+                _ => bail!("`apex.decode_qr_image` needs a non-empty image path"),
             };
             Ok(Value::Text(
                 crate::camera::decode_qr_file(path).unwrap_or_default(),
             ))
         }
-        "__lan_send" => {
+        "apex.lan_send" => {
             if args.len() != 1 {
-                bail!("`__lan_send` expects 1 argument, got {}", args.len());
+                bail!("`apex.lan_send` expects 1 argument, got {}", args.len());
             }
             let text = match &args[0] {
                 Value::Text(text) => text,
                 other => bail!(
-                    "`__lan_send` message must be text, got {}",
+                    "`apex.lan_send` message must be text, got {}",
                     other.type_name()
                 ),
             };
             Ok(Value::Bool(crate::lan::send_message(text)))
         }
-        "__lan_profile_name" => {
+        "apex.lan_profile_name" => {
             if !args.is_empty() {
                 bail!(
-                    "`__lan_profile_name` expects 0 arguments, got {}",
+                    "`apex.lan_profile_name` expects 0 arguments, got {}",
                     args.len()
                 );
             }
             Ok(Value::Text(crate::lan::profile_name()))
         }
-        "__lan_profile_set" => {
+        "apex.lan_profile_set" => {
             if args.len() != 1 {
-                bail!("`__lan_profile_set` expects 1 argument, got {}", args.len());
+                bail!(
+                    "`apex.lan_profile_set` expects 1 argument, got {}",
+                    args.len()
+                );
             }
             let text = match &args[0] {
                 Value::Text(text) => text,
                 other => bail!(
-                    "`__lan_profile_set` name must be text, got {}",
+                    "`apex.lan_profile_set` name must be text, got {}",
                     other.type_name()
                 ),
             };
             Ok(Value::Bool(crate::lan::save_profile_name(text)))
         }
-        "__open_url" => {
+        "apex.open_url" => {
             if args.len() != 1 {
-                bail!("`__open_url` expects 1 argument, got {}", args.len());
+                bail!("`apex.open_url` expects 1 argument, got {}", args.len());
             }
             let text = match &args[0] {
                 Value::Text(text) => text,
-                other => bail!("`__open_url` expects text, got {}", other.type_name()),
+                other => bail!("`apex.open_url` expects text, got {}", other.type_name()),
             };
             Ok(Value::Bool(crate::camera::open_browser(text)?))
         }
 
-        "__fetch_feed" => {
+        "apex.fetch_feed" => {
             if args.len() != 1 {
-                bail!("`__fetch_feed` expects 1 argument, got {}", args.len());
+                bail!("`apex.fetch_feed` expects 1 argument, got {}", args.len());
             }
             let url = match &args[0] {
                 Value::Text(url) if !url.is_empty() => url,
-                _ => bail!("`__fetch_feed` needs a non-empty URL"),
+                _ => bail!("`apex.fetch_feed` needs a non-empty URL"),
             };
             Ok(crate::feeds::fetch_for_script(url))
         }
 
-        "__image_info" => {
+        "apex.image_info" => {
             if args.len() != 1 {
-                bail!("`__image_info` expects 1 argument, got {}", args.len());
+                bail!("`apex.image_info` expects 1 argument, got {}", args.len());
             }
             let path = match &args[0] {
                 Value::Text(path) => path,
                 other => bail!(
-                    "`__image_info` path must be text, got {}",
+                    "`apex.image_info` path must be text, got {}",
                     other.type_name()
                 ),
             };
@@ -739,39 +786,47 @@ fn eval_call(name: &str, args: &[Value]) -> Result<Value> {
                 Value::Int(size as i64),
             ]))
         }
-        "__sqlite_query" => {
+        "apex.sqlite_query" => {
             if args.len() != 2 {
-                bail!("`__sqlite_query` expects 2 arguments, got {}", args.len());
+                bail!(
+                    "`apex.sqlite_query` expects 2 arguments, got {}",
+                    args.len()
+                );
             }
             let sql = match &args[0] {
                 Value::Text(sql) => sql,
                 other => bail!(
-                    "`__sqlite_query` SQL must be text, got {}",
+                    "`apex.sqlite_query` SQL must be text, got {}",
                     other.type_name()
                 ),
             };
-            let params = expect_list(&args[1], "`__sqlite_query` params")?;
+            let params = expect_list(&args[1], "`apex.sqlite_query` params")?;
             let rows = crate::sqlite_storage::query(sql, params)
                 .context("querying app-private SQLite storage")?;
             Ok(Value::List(rows.into_iter().map(Value::List).collect()))
         }
-        "__sqlite_exec" => {
+        "apex.sqlite_exec" => {
             if args.len() != 2 {
-                bail!("`__sqlite_exec` expects 2 arguments, got {}", args.len());
+                bail!("`apex.sqlite_exec` expects 2 arguments, got {}", args.len());
             }
             let sql = match &args[0] {
                 Value::Text(sql) => sql,
                 other => bail!(
-                    "`__sqlite_exec` SQL must be text, got {}",
+                    "`apex.sqlite_exec` SQL must be text, got {}",
                     other.type_name()
                 ),
             };
-            let params = expect_list(&args[1], "`__sqlite_exec` params")?;
+            let params = expect_list(&args[1], "`apex.sqlite_exec` params")?;
             let changed = crate::sqlite_storage::execute(sql, params)
                 .context("executing app-private SQLite statement")?;
             Ok(Value::Int(changed))
         }
-        other => bail!("unknown function `{other}`"),
+        other => {
+            let hint = apex_suggestion(other)
+                .map(|candidate| format!("; did you mean `{candidate}`?"))
+                .unwrap_or_default();
+            bail!("unknown function `{other}`{hint}")
+        }
     }
 }
 
@@ -938,6 +993,12 @@ impl Script {
                 bail!("unclosed `state` block");
             }
             let assignment = parse_assignment(&mut cursor)?;
+            if assignment.target.starts_with("apex.") {
+                bail!(
+                    "state variable `{}` uses the reserved `apex.` namespace",
+                    assignment.target
+                );
+            }
             if !state_names.insert(assignment.target.clone()) {
                 bail!("duplicate state variable `{}`", assignment.target);
             }
@@ -951,6 +1012,9 @@ impl Script {
                 let (name, _) = cursor.expect_string("a function name")?;
                 if name.trim().is_empty() {
                     bail!("function name cannot be empty");
+                }
+                if name.starts_with("apex.") {
+                    bail!("function `{name}` uses the reserved `apex.` namespace");
                 }
                 if functions.contains_key(&name) || actions.contains_key(&name) {
                     bail!("duplicate function `{name}`");
@@ -991,6 +1055,9 @@ impl Script {
             let (name, _) = cursor.expect_string("an action name")?;
             if name.trim().is_empty() {
                 bail!("action name cannot be empty");
+            }
+            if name.starts_with("apex.") {
+                bail!("action `{name}` uses the reserved `apex.` namespace");
             }
             if actions.contains_key(&name) {
                 bail!("duplicate action `{name}`");
@@ -1118,6 +1185,9 @@ fn parse_statement(cursor: &mut Cursor) -> Result<Statement> {
 
 fn parse_assignment(cursor: &mut Cursor) -> Result<Assignment> {
     let (target, line) = cursor.expect_ident("a state variable")?;
+    if target.starts_with("apex.") {
+        bail!("line {line}: state variable `{target}` uses the reserved `apex.` namespace");
+    }
     if !is_state_name(&target) {
         bail!("line {line}: `{target}` is not a valid state variable name");
     }
@@ -1226,6 +1296,12 @@ fn parse_primary(cursor: &mut Cursor) -> Result<Expr> {
             } else if word == "false" {
                 cursor.bump();
                 Ok(Expr::Bool(false))
+            } else if word.starts_with("apex.") {
+                cursor.bump();
+                if !matches!(cursor.peek_kind(), Some(TokenKind::LParen)) {
+                    bail!("line {line}: Apex API `{word}` must be called with parentheses");
+                }
+                parse_call(word, cursor)
             } else if is_state_name(&word) {
                 cursor.bump();
                 if matches!(cursor.peek_kind(), Some(TokenKind::LParen)) {
@@ -1668,5 +1744,94 @@ mod tests {
         let mut runtime = Runtime::from_script(Some(&endless)).unwrap();
         let error = runtime.perform("spin").unwrap_err();
         assert!(format!("{error:#}").contains("100,000"), "{error:#}");
+    }
+}
+
+fn edit_distance(a: &str, b: &str) -> usize {
+    let a = a.chars().collect::<Vec<_>>();
+    let b = b.chars().collect::<Vec<_>>();
+    let mut previous = (0..=b.len()).collect::<Vec<_>>();
+    for (i, ca) in a.iter().enumerate() {
+        let mut current = vec![i + 1; b.len() + 1];
+        for (j, cb) in b.iter().enumerate() {
+            let substitution = previous[j] + usize::from(ca != cb);
+            current[j + 1] = (current[j] + 1).min(previous[j + 1] + 1).min(substitution);
+        }
+        previous = current;
+    }
+    previous[b.len()]
+}
+
+/// Suggest a close valid apex API name for a mistyped unknown call.
+pub fn apex_suggestion(name: &str) -> Option<&'static str> {
+    let normalized = name.replace('_', "").to_ascii_lowercase();
+    APEX_FUNCTIONS
+        .iter()
+        .chain(APEX_ACTIONS.iter())
+        .copied()
+        .min_by_key(|candidate| {
+            edit_distance(
+                &normalized,
+                &candidate.replace('_', "").to_ascii_lowercase(),
+            )
+        })
+        .filter(|candidate| {
+            edit_distance(
+                &normalized,
+                &candidate.replace('_', "").to_ascii_lowercase(),
+            ) <= 3
+        })
+}
+
+#[cfg(test)]
+mod apex_api_tests {
+    use super::*;
+
+    #[test]
+    fn apex_registry_matches_host_functions_and_actions() {
+        let registry: serde_json::Value =
+            serde_json::from_str(include_str!("../../../docs/apex-api.json")).unwrap();
+        let mut functions = registry["functions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["name"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>();
+        let mut actions = registry["actions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["name"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>();
+        functions.sort();
+        actions.sort();
+        let mut expected_functions = APEX_FUNCTIONS
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect::<Vec<_>>();
+        expected_functions.sort();
+        let mut expected_actions = APEX_ACTIONS
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect::<Vec<_>>();
+        expected_actions.sort();
+        assert_eq!(functions, expected_functions);
+        assert_eq!(actions, expected_actions);
+    }
+
+    #[test]
+    fn apex_namespace_is_reserved_and_unknown_calls_get_a_suggestion() {
+        let state = Script::parse("state { apex.foo = 1 }")
+            .unwrap_err()
+            .to_string();
+        assert!(state.contains("reserved `apex.`"), "{state}");
+        let action = Script::parse("state { x = 1 } action \"apex.custom\" { x = 2 }")
+            .unwrap_err()
+            .to_string();
+        assert!(action.contains("reserved `apex.`"), "{action}");
+        assert_eq!(apex_suggestion("apex.fetchfeed"), Some("apex.fetch_feed"));
+        let script = Script::parse(r#"state { value = apex.fetchfeed("x") }"#).unwrap();
+        let error = format!("{:#}", Runtime::from_script(Some(&script)).unwrap_err());
+        assert!(error.contains("did you mean `apex.fetch_feed`?"), "{error}");
     }
 }

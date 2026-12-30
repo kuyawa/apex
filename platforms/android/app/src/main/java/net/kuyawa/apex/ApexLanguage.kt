@@ -5,6 +5,26 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 
 class ApexError(message: String) : Exception(message)
 
+val APEX_FUNCTIONS: Set<String> = setOf(
+    "apex.canvas_event",
+    "apex.canvas_size",
+    "apex.camera_capture",
+    "apex.decode_qr_image",
+    "apex.fetch_feed",
+    "apex.image_info",
+    "apex.lan_profile_name",
+    "apex.lan_profile_set",
+    "apex.lan_send",
+    "apex.open_url",
+    "apex.pick_image",
+    "apex.picked_image_path",
+    "apex.sqlite_exec",
+    "apex.sqlite_query",
+    "apex.support_image_labels",
+    "apex.support_images",
+)
+val APEX_ACTIONS: Set<String> = setOf("apex.contrast_toggle", "apex.theme_cycle")
+
 sealed interface Value {
     data class IntValue(val value: Long) : Value
     data class TextValue(val value: String) : Value
@@ -761,6 +781,9 @@ fun parseScript(source: String): Script {
     val init = mutableListOf<Pair<String, Expr>>()
     while (!p.at(TokKind.RBRACE)) {
         val name = p.ident()
+        if (name.startsWith("apex.")) {
+            throw ApexError("state variable '$name' uses the reserved `apex.` namespace")
+        }
         p.expect(TokKind.EQ, "'='")
         init += name to parseExpr(p)
     }
@@ -772,6 +795,9 @@ fun parseScript(source: String): Script {
             p.next()
             val name = p.string()
             if (name.isBlank()) throw ApexError("function name cannot be empty")
+            if (name.startsWith("apex.")) {
+                throw ApexError("function '$name' uses the reserved `apex.` namespace")
+            }
             if (functions.containsKey(name) || actions.containsKey(name)) {
                 throw ApexError("duplicate function '$name'")
             }
@@ -793,6 +819,9 @@ fun parseScript(source: String): Script {
         if (!p.atIdent("action")) throw ApexError("line ${p.peek().line}: expected action or function")
         p.next()
         val name = p.string()
+        if (name.startsWith("apex.")) {
+            throw ApexError("action '$name' uses the reserved `apex.` namespace")
+        }
         actions[name] = parseScriptBlock(p)
     }
     return Script(init, actions, functions, imports)
@@ -1105,35 +1134,39 @@ private fun evalCall(name: String, args: List<Value>): Value {
                 cells[index]
             })
         }
-        "__canvas_event" -> {
+        "apex.canvas_event" -> {
             arity(0)
             HostCanvas.eventValue()
         }
-        "__canvas_size" -> {
+        "apex.canvas_size" -> {
             arity(0)
             HostCanvas.sizeValue()
         }
-        "__support_images" -> {
+        "apex.support_images" -> {
             arity(0)
             Value.ListValue(SupportResources.paths().map { Value.TextValue(it) })
         }
-        "__support_image_labels" -> {
+        "apex.support_image_labels" -> {
             arity(0)
             Value.ListValue(SupportResources.labels().map { Value.TextValue(it) })
         }
-        "__pick_image" -> {
+        "apex.pick_image" -> {
             arity(0)
             HostFilePicker.request += 1
             Value.TextValue("")
         }
-        "__camera_capture" -> {
+        "apex.picked_image_path" -> {
+            arity(0)
+            Value.TextValue(HostFilePicker.pickedPath)
+        }
+        "apex.camera_capture" -> {
             arity(0)
             Value.BoolValue(HostCamera.captureStill())
         }
-        "__decode_qr_image" -> {
+        "apex.decode_qr_image" -> {
             arity(1)
             val path = expectText(args[0])
-            if (path.isEmpty()) throw ApexError("__decode_qr_image needs a non-empty image path")
+            if (path.isEmpty()) throw ApexError("apex.decode_qr_image needs a non-empty image path")
             val bitmap = android.graphics.BitmapFactory.decodeFile(path)
                 ?: throw ApexError("Could not read image: $path")
             val width = bitmap.width
@@ -1149,27 +1182,27 @@ private fun evalCall(name: String, args: List<Value>): Value {
             }
             Value.TextValue(text)
         }
-        "__lan_send" -> {
+        "apex.lan_send" -> {
             arity(1)
             Value.BoolValue(HostLan.send(expectText(args[0])))
         }
-        "__lan_profile_name" -> {
+        "apex.lan_profile_name" -> {
             arity(0)
             Value.TextValue(HostLan.profileName())
         }
-        "__lan_profile_set" -> {
+        "apex.lan_profile_set" -> {
             arity(1)
             Value.BoolValue(HostLan.saveProfileName(expectText(args[0])))
         }
-        "__open_url" -> {
+        "apex.open_url" -> {
             arity(1)
             Value.BoolValue(HostUrlOpener.open(expectText(args[0])))
         }
-        "__fetch_feed" -> {
+        "apex.fetch_feed" -> {
             arity(1)
             FeedHost.fetchValue(expectText(args[0]))
         }
-        "__image_info" -> {
+        "apex.image_info" -> {
             arity(1)
             val path = expectText(args[0])
             val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -1185,15 +1218,18 @@ private fun evalCall(name: String, args: List<Value>): Value {
                 Value.IntValue(bytes),
             ))
         }
-        "__sqlite_query" -> {
+        "apex.sqlite_query" -> {
             arity(2)
             Value.ListValue(SqliteHost.query(expectText(args[0]), expectList(args[1])).map { Value.ListValue(it) })
         }
-        "__sqlite_exec" -> {
+        "apex.sqlite_exec" -> {
             arity(2)
             Value.IntValue(SqliteHost.execute(expectText(args[0]), expectList(args[1])))
         }
-        else -> throw ApexError("unknown function '$name'")
+        else -> {
+            val hint = apexSuggestion(name)?.let { "; did you mean '$it'?" } ?: ""
+            throw ApexError("unknown function '$name'$hint")
+        }
     }
 }
 
@@ -1313,4 +1349,25 @@ fun evaluateExpressionForTest(source: String, state: Map<String, Value>): Value 
     @Suppress("UNUSED_VARIABLE")
     val unused = state
     return runtime.state["value"]!!
+}
+
+
+private fun editDistance(a: String, b: String): Int {
+    val previous = IntArray(b.length + 1) { it }
+    for (i in a.indices) {
+        val current = IntArray(b.length + 1) { i + 1 }
+        for (j in b.indices) {
+            val substitution = previous[j] + if (a[i] == b[j]) 0 else 1
+            current[j + 1] = minOf(current[j] + 1, previous[j + 1] + 1, substitution)
+        }
+        previous.indices.forEach { previous[it] = current[it] }
+    }
+    return previous[b.length]
+}
+
+fun apexSuggestion(name: String): String? {
+    val normalized = name.replace("_", "").lowercase()
+    val candidates = APEX_FUNCTIONS + APEX_ACTIONS
+    val closest = candidates.minByOrNull { editDistance(normalized, it.replace("_", "").lowercase()) } ?: return null
+    return closest.takeIf { editDistance(normalized, it.replace("_", "").lowercase()) <= 3 }
 }

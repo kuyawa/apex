@@ -24,7 +24,7 @@ action "scan_again" {
 
 action "open_result" {
     if qr_text != "" {
-        if __open_url(qr_text) {
+        if apex.open_url(qr_text) {
             message = "Handed to your browser."
         } else {
             message = "This is not an http(s) link, so it was not opened."
@@ -33,8 +33,8 @@ action "open_result" {
 }
 
 action "scan_sample" {
-    picked = get(__support_images(), 0)
-    qr_text = __decode_qr_image(picked)
+    picked = get(apex.support_images(), 0)
+    qr_text = apex.decode_qr_image(picked)
     if qr_text != "" {
         showing_scanner = false
         showing_result = true
@@ -45,9 +45,9 @@ action "scan_sample" {
 }
 
 action "pick_qr_image" {
-    picked = __pick_image()
+    picked = apex.pick_image()
     if picked != "" {
-        qr_text = __decode_qr_image(picked)
+        qr_text = apex.decode_qr_image(picked)
         if qr_text != "" {
             showing_scanner = false
             showing_result = true
@@ -60,9 +60,9 @@ action "pick_qr_image" {
 
 # Android's file picker is asynchronous; the host invokes this after selection.
 action "image_picked" {
-    picked = __picked_image_path()
+    picked = apex.picked_image_path()
     if picked != "" {
-        qr_text = __decode_qr_image(picked)
+        qr_text = apex.decode_qr_image(picked)
         if qr_text != "" {
             showing_scanner = false
             showing_result = true
