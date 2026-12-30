@@ -38,6 +38,7 @@ A piece document collects its responsibilities, vocabulary, accepted boundaries,
 |---|---|---|
 | [Standards](standards.md) | The APEX open standard, conformance, multiple AppBrowsers, governance | Working draft |
 | [AppResources](AppResources.md) | Resource limits, quotas, consent, untrusted sizes, download and storage safeguards | Working draft |
+| [Presentation change workflow](ChangeWorkflow.md) | Where presentation fixes belong: APL/APF, reusable engine primitives, and host updates | Working rule — [ADR-016](../ARCHITECTURE.md) |
 
 ## Prototype specifications
 

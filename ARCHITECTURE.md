@@ -1,7 +1,7 @@
 # APEX — Architecture Record
 
 **Status:** Living document  
-**Last updated:** 2026-12-26  
+**Last updated:** 2026-12-30  
 **Source brief:** [apex.txt](apex.txt)  
 **Piece documents:** [docs/README.md](docs/README.md)
 
@@ -233,6 +233,37 @@ All size and count declarations are untrusted. The runtime enforces limits on ac
 
 **Platform note.** macOS has one global application menu per application; with this decision it stays AppBrowser's, not each app's. Windows and Linux do not have that macOS-style global application menu by default: a Windows app may draw a menu bar inside each window, and Linux shells vary (in-window menus are typical; KDE-style global menus are optional). APEX does not use or inject native menu bars for app menus on those platforms either — AppView renders the app's menu inside its window everywhere. Only macOS has a host application-menu surface to keep host-level. File associations and URL-scheme registration are separate OS integrations and do not change menu ownership.
 
+### ADR-016 — Presentation changes belong to app specs; missing primitives belong to the engine
+
+**Status:** Accepted
+
+**Decision.** Presentation and layout changes that APL/APF and the existing
+AppView semantics can express belong in the app's APX sources. Make the change
+in APL/APF, rebuild the APX, and deploy it; do not add an app-specific host
+branch or rebuild AppBrowser for that app-level change. When a needed
+presentation primitive is missing — for example per-column alignment, a flex
+layout mode, or a font property — add the smallest general-purpose capability
+to the shared language and AppView model, implement the same semantics in every
+host renderer, and add conformance tests. Then set that capability for the app
+in its APL/APF. App names, IDs, and catalog entries must never select styling
+inside a renderer.
+
+**Why.** APEX promises uniform rendering owned by the runtime while app
+presentation evolves through portable declarative specs. Recompiling every
+AppBrowser for each small formatting change would make apps platform-bound and
+slow app iteration. Special-casing an app in the engine breaks uniform behavior
+and hides semantics that are not visible in the package.
+
+**Consequences.** A presentation fix has one of two forms: (1) an APL/APF or
+other app-data change plus an APX rebuild/redeploy, or (2) a reusable engine
+feature plus conformance coverage, then the app's APL/APF change. If the second
+is required, call it out as a host capability change rather than describing it
+as a browser rebuild needed by the app. Prefer existing formats, tokens, and
+controls; do not add a language feature for one app unless the primitive
+generalizes. Keep the engine-capability change and the app's APL/APF use
+separate when practical, and implement matching semantics in both the Rust
+reference host and the Kotlin Android host.
+
 ## First milestone
 
 The first proof of the architecture is one complete loop:
@@ -278,3 +309,4 @@ These are use cases to return to when the `app://` delivery protocol is discusse
 - **2026-12-25** — Made APEX an open standard with independent AppBrowser implementations (ADR-013) and added the [standards](docs/standards.md) working draft.
 - **2026-12-26** — Recorded resource governance as quotas and consent rather than capabilities (ADR-014) and added the [AppResources](docs/AppResources.md) working draft.
 - **2026-12-27** — Settled app-owned menu placement: AppView renders them inside the app window under the app's name; the OS application menu remains host-level (ADR-015).
+- **2026-12-30** — Settled the presentation-change boundary: app presentation belongs in APL/APF, and missing reusable primitives belong in the shared engine/renderers (ADR-016).
