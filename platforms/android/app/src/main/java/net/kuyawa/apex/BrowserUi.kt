@@ -50,6 +50,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -1596,7 +1597,7 @@ private fun ThemedButton(
     val iconGlyph = when (node.icon) {
         "theme" -> when (preference) {
             ThemePreference.SYSTEM -> "◐"
-            ThemePreference.LIGHT -> "☀"
+            ThemePreference.LIGHT -> "☀\uFE0E"
             ThemePreference.DARK -> "☾"
         }
         "contrast" -> if (appearance?.highContrast == true) "◉" else "◌"
@@ -1642,11 +1643,19 @@ private fun ThemedButton(
                 onClick = onClick,
             )
             .then(if (iconLabel != null) Modifier.semantics { contentDescription = iconLabel } else Modifier)
-            .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 4.dp else 10.dp),
+            .padding(
+                horizontal = if (isIconButton) 0.dp else if (compact) 12.dp else 16.dp,
+                vertical = if (isIconButton) 0.dp else if (compact) 4.dp else 10.dp,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         if (iconGlyph != null) {
-            Text(iconGlyph, color = content, fontSize = 19.sp)
+            val glyphOffsetY = when {
+                node.icon == "theme" && preference == ThemePreference.LIGHT -> (-2.5f).dp
+                node.icon == "theme" && preference == ThemePreference.DARK -> (-0.5f).dp
+                else -> (-2f).dp
+            }
+            Text(iconGlyph, color = content, fontSize = 19.sp, modifier = Modifier.offset(y = glyphOffsetY))
         } else {
             Text(
                 label,
