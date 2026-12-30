@@ -23,6 +23,10 @@ use apex_appbrowser::view;
 const HOME_TITLE: &str = concat!("AppBrowser ", env!("CARGO_PKG_VERSION"));
 const HOME_WIDTH: u32 = 760;
 const HOME_HEIGHT: u32 = 620;
+// Current Home outer size was 726×518; round up to 730×520. egui's minimum
+// is for the inner client area (the macOS title bar adds 32px).
+const HOME_MIN_INNER_WIDTH: u32 = 730;
+const HOME_MIN_INNER_HEIGHT: u32 = 488;
 const HOME_APP_ID: &str = "dev.apex.appbrowser";
 
 fn main() {
@@ -60,14 +64,19 @@ fn run() -> Result<()> {
         None => BrowserState::home(),
     };
     let startup = viewport_for(&initial_state);
+    let mut viewport = eframe::egui::ViewportBuilder::default()
+        .with_title(startup.title.as_str())
+        .with_app_id(startup.app_id.as_str())
+        .with_inner_size([startup.width as f32, startup.height as f32])
+        // On macOS this suppresses eframe's default egui runtime icon, so
+        // AppKit renders the padded bundle icon in Dock and Cmd+Tab.
+        .with_icon(eframe::egui::IconData::default());
+    if !matches!(initial_state, BrowserState::App(_)) {
+        viewport = viewport
+            .with_min_inner_size([HOME_MIN_INNER_WIDTH as f32, HOME_MIN_INNER_HEIGHT as f32]);
+    }
     let options = eframe::NativeOptions {
-        viewport: eframe::egui::ViewportBuilder::default()
-            .with_title(startup.title.as_str())
-            .with_app_id(startup.app_id.as_str())
-            .with_inner_size([startup.width as f32, startup.height as f32])
-            // On macOS this suppresses eframe's default egui runtime icon, so
-            // AppKit renders the padded bundle icon in Dock and Cmd+Tab.
-            .with_icon(eframe::egui::IconData::default()),
+        viewport,
         ..Default::default()
     };
 
@@ -352,6 +361,12 @@ impl BrowserApp {
         view::reset_canvas_session();
         let viewport = viewport_for(&state);
         ctx.send_viewport_cmd(eframe::egui::ViewportCommand::Title(viewport.title));
+        let min_inner = if matches!(state, BrowserState::App(_)) {
+            eframe::egui::vec2(0.0, 0.0)
+        } else {
+            eframe::egui::vec2(HOME_MIN_INNER_WIDTH as f32, HOME_MIN_INNER_HEIGHT as f32)
+        };
+        ctx.send_viewport_cmd(eframe::egui::ViewportCommand::MinInnerSize(min_inner));
         ctx.send_viewport_cmd(eframe::egui::ViewportCommand::InnerSize(
             eframe::egui::vec2(viewport.width as f32, viewport.height as f32),
         ));

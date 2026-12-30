@@ -64,6 +64,11 @@ The term "headless AppBrowser" refers to App mode.
 
 Navigator and OS entry points reach the same package model through the same loader.
 
+Home has a minimum outer window size of **730×520** (730×488 inner, after
+the macOS title bar). App windows are not held to that minimum: opening an app
+sets the viewport back to that app's manifest size, and returning to Home
+reapplies the Home minimum.
+
 ### Built-in app gallery
 
 Home starts with an **APP GALLERY** grid of the finished apps in `apps/v2`. The
