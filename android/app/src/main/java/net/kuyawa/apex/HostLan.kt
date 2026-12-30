@@ -43,12 +43,31 @@ object HostLan {
         private set
     var peers by mutableStateOf<List<String>>(emptyList())
         private set
+    var mine by mutableStateOf<List<Boolean>>(emptyList())
+        private set
     var notice by mutableStateOf<String?>(null)
         private set
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile private var appContext: Context? = null
     private var generation = 0L
     private var session: LanSession? = null
+
+    fun attachContext(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    private fun preferences(): android.content.SharedPreferences? =
+        appContext?.getSharedPreferences("apex.lan-profile", Context.MODE_PRIVATE)
+
+    fun profileName(): String =
+        preferences()?.getString("name", "")?.trim().orEmpty()
+
+    fun saveProfileName(raw: String): Boolean {
+        val clean = raw.trim().replace(Regex("\\s+"), " ")
+        if (clean.isEmpty() || clean.length > 32) return false
+        return preferences()?.edit()?.putString("name", clean)?.commit() == true
+    }
 
     fun start(context: Context, room: String) {
         if (session?.room == room) return
@@ -57,6 +76,7 @@ object HostLan {
         val myGeneration = generation
         messages = emptyList()
         peers = emptyList()
+        mine = emptyList()
         version += 1
         notice = null
         try {
@@ -78,6 +98,7 @@ object HostLan {
         old?.close()
         messages = emptyList()
         peers = emptyList()
+        mine = emptyList()
         version += 1
     }
 
@@ -93,12 +114,14 @@ object HostLan {
         sourceGeneration: Long,
         nextMessages: List<String>,
         nextPeers: List<String>,
+        nextMine: List<Boolean>,
     ) {
         mainHandler.post {
             if (sourceGeneration != generation) return@post
-            if (nextMessages == messages && nextPeers == peers) return@post
+            if (nextMessages == messages && nextPeers == peers && nextMine == mine) return@post
             messages = nextMessages
             peers = nextPeers
+            mine = nextMine
             version += 1
         }
     }
@@ -121,6 +144,7 @@ object HostLan {
         private val addresses = HashMap<String, InetSocketAddress>()
         private val sendExecutor = Executors.newSingleThreadExecutor()
         private val messageList = ArrayList<String>()
+        private val messageMine = ArrayList<Boolean>()
         private val seenMessages = HashSet<String>()
         private var nextMessage = 0L
 
@@ -201,6 +225,7 @@ object HostLan {
             if (!accepted) throw SocketException("No route to Home")
             synchronized(lock) {
                 messageList.add("$displayName: $text")
+                messageMine.add(true)
                 seenMessages.add(mid)
             }
             publish()
@@ -293,6 +318,7 @@ object HostLan {
                         if (!seenMessages.add(mid)) return
                         upsertPeerLocked(sender, senderDisplay, now, from)
                         messageList.add("$senderDisplay: $text")
+                        messageMine.add(false)
                         changed = true
                     }
                 }
@@ -341,15 +367,17 @@ object HostLan {
         fun publish() {
             val snapshotMessages: List<String>
             val snapshotPeers: List<String>
+            val snapshotMine: List<Boolean>
             synchronized(lock) {
                 snapshotMessages = messageList.toList()
+                snapshotMine = messageMine.toList()
                 val own = names[instanceId]
                 snapshotPeers = buildList {
                     if (own != null) add("$own (you)")
                     addAll(names.filterKeys { it != instanceId }.values.sorted())
                 }
             }
-            HostLan.publishSnapshot(sourceGeneration, snapshotMessages, snapshotPeers)
+            HostLan.publishSnapshot(sourceGeneration, snapshotMessages, snapshotPeers, snapshotMine)
         }
 
         fun close() {
@@ -362,6 +390,8 @@ object HostLan {
         }
 
         private fun buildDisplayName(): String {
+            val saved = HostLan.profileName()
+            if (saved.isNotEmpty()) return saved
             val model = Build.MODEL?.trim().orEmpty()
             return model.ifEmpty { "Android" }
         }

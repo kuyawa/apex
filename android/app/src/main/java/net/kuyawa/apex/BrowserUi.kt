@@ -44,6 +44,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -1053,13 +1055,20 @@ private fun AppSurface(
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             key(sceneKey) {
                 if (hasScreen) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState()),
-                    ) {
-                        activeChildren.forEach { child ->
-                            RenderNode(child, app, runtime, onChanged, onError, palette)
+                    val fillScreen = activeChildren.firstOrNull {
+                        it.kind == LayoutKind.SCREEN && it.fill
+                    }
+                    if (fillScreen != null) {
+                        FillScreenNode(fillScreen, app, runtime, onChanged, onError, palette)
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            activeChildren.forEach { child ->
+                                RenderNode(child, app, runtime, onChanged, onError, palette)
+                            }
                         }
                     }
                 } else {
@@ -1312,8 +1321,13 @@ private fun RenderNode(
                 Button(
                     onClick = onClick,
                     enabled = isEnabled,
-                    modifier = modifier.heightIn(min = 48.dp).then(
-                        if (node.square) Modifier.aspectRatio(1f) else Modifier
+                    modifier = modifier.then(
+                        if (node.square) {
+                            if (node.fill) Modifier.heightIn(min = 48.dp).aspectRatio(1f)
+                            else Modifier.size(48.dp)
+                        } else {
+                            Modifier.heightIn(min = 48.dp)
+                        }
                     ),
                     shape = if (node.square) RoundedCornerShape(18.dp) else ButtonDefaults.shape,
                     colors = ButtonDefaults.buttonColors(
@@ -1376,6 +1390,7 @@ private fun RenderNode(
         }
         LayoutKind.CAMERA -> CameraNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.LAN -> LanNode(node, runtime, onChanged, onError, modifier)
+        LayoutKind.CHAT -> ChatNode(node, runtime, fmt, modifier)
         LayoutKind.LIST -> ListNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.CHECKLIST -> ChecklistNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.TABLE -> TableNode(node, app, runtime, onChanged, onError, fmt, modifier)
@@ -1447,10 +1462,15 @@ private fun ThemedButton(
     val focused by interaction.collectIsFocusedAsState()
     val (fill, border, content) = themedButtonColors(palette, role, enabled, hovered, pressed)
     val shape = RoundedCornerShape(fmt?.radius?.dp ?: ControlCornerRadius)
+    val sizing = if (node.square) {
+        if (node.fill) Modifier.heightIn(min = 48.dp).aspectRatio(1f)
+        else Modifier.size(48.dp)
+    } else {
+        Modifier.heightIn(min = 48.dp)
+    }
     Box(
         modifier = modifier
-            .heightIn(min = 48.dp)
-            .then(if (node.square) Modifier.aspectRatio(1f) else Modifier)
+            .then(sizing)
             .clip(shape)
             .background(fill)
             .border(
@@ -2369,7 +2389,8 @@ private fun LanNode(
     }
     val room = node.text.orEmpty().trim()
     val bindings = node.bindings.orEmpty().split('|').map { it.trim() }.filter { it.isNotEmpty() }
-    if (room.isEmpty() || bindings.size != 2) {
+    val mineBinding = node.checked?.trim().orEmpty()
+    if (room.isEmpty() || bindings.size != 2 || mineBinding.isEmpty()) {
         Text("Local network binding is invalid.", color = palette.color("warning"), fontSize = 14.sp, modifier = modifier.fillMaxWidth())
         return
     }
@@ -2382,9 +2403,112 @@ private fun LanNode(
         if (version == 0L) return@LaunchedEffect
         runtime.state[bindings[0]] = Value.ListValue(HostLan.messages.map { Value.TextValue(it) })
         runtime.state[bindings[1]] = Value.ListValue(HostLan.peers.map { Value.TextValue(it) })
+        runtime.state[mineBinding] = Value.ListValue(HostLan.mine.map { Value.BoolValue(it) })
         node.action?.let { runAction(runtime, it, onChanged, onError) }
     }
     HostLan.notice?.let { notice ->
         Text(notice, color = palette.color("warning"), fontSize = 14.sp, modifier = modifier.fillMaxWidth())
+    }
+}
+
+
+@Composable
+private fun FillScreenNode(
+    node: LayoutNode,
+    app: ApxApp,
+    runtime: ScriptRuntime,
+    onChanged: () -> Unit,
+    onError: (String) -> Unit,
+    palette: ThemePalette,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        node.children.filter { it.kind == LayoutKind.HEADER }.forEach {
+            RenderNode(it, app, runtime, onChanged, onError, palette)
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            node.children.filter { it.kind != LayoutKind.HEADER && it.kind != LayoutKind.FOOTER }.forEach { child ->
+                if (child.kind == LayoutKind.CHAT) {
+                    ChatNode(child, runtime, child.format?.let { app.formats[it] }, Modifier.fillMaxWidth().weight(1f))
+                } else {
+                    RenderNode(child, app, runtime, onChanged, onError, palette)
+                }
+            }
+        }
+        node.children.filter { it.kind == LayoutKind.FOOTER }.forEach {
+            RenderNode(it, app, runtime, onChanged, onError, palette)
+        }
+    }
+}
+
+@Composable
+private fun ChatNode(
+    node: LayoutNode,
+    runtime: ScriptRuntime,
+    fmt: FormatDef?,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalApexTheme.current
+    val messages = (node.bind?.let { runtime.state[it] } as? Value.ListValue)?.items
+        ?.mapNotNull { (it as? Value.TextValue)?.value }
+        .orEmpty()
+    val flags = (node.checked?.let { runtime.state[it] } as? Value.ListValue)?.items.orEmpty()
+    val textSize = fmt?.fontSize(palette)?.sp ?: 16.sp
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val bubbleMax = (maxWidth * 0.78f).coerceAtMost(440.dp)
+        if (messages.isEmpty()) {
+            Text(
+                node.empty ?: "No messages yet.",
+                color = palette.color("text-muted"),
+                fontSize = 15.sp,
+            )
+            return@BoxWithConstraints
+        }
+        val listState = rememberLazyListState()
+        LaunchedEffect(messages.size) {
+            if (messages.isNotEmpty()) listState.scrollToItem(messages.lastIndex)
+        }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(vertical = 4.dp),
+        ) {
+            items(messages.size) { index ->
+                val raw = messages[index]
+                val isMine = (flags.getOrNull(index) as? Value.BoolValue)?.value == true
+                val separator = raw.indexOf(": ")
+                val sender = if (separator > 0) raw.substring(0, separator) else ""
+                val body = if (separator > 0) raw.substring(separator + 2) else raw
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
+                ) {
+                    Surface(
+                        color = if (isMine) palette.color("accent") else palette.color("surface-raised"),
+                        contentColor = if (isMine) palette.color("on-accent") else palette.color("text"),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.widthIn(max = bubbleMax),
+                    ) {
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            if (!isMine && sender.isNotEmpty()) {
+                                Text(
+                                    sender,
+                                    color = palette.color("accent-text"),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                            Text(body, fontSize = textSize)
+                        }
+                    }
+                }
+            }
+        }
     }
 }

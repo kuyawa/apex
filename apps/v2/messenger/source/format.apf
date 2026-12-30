@@ -26,8 +26,8 @@ format "caption" {
 }
 
 format "message" {
-    color "accent-text"
-    size 14
+    color "text"
+    size 16
 }
 
 format "notice" {

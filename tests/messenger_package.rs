@@ -30,12 +30,24 @@ fn messenger_is_a_local_network_home_room_with_a_lan_node() {
     let lan = find_lan(&app.layout).expect("Messenger LAN node");
     assert_eq!(lan.text.as_deref(), Some("Home"));
     assert_eq!(lan.bindings.as_deref(), Some("messages|peers"));
+    assert_eq!(lan.checked.as_deref(), Some("mine"));
     assert_eq!(lan.action.as_deref(), Some("lan_changed"));
+    fn find_chat(node: &LayoutNode) -> Option<&LayoutNode> {
+        if node.kind == LayoutKind::Chat {
+            return Some(node);
+        }
+        node.children.iter().find_map(find_chat)
+    }
+    let chat = find_chat(&app.layout).expect("Messenger chat node");
+    assert_eq!(chat.bind.as_deref(), Some("messages"));
+    assert_eq!(chat.checked.as_deref(), Some("mine"));
+    assert!(chat.empty.is_some());
     assert!(matches!(
         app.runtime.value("messages"),
         Some(Value::List(_))
     ));
     assert!(matches!(app.runtime.value("peers"), Some(Value::List(_))));
+    assert!(matches!(app.runtime.value("mine"), Some(Value::List(_))));
 }
 
 #[test]

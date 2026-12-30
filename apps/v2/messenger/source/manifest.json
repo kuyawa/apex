@@ -2,9 +2,9 @@
   "schema": "apx-proto-1",
   "id": "net.kuyawa.messenger",
   "name": "Messenger",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "window": {
-    "title": "Messenger — APEX",
+    "title": "Messenger \u2014 APEX",
     "width": 760,
     "height": 820
   },
@@ -13,7 +13,9 @@
     "format": "format.apf",
     "script": "script.aps"
   },
-  "permissions": ["local_network"],
+  "permissions": [
+    "local_network"
+  ],
   "icon": "icon.png",
   "themeLibrary": "violet"
 }

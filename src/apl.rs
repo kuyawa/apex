@@ -23,6 +23,7 @@ pub enum LayoutKind {
     DataTable,
     Camera,
     Lan,
+    Chat,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -202,6 +203,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         "datatable" => LayoutKind::DataTable,
         "camera" => LayoutKind::Camera,
         "lan" => LayoutKind::Lan,
+        "chat" => LayoutKind::Chat,
         _ => bail!("line {line}: unknown layout node `{word}`"),
     };
 
@@ -529,18 +531,28 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
     if node.empty.is_some()
         && !matches!(
             node.kind,
-            LayoutKind::Table | LayoutKind::List | LayoutKind::DataTable | LayoutKind::Thumbnails
+            LayoutKind::Table
+                | LayoutKind::List
+                | LayoutKind::DataTable
+                | LayoutKind::Thumbnails
+                | LayoutKind::Chat
         )
     {
-        bail!("`empty` is only valid on `table`, `list`, and `datatable` nodes");
+        bail!(
+            "`empty` is only valid on `table`, `list`, `datatable`, `thumbnails` and `chat` nodes"
+        );
     }
     if node.fill.is_some()
         && !matches!(
             node.kind,
-            LayoutKind::Row | LayoutKind::TextField | LayoutKind::Button | LayoutKind::Image
+            LayoutKind::Row
+                | LayoutKind::TextField
+                | LayoutKind::Button
+                | LayoutKind::Image
+                | LayoutKind::Screen
         )
     {
-        bail!("`fill` is only valid on `row`, `textfield`, `button` and `image` nodes");
+        bail!("`fill` is only valid on `screen`, `row`, `textfield`, `button` and `image` nodes");
     }
     if node
         .fill
@@ -723,12 +735,18 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             if node.action.is_none() {
                 bail!("`lan` needs an `action`");
             }
+            if node
+                .checked
+                .as_deref()
+                .is_none_or(|name| name.trim().is_empty())
+            {
+                bail!("`lan` needs a `checked` mine-flags state variable");
+            }
             if node.format.is_some()
                 || node.bind.is_some()
                 || node.submit.is_some()
                 || node.placeholder.is_some()
                 || node.select.is_some()
-                || node.checked.is_some()
                 || node.toggle.is_some()
                 || node.delete.is_some()
                 || node.badge.is_some()
@@ -748,7 +766,7 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
                 || node.facing.is_some()
                 || node.mode.is_some()
             {
-                bail!("`lan` accepts only its room name, `bindings`, and `action`");
+                bail!("`lan` accepts only its room name, `bindings`, `checked`, and `action`");
             }
             if !node.children.is_empty() {
                 bail!("`lan` cannot contain child nodes");
@@ -775,6 +793,34 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             }
             if !node.children.is_empty() {
                 bail!("`camera` cannot contain child nodes");
+            }
+        }
+        LayoutKind::Chat => {
+            if node.text.is_some() {
+                bail!("`chat` does not take a text literal");
+            }
+            if node.bind.is_none() {
+                bail!("`chat` requires a `bind` text-list state variable");
+            }
+            if node.action.is_some()
+                || node.submit.is_some()
+                || node.placeholder.is_some()
+                || node.select.is_some()
+                || node.toggle.is_some()
+                || node.delete.is_some()
+                || node.badge.is_some()
+                || node.cycle.is_some()
+                || node.onselect.is_some()
+                || node.enabled.is_some()
+                || node.invalid.is_some()
+                || node.helper.is_some()
+                || node.warning.is_some()
+                || node.disabled.is_some()
+            {
+                bail!("`chat` accepts only `bind`, `checked`, `empty` and `format`");
+            }
+            if !node.children.is_empty() {
+                bail!("`chat` cannot contain child nodes");
             }
         }
         LayoutKind::Image => {

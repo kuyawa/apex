@@ -658,6 +658,28 @@ fn eval_call(name: &str, args: &[Value]) -> Result<Value> {
             };
             Ok(Value::Bool(crate::lan::send_message(text)))
         }
+        "__lan_profile_name" => {
+            if !args.is_empty() {
+                bail!(
+                    "`__lan_profile_name` expects 0 arguments, got {}",
+                    args.len()
+                );
+            }
+            Ok(Value::Text(crate::lan::profile_name()))
+        }
+        "__lan_profile_set" => {
+            if args.len() != 1 {
+                bail!("`__lan_profile_set` expects 1 argument, got {}", args.len());
+            }
+            let text = match &args[0] {
+                Value::Text(text) => text,
+                other => bail!(
+                    "`__lan_profile_set` name must be text, got {}",
+                    other.type_name()
+                ),
+            };
+            Ok(Value::Bool(crate::lan::save_profile_name(text)))
+        }
         "__open_url" => {
             if args.len() != 1 {
                 bail!("`__open_url` expects 1 argument, got {}", args.len());

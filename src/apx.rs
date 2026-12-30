@@ -446,6 +446,13 @@ fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
                 .map(str::trim)
                 .filter(|name| !name.is_empty())
                 .collect();
+            let message_count = bindings
+                .first()
+                .and_then(|name| runtime.value(name))
+                .and_then(|value| match value {
+                    Value::List(items) => Some(items.len()),
+                    _ => None,
+                });
             for binding in bindings {
                 match runtime.value(binding) {
                     Some(Value::List(items))
@@ -456,6 +463,81 @@ fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
                     Some(other) => {
                         bail!(
                             "`lan` binding `{binding}` must be a text list, got {}",
+                            other.type_name()
+                        );
+                    }
+                    None => {}
+                }
+            }
+            if let Some(binding) = &node.checked {
+                match runtime.value(binding) {
+                    Some(Value::List(items))
+                        if items.iter().all(|item| matches!(item, Value::Bool(_))) =>
+                    {
+                        if let Some(count) = message_count
+                            && items.len() != count
+                        {
+                            bail!(
+                                "`lan` checked binding `{binding}` has {} flags for {count} messages",
+                                items.len()
+                            );
+                        }
+                    }
+                    Some(Value::List(_)) => {
+                        bail!("`lan` checked binding `{binding}` must contain only booleans");
+                    }
+                    Some(other) => {
+                        bail!(
+                            "`lan` checked binding `{binding}` must be a boolean list, got {}",
+                            other.type_name()
+                        );
+                    }
+                    None => {}
+                }
+            }
+        }
+        LayoutKind::Chat => {
+            let message_count = if let Some(binding) = &node.bind {
+                match runtime.value(binding) {
+                    Some(Value::List(items))
+                        if items.iter().all(|item| matches!(item, Value::Text(_))) =>
+                    {
+                        Some(items.len())
+                    }
+                    Some(Value::List(_)) => {
+                        bail!("`chat` binding `{binding}` must contain only text items");
+                    }
+                    Some(other) => {
+                        bail!(
+                            "`chat` binding `{binding}` must be a text list, got {}",
+                            other.type_name()
+                        );
+                    }
+                    None => None,
+                }
+            } else {
+                None
+            };
+            if let Some(binding) = &node.checked {
+                match runtime.value(binding) {
+                    Some(Value::List(items))
+                        if items.iter().all(|item| matches!(item, Value::Bool(_))) =>
+                    {
+                        if let Some(count) = message_count
+                            && items.len() != count
+                        {
+                            bail!(
+                                "`chat` checked binding `{binding}` has {} flags for {count} messages",
+                                items.len()
+                            );
+                        }
+                    }
+                    Some(Value::List(_)) => {
+                        bail!("`chat` checked binding `{binding}` must contain only booleans");
+                    }
+                    Some(other) => {
+                        bail!(
+                            "`chat` checked binding `{binding}` must be a boolean list, got {}",
                             other.type_name()
                         );
                     }

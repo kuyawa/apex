@@ -108,7 +108,7 @@ class ApexCoreTest {
             node.children.fold(setOf(node.kind)) { found, child -> found + kinds(child) }
 
         assertEquals(
-            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.IMAGE, LayoutKind.THUMBNAILS, LayoutKind.CAMERA, LayoutKind.LAN),
+            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.IMAGE, LayoutKind.THUMBNAILS, LayoutKind.CAMERA, LayoutKind.LAN, LayoutKind.CHAT),
             kinds(app.root),
         )
     }
@@ -590,13 +590,34 @@ class ApexCoreTest {
         val app = load("messenger")
         assertEquals("net.kuyawa.messenger", app.manifest.id)
         assertEquals(listOf("local_network"), app.manifest.permissions)
+        fun all(node: LayoutNode): List<LayoutNode> =
+            listOf(node) + node.children.flatMap(::all)
+        val nodes = all(app.root)
+        val lan = nodes.first { it.kind == LayoutKind.LAN }
+        assertEquals("Home", lan.text)
+        assertEquals("messages|peers", lan.bindings)
+        assertEquals("mine", lan.checked)
+        assertEquals("lan_changed", lan.action)
+        val chat = nodes.first { it.kind == LayoutKind.CHAT }
+        assertEquals("messages", chat.bind)
+        assertEquals("mine", chat.checked)
+        val appName = app.root.children.first { it.kind == LayoutKind.SCENE && it.text == "name" }
+        assertTrue(appName.showWhen == "showing_name")
+        val chatScene = app.root.children.first { it.kind == LayoutKind.SCENE && it.text == "chat" }
+        assertTrue(chatScene.showWhen == "showing_chat")
+        val composerRow = nodes.first {
+            it.kind == LayoutKind.ROW && it.children.any { child -> child.bind == "draft" }
+        }
+        assertEquals("composer row flags", listOf(true, false), composerRow.children.map { it.fill })
+        assertEquals("composer row single line", true, composerRow.nowrap)
+
         val bad = try {
-            parseLayout("scene { lan \"Home\" { bindings \"messages\" action \"x\" } }")
+            parseLayout("scene { lan \"Home\" { bindings \"messages|peers\" action \"x\" } }")
             ""
         } catch (e: ApexError) {
             e.message.orEmpty()
         }
-        assertTrue(bad, bad.contains("bindings"))
+        assertTrue(bad, bad.contains("checked"))
     }
 
 }

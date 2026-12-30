@@ -100,6 +100,7 @@ fn run() -> Result<()> {
             permission_grants: permission_grants::load(),
             high_contrast,
             system_fonts_installed: false,
+            lan_attached: false,
         };
         browser.maybe_resume_remembered(&creation_context.egui_ctx);
         browser.attach_todo_store();
@@ -333,6 +334,9 @@ struct BrowserApp {
     permission_grants: permission_grants::PermissionGrants,
     high_contrast: bool,
     system_fonts_installed: bool,
+    /// True once the LAN room for the visible scene has been attached (or its
+    /// permission/start failure was reported), so the per-frame refresh is a no-op.
+    lan_attached: bool,
 }
 
 struct RemoteJob {
@@ -344,6 +348,7 @@ impl BrowserApp {
     fn apply_state(&mut self, state: BrowserState, ctx: &eframe::egui::Context) {
         self.remote_job = None;
         lan::stop();
+        self.lan_attached = false;
         let viewport = viewport_for(&state);
         ctx.send_viewport_cmd(eframe::egui::ViewportCommand::Title(viewport.title));
         ctx.send_viewport_cmd(eframe::egui::ViewportCommand::InnerSize(
@@ -576,10 +581,32 @@ impl BrowserApp {
     }
 
     fn attach_lan_service(&mut self) {
-        let BrowserState::App(app) = &mut self.state else {
+        let active_config = match &self.state {
+            BrowserState::App(app) => {
+                let has_scene_children = app
+                    .layout
+                    .children
+                    .iter()
+                    .any(|child| child.kind == apex_appbrowser::apl::LayoutKind::Scene);
+                let active = if has_scene_children {
+                    view::active_scene(&app.layout, &app.runtime)
+                } else {
+                    Some(&app.layout)
+                };
+                active.and_then(lan::config_from_layout)
+            }
+            _ => None,
+        };
+        let Some(config) = active_config else {
+            lan::stop();
+            self.lan_attached = false;
             return;
         };
-        let Some(config) = lan::config_from_layout(&app.layout) else {
+        if self.lan_attached {
+            return;
+        }
+        self.lan_attached = true;
+        let BrowserState::App(app) = &mut self.state else {
             return;
         };
         if !self
@@ -762,6 +789,7 @@ impl eframe::App for BrowserApp {
 
         self.poll_open_urls(ui.ctx());
         self.poll_remote_job(ui.ctx());
+        self.attach_lan_service();
 
         let loading = self.remote_job.is_some();
         let mut home_action = view::HomeAction::default();

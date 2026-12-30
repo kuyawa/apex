@@ -1,5 +1,8 @@
 use std::collections::{HashMap, HashSet};
+use std::env;
+use std::fs;
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, UdpSocket};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use std::thread::JoinHandle;
@@ -26,6 +29,7 @@ pub struct Config {
     pub room: String,
     pub messages: String,
     pub peers: String,
+    pub mine: String,
     pub action: String,
 }
 
@@ -39,6 +43,7 @@ struct Shared {
     version: u64,
     peers: HashMap<String, Peer>,
     messages: Vec<String>,
+    messages_mine: Vec<bool>,
     seen_messages: HashSet<String>,
     next_message: u64,
 }
@@ -86,6 +91,7 @@ pub fn config_from_layout(node: &LayoutNode) -> Option<Config> {
             room: room.to_owned(),
             messages: bindings[0].to_owned(),
             peers: bindings[1].to_owned(),
+            mine: node.checked.clone()?,
             action: node.action.clone()?,
         });
     }
@@ -99,7 +105,12 @@ pub fn start(config: Config) -> Result<()> {
         .try_clone()
         .context("cloning the LAN multicast socket")?;
     let id = instance_id();
-    let name = device_name();
+    let saved_name = profile_name();
+    let name = if saved_name.is_empty() {
+        device_name()
+    } else {
+        saved_name
+    };
     let mut peers = HashMap::new();
     peers.insert(
         id.clone(),
@@ -113,6 +124,7 @@ pub fn start(config: Config) -> Result<()> {
         version: 0,
         peers,
         messages: Vec::new(),
+        messages_mine: Vec::new(),
         seen_messages: HashSet::new(),
         next_message: 0,
     }));
@@ -167,7 +179,7 @@ pub fn sync(runtime: &mut Runtime) -> Result<bool> {
     let Some(active) = ACTIVE.get() else {
         return Ok(false);
     };
-    let (config, messages, peers) = {
+    let (config, messages, peers, mine) = {
         let mut guard = lock(active);
         let Some(session) = guard.as_mut() else {
             return Ok(false);
@@ -193,9 +205,9 @@ pub fn sync(runtime: &mut Runtime) -> Result<bool> {
             let mut other_names = other_names;
             other_names.sort();
             names.extend(other_names);
-            (shared.messages.clone(), names)
+            (shared.messages.clone(), names, shared.messages_mine.clone())
         };
-        (session.config.clone(), view.0, view.1)
+        (session.config.clone(), view.0, view.1, view.2)
     };
     let list = |items: Vec<String>| Value::List(items.into_iter().map(Value::Text).collect());
     match runtime.value_mut(&config.messages) {
@@ -205,6 +217,12 @@ pub fn sync(runtime: &mut Runtime) -> Result<bool> {
     match runtime.value_mut(&config.peers) {
         Some(slot) => *slot = list(peers),
         None => bail!("LAN peers state `{}` is missing", config.peers),
+    }
+    match runtime.value_mut(&config.mine) {
+        Some(slot) => {
+            *slot = Value::List(mine.into_iter().map(Value::Bool).collect());
+        }
+        None => bail!("LAN mine-state `{}` is missing", config.mine),
     }
     runtime.perform(&config.action)?;
     Ok(true)
@@ -259,6 +277,7 @@ pub fn send_message(text: &str) -> bool {
     let mut shared = lock(&session.shared);
     shared.seen_messages.insert(mid);
     shared.messages.push(format!("{}: {}", session.name, text));
+    shared.messages_mine.push(true);
     shared.version = shared.version.wrapping_add(1);
     true
 }
@@ -387,6 +406,7 @@ fn handle_datagram(
                 .map(|peer| peer.name.clone())
                 .unwrap_or_else(|| name.to_owned());
             shared.messages.push(format!("{clean_name}: {text}"));
+            shared.messages_mine.push(false);
             shared.version = shared.version.wrapping_add(1);
             true
         }
@@ -460,6 +480,57 @@ fn instance_id() -> String {
     format!("{nanos:x}-{:x}", std::process::id())
 }
 
+fn profile_path() -> Option<PathBuf> {
+    if let Some(path) = env::var_os("APEX_LAN_PROFILE") {
+        return Some(PathBuf::from(path));
+    }
+    let root = if cfg!(target_os = "macos") {
+        env::var_os("HOME").map(|home| PathBuf::from(home).join("Library/Application Support/APEX"))
+    } else if cfg!(target_os = "windows") {
+        env::var_os("APPDATA").map(|app_data| PathBuf::from(app_data).join("APEX"))
+    } else {
+        env::var_os("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .or_else(|| env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")))
+            .map(|base| base.join("APEX"))
+    }?;
+    Some(root.join("lan-profile.txt"))
+}
+
+fn clean_profile_name(raw: &str) -> Option<String> {
+    let clean = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    if clean.is_empty() || clean.chars().count() > 32 {
+        None
+    } else {
+        Some(clean)
+    }
+}
+
+pub fn profile_name() -> String {
+    let Some(path) = profile_path() else {
+        return String::new();
+    };
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|value| clean_profile_name(&value))
+        .unwrap_or_default()
+}
+
+pub fn save_profile_name(raw: &str) -> bool {
+    let Some(name) = clean_profile_name(raw) else {
+        return false;
+    };
+    let Some(path) = profile_path() else {
+        return false;
+    };
+    if let Some(parent) = path.parent()
+        && fs::create_dir_all(parent).is_err()
+    {
+        return false;
+    }
+    fs::write(&path, format!("{name}\n")).is_ok()
+}
+
 fn device_name() -> String {
     if let Ok(name) = std::env::var("APEX_DEVICE_NAME") {
         let name = name.trim();
@@ -498,6 +569,7 @@ mod tests {
                 },
             )]),
             messages: Vec::new(),
+            messages_mine: Vec::new(),
             seen_messages: HashSet::new(),
             next_message: 0,
         }))
@@ -508,15 +580,26 @@ mod tests {
     }
 
     #[test]
+    fn profile_names_are_trimmed_and_bounded() {
+        assert_eq!(
+            clean_profile_name("  Ana   Maria  "),
+            Some("Ana Maria".into())
+        );
+        assert_eq!(clean_profile_name("   "), None);
+        assert_eq!(clean_profile_name(&"x".repeat(33)), None);
+    }
+
+    #[test]
     fn config_reads_room_bindings_and_action() {
         let layout = crate::apl::parse(
-            r##"scene { lan "Home" { bindings "messages|peers" action "lan_changed" } }"##,
+            r##"scene { lan "Home" { bindings "messages|peers" checked "mine" action "lan_changed" } }"##,
         )
         .unwrap();
         let config = config_from_layout(&layout).unwrap();
         assert_eq!(config.room, "Home");
         assert_eq!(config.messages, "messages");
         assert_eq!(config.peers, "peers");
+        assert_eq!(config.mine, "mine");
         assert_eq!(config.action, "lan_changed");
     }
 
@@ -568,6 +651,7 @@ mod tests {
         );
         let guard = lock(&shared);
         assert_eq!(guard.messages, ["Ana: hello Home"]);
+        assert_eq!(guard.messages_mine, [false]);
         drop(guard);
 
         let bye = json!({"proto":PROTOCOL,"v":1,"kind":"bye","room":"Home","id":"a","name":"Ana"})

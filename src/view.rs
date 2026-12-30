@@ -1043,17 +1043,28 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
                 }))
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 16.0;
-                    egui::ScrollArea::vertical()
-                        .id_salt(("apex-screen-body", screen_id))
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| {
-                            ui.spacing_mut().item_spacing.y = 16.0;
-                            for child in &node.children {
-                                if !matches!(child.kind, LayoutKind::Header | LayoutKind::Footer) {
-                                    draw_node(ui, child, ctx, runtime);
-                                }
+                    if node.fill.as_deref() == Some("true") {
+                        for child in &node.children {
+                            if !matches!(child.kind, LayoutKind::Header | LayoutKind::Footer) {
+                                draw_node(ui, child, ctx, runtime);
                             }
-                        });
+                        }
+                    } else {
+                        egui::ScrollArea::vertical()
+                            .id_salt(("apex-screen-body", screen_id))
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                ui.spacing_mut().item_spacing.y = 16.0;
+                                for child in &node.children {
+                                    if !matches!(
+                                        child.kind,
+                                        LayoutKind::Header | LayoutKind::Footer
+                                    ) {
+                                        draw_node(ui, child, ctx, runtime);
+                                    }
+                                }
+                            });
+                    }
                 });
         }
         LayoutKind::Header | LayoutKind::Footer => {
@@ -1527,6 +1538,7 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
         LayoutKind::DataTable => draw_datatable(ui, node, ctx, runtime),
         LayoutKind::Camera => draw_camera(ui, node, ctx, runtime),
         LayoutKind::Lan => {}
+        LayoutKind::Chat => draw_chat(ui, node, ctx, runtime),
     }
 }
 
@@ -1725,7 +1737,7 @@ fn draw_text_field(
         hint.into()
     };
     let desired_width = if node.fill.as_deref() == Some("true") {
-        (ui.available_width() - 104.0).max(160.0)
+        (ui.available_width() - 52.0).max(160.0)
     } else {
         INPUT_WIDTH
     };
@@ -1851,6 +1863,87 @@ fn draw_camera(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, _run
         "Live camera capture is not available in this macOS host."
     };
     ui.colored_label(ctx.token("text-muted"), message);
+}
+
+fn draw_chat(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtime: &Runtime) {
+    let fmt = node.format.as_deref().and_then(|name| ctx.get(name));
+    let size = ctx.size(fmt);
+    let messages: Vec<String> = match node.bind.as_deref().and_then(|name| runtime.value(name)) {
+        Some(Value::List(values)) => values
+            .iter()
+            .filter_map(|value| match value {
+                Value::Text(text) => Some(text.clone()),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let mine: Vec<bool> = match node.checked.as_deref().and_then(|name| runtime.value(name)) {
+        Some(Value::List(values)) => values
+            .iter()
+            .map(|value| matches!(value, Value::Bool(true)))
+            .collect(),
+        _ => Vec::new(),
+    };
+    let width = ui.available_width();
+    let max_height = ui.available_height().max(120.0);
+    let max_bubble = (width * 0.78).clamp(120.0, 520.0).min(width);
+    let text_color = ctx.token("text");
+    let muted = ctx.token("text-muted");
+    let incoming_bg = if ctx.themed {
+        ctx.token("surface-raised")
+    } else {
+        ctx.token("surface")
+    };
+    let my_bg = ctx.token("accent");
+    let my_fg = ctx.token("on-accent");
+    egui::ScrollArea::vertical()
+        .id_salt(("apex-chat-body", node as *const LayoutNode as usize))
+        .stick_to_bottom(true)
+        .auto_shrink([false, false])
+        .max_height(max_height)
+        .show(ui, |ui| {
+            if messages.is_empty() {
+                ui.colored_label(muted, node.empty.as_deref().unwrap_or("No messages yet."));
+                return;
+            }
+            for (index, raw) in messages.iter().enumerate() {
+                let is_mine = mine.get(index).copied().unwrap_or(false);
+                let (sender, body) = match raw.split_once(": ") {
+                    Some((sender, body)) => (sender, body),
+                    None => ("", raw.as_str()),
+                };
+                let display = if is_mine {
+                    body.to_owned()
+                } else if sender.is_empty() {
+                    raw.clone()
+                } else {
+                    format!("{sender}\n{body}")
+                };
+                let fg = if is_mine { my_fg } else { text_color };
+                let bg = if is_mine { my_bg } else { incoming_bg };
+                let wrap = (max_bubble - 24.0).max(60.0);
+                let galley =
+                    ui.painter()
+                        .layout(display, egui::FontId::proportional(size), fg, wrap);
+                let bubble_w = (galley.size().x + 24.0).max(56.0).min(max_bubble);
+                let bubble_h = galley.size().y + 16.0;
+                let (row, _) =
+                    ui.allocate_exact_size(egui::vec2(width, bubble_h), egui::Sense::hover());
+                let x = if is_mine {
+                    row.right() - bubble_w - 4.0
+                } else {
+                    row.left() + 4.0
+                };
+                let bubble = egui::Rect::from_min_size(
+                    egui::pos2(x, row.top()),
+                    egui::vec2(bubble_w, bubble_h),
+                );
+                let painter = ui.painter();
+                painter.rect_filled(bubble, egui::CornerRadius::same(14), bg);
+                painter.galley(bubble.min + egui::vec2(12.0, 8.0), galley, fg);
+            }
+        });
 }
 
 fn draw_thumbnails(

@@ -21,7 +21,7 @@ fun Value.displayText(): String? = when (this) {
 
 enum class LayoutKind {
     SCENE, CENTER, SCREEN, HEADER, FOOTER, SIDES, LABEL, STACK, ROW,
-    BUTTON, TEXTFIELD, LIST, CHECKLIST, TABLE, DATATABLE, IMAGE, THUMBNAILS, CAMERA, LAN
+    BUTTON, TEXTFIELD, LIST, CHECKLIST, TABLE, DATATABLE, IMAGE, THUMBNAILS, CAMERA, LAN, CHAT
 }
 
 data class LayoutNode(
@@ -338,6 +338,7 @@ fun parseLayout(source: String): LayoutNode {
     if (!p.at(TokKind.EOF)) throw ApexError("unexpected content after scene")
     validateCameraNodes(root)
     validateLanNodes(root)
+    validateChatNodes(root)
     return root
 }
 
@@ -367,9 +368,21 @@ private fun validateLanNodes(node: LayoutNode) {
         val bindings = node.bindings.orEmpty().split('|').map { it.trim() }.filter { it.isNotEmpty() }
         if (bindings.size != 2) throw ApexError("`lan` needs exactly two list bindings in `bindings`: messages|peers")
         if (node.action == null) throw ApexError("`lan` needs an `action`")
+        if (node.checked.isNullOrBlank()) throw ApexError("`lan` needs a `checked` mine-flags state variable")
         if (node.children.isNotEmpty()) throw ApexError("`lan` cannot contain child nodes")
     }
     for (child in node.children) validateLanNodes(child)
+}
+
+private fun validateChatNodes(node: LayoutNode) {
+    if (node.kind == LayoutKind.CHAT) {
+        if (node.bind.isNullOrBlank()) throw ApexError("`chat` needs a `bind` text-list state variable")
+        if (node.children.isNotEmpty()) throw ApexError("`chat` cannot contain child nodes")
+        if (node.action != null || node.submit != null || node.select != null || node.toggle != null) {
+            throw ApexError("`chat` accepts only `bind`, `checked`, `empty` and `format`")
+        }
+    }
+    for (child in node.children) validateChatNodes(child)
 }
 
 private fun parseLayoutNode(p: Parser): LayoutNode {
@@ -1025,6 +1038,14 @@ private fun evalCall(name: String, args: List<Value>): Value {
         "__lan_send" -> {
             arity(1)
             Value.BoolValue(HostLan.send(expectText(args[0])))
+        }
+        "__lan_profile_name" -> {
+            arity(0)
+            Value.TextValue(HostLan.profileName())
+        }
+        "__lan_profile_set" -> {
+            arity(1)
+            Value.BoolValue(HostLan.saveProfileName(expectText(args[0])))
         }
         "__open_url" -> {
             arity(1)

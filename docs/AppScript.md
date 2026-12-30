@@ -241,12 +241,22 @@ QR is found. It backs both the picker fallback and the bundled sample.
 [QR Scanner](qr-scanner.md).
 
 
-## Local Messenger LAN node (2026-12-29)
+## Local Messenger LAN node (2026-12-29, updated v0.2)
 
-`lan "Home" { bindings "messages|peers" action "lan_changed" }` joins a
-host-owned LAN room while the node is present. There is no account or URL;
-deleting the node (closing the app) leaves the room. The host writes the two
-text lists and calls the action when either changes. `__lan_send(text)` returns
-whether a message was queued; the host uses multicast plus unicast to known
-peers, deduped by message id, and never queues messages for offline devices.
-See [Messenger](messenger.md).
+`lan "Home" { bindings "messages|peers" checked "mine" action "lan_changed" }`
+joins a host-owned LAN room while the node is in the visible scene. There is no
+account or URL; hiding the node leaves the room. The host writes the two text
+lists plus the parallel boolean `mine` list and calls the action when anything
+changes. `__lan_send(text)` returns whether a message was queued; the host uses
+multicast plus unicast to known peers, deduped by message id, and never queues
+messages for offline devices.
+
+`chat { bind "messages" checked "mine" empty "No messages yet." format "message" }`
+renders a full-height bubble timeline: the checked boolean selects right-aligned
+violet outgoing bubbles; false renders a left-aligned incoming bubble. A screen
+can opt into a fixed footer and independently scrolling message area with
+`screen { fill "true" ... }` (header and footer are pinned; `chat` takes the
+remaining height). `__lan_profile_name()` reads the saved Messenger display name
+and `__lan_profile_set(text)` saves a 1–32 character name. This is a file /
+shared-preferences profile used for presence, not an account API. See
+[Messenger](messenger.md).
