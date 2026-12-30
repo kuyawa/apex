@@ -603,120 +603,92 @@ pub fn draw_home(
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     ui.vertical_centered(|ui| {
-                ui.add_space(40.0);
-                ui.label(egui::RichText::new("AppBrowser").size(44.0).color(TEXT));
-                ui.add_space(4.0);
-                ui.label(
-                    egui::RichText::new(format!("APEX app runtime · v{host_version}"))
-                        .size(18.0)
-                        .color(MUTED),
-                );
-                ui.add_space(26.0);
-
-                ui.allocate_ui_with_layout(
-                    egui::vec2(BAR_WIDTH, 44.0),
-                    egui::Layout::left_to_right(egui::Align::Center),
-                    |ui| {
-                        ui.spacing_mut().item_spacing.x = 12.0;
-                        let field = ui.add(
-                            egui::TextEdit::singleline(address)
-                                .id(egui::Id::unique("apex-home-address"))
-                                .hint_text("kuyawa.net/apex/todo")
-                                .font(egui::FontId::proportional(18.0))
-                                .text_color(TEXT)
-                                .background_color(PANEL)
-                                .desired_width(FIELD_WIDTH)
-                                .min_size(egui::vec2(FIELD_WIDTH, 44.0))
-                                .margin(egui::Margin::symmetric(12, 8)),
+                        ui.add_space(40.0);
+                        ui.label(egui::RichText::new("AppBrowser").size(44.0).color(TEXT));
+                        ui.add_space(26.0);
+                        ui.allocate_ui_with_layout(
+                            egui::vec2(BAR_WIDTH, 44.0),
+                            egui::Layout::left_to_right(egui::Align::Center),
+                            |ui| {
+                                ui.spacing_mut().item_spacing.x = 12.0;
+                                let field = ui.add(
+                                    egui::TextEdit::singleline(address)
+                                        .id(egui::Id::unique("apex-home-address"))
+                                        .hint_text("kuyawa.net/apex/todo")
+                                        .font(egui::FontId::proportional(18.0))
+                                        .text_color(TEXT)
+                                        .background_color(PANEL)
+                                        .desired_width(FIELD_WIDTH)
+                                        .min_size(egui::vec2(FIELD_WIDTH, 44.0))
+                                        .margin(egui::Margin::symmetric(12, 8)),
+                                );
+                                if !loading
+                                    && address.is_empty()
+                                    && ui.memory(|memory| memory.focused().is_none())
+                                {
+                                    field.request_focus();
+                                }
+                                let entered = field.lost_focus()
+                                    && ui.input(|input| input.key_pressed(egui::Key::Enter));
+                                if entered {
+                                    field.request_focus();
+                                }
+                                let go = ui.add_enabled(
+                                    !loading,
+                                    egui::Button::new(
+                                        egui::RichText::new("Go").size(18.0).color(BUTTON_TEXT),
+                                    )
+                                    .fill(PRIMARY)
+                                    .corner_radius(10)
+                                    .min_size(egui::vec2(GO_WIDTH, 44.0)),
+                                );
+                                action.submitted = entered || go.clicked();
+                            },
                         );
-                        if !loading
-                            && address.is_empty()
-                            && ui.memory(|memory| memory.focused().is_none())
-                        {
-                            field.request_focus();
+
+                        ui.add_space(20.0);
+                        draw_home_gallery(ui, &mut action);
+                        if !recent_apps.is_empty() {
+                            ui.add_space(20.0);
+                            draw_home_recents(ui, recent_apps, &mut action);
                         }
-                        let entered = field.lost_focus()
-                            && ui.input(|input| input.key_pressed(egui::Key::Enter));
-                        if entered {
-                            field.request_focus();
+                        ui.add_space(4.0);
+
+                        if loading {
+                            ui.add_space(14.0);
+                            ui.label(
+                                egui::RichText::new("Fetching package...")
+                                    .size(14.0)
+                                    .color(ACCENT),
+                            );
                         }
-                        let go = ui.add_enabled(
-                            !loading,
-                            egui::Button::new(
-                                egui::RichText::new("Go").size(18.0).color(BUTTON_TEXT),
-                            )
-                            .fill(PRIMARY)
-                            .corner_radius(10)
-                            .min_size(egui::vec2(GO_WIDTH, 44.0)),
-                        );
-                        action.submitted = entered || go.clicked();
-                    },
-                );
 
-                ui.add_space(10.0);
-                ui.label(
-                    egui::RichText::new(
-                        "Shorthand: kuyawa.net/apex/todo becomes app://kuyawa.net/apex/todo.apx.",
-                    )
-                    .size(14.0)
-                    .color(MUTED),
-                );
-                ui.add_space(4.0);
-                ui.label(
-                    egui::RichText::new(
-                        "app:// is a prototype alias - this build requests the same host and path over https://.",
-                    )
-                    .size(14.0)
-                    .color(MUTED),
-                );
+                        if let Some(notice) = notice {
+                            ui.add_space(16.0);
+                            let panel = egui::Frame::NONE
+                                .fill(PANEL)
+                                .corner_radius(12)
+                                .inner_margin(egui::Margin::same(18));
+                            panel.show(ui, |ui| {
+                                ui.set_max_width(610.0);
+                                ui.label(egui::RichText::new(notice).size(16.0).color(WARNING));
+                            });
+                        }
 
-                ui.add_space(20.0);
-                draw_home_gallery(ui, &mut action);
-                if !recent_apps.is_empty() {
-                    ui.add_space(20.0);
-                    draw_home_recents(ui, recent_apps, &mut action);
-                }
-                ui.add_space(4.0);
-
-                if loading {
-                    ui.add_space(14.0);
-                    ui.label(
-                        egui::RichText::new("Fetching package...")
-                            .size(14.0)
-                            .color(ACCENT),
-                    );
-                }
-
-                if let Some(notice) = notice {
-                    ui.add_space(16.0);
-                    let panel = egui::Frame::NONE
-                        .fill(PANEL)
-                        .corner_radius(12)
-                        .inner_margin(egui::Margin::same(18));
-                    panel.show(ui, |ui| {
-                        ui.set_max_width(610.0);
+                        ui.add_space(20.0);
                         ui.label(
-                            egui::RichText::new(notice)
-                                .size(16.0)
-                                .color(WARNING),
+                            egui::RichText::new("Or open a local .apx file from Finder.")
+                                .size(15.0)
+                                .color(MUTED),
                         );
-                    });
-                }
-
-                ui.add_space(20.0);
-                ui.label(
-                    egui::RichText::new("Or open a local .apx file from Finder.")
-                        .size(15.0)
-                        .color(MUTED),
-                );
-                ui.add_space(18.0);
-                ui.label(
-                    egui::RichText::new(format!(
-                        "AppBrowser.app · APEX prototype · v{host_version}"
-                    ))
-                        .size(13.0)
-                        .color(MUTED),
-                );
+                        ui.add_space(18.0);
+                        ui.label(
+                            egui::RichText::new(format!(
+                                "AppBrowser.app · APEX prototype · v{host_version}"
+                            ))
+                            .size(13.0)
+                            .color(MUTED),
+                        );
                     });
                 });
         });

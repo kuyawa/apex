@@ -649,7 +649,6 @@ private fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("AppBrowser", color = TextLight, fontSize = 38.sp, fontWeight = FontWeight.SemiBold)
-            Text("APEX app runtime · v${BuildConfig.VERSION_NAME}", color = Muted, fontSize = 16.sp)
             Spacer(Modifier.heightIn(min = 4.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -674,16 +673,6 @@ private fun HomeScreen(
                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                 ) { Text("Go", fontSize = 17.sp) }
             }
-            Text(
-                "Shorthand: kuyawa.net/apex/todo becomes app://kuyawa.net/apex/todo.apx.",
-                color = Muted,
-                fontSize = 13.sp,
-            )
-            Text(
-                "app:// is a prototype alias — this build requests the same host and path over https://.",
-                color = Muted,
-                fontSize = 13.sp,
-            )
             Text(
                 "APP GALLERY",
                 color = Muted,

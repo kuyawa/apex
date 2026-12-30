@@ -10,18 +10,17 @@ AppBrowser is the single host application for APEX and the entry point to instal
 
 ## Host version
 
-The current host is **AppBrowser 0.2.0**. The version is shown on the home
-surface under the title (`APEX app runtime · v0.2.0`), in the empty window
-title (`AppBrowser 0.2.0`), and by `apex-appbrowser --version`. The Android
-home shows `APEX app runtime · v0.2.0`; the debug APK has `versionName 0.2.0`.
+The current host is **AppBrowser 0.2.0**. The version is shown in the empty
+window title (`AppBrowser 0.2.0`) and by `apex-appbrowser --version`; the
+Android debug APK has `versionName 0.2.0`. The Home surface keeps a compact
+header without a runtime-version subtitle or address-shorthand hints.
 
 The macOS bundle's `CFBundleShortVersionString` and Android `versionName` must
 match `Cargo.toml`; a version consistency test enforces the three sources.
 
-![AppBrowser 0.2.0 home with its version line](images/appbrowser-0.2.0-home.png)
+![AppBrowser 0.2.0 home](images/appbrowser-0.2.0-home.png)
 
-The Android home shows the same version line
-(`APEX app runtime · v0.2.0`):
+The Android home:
 
 ![AppBrowser 0.2.0 Android home](images/appbrowser-0.2.0-android-home.png)
 
@@ -33,9 +32,8 @@ plutil -p ~/Applications/AppBrowser.app/Contents/Info.plist | grep CFBundleShort
 ```
 
 **Opening Control Sheet v2 requires AppBrowser 0.2.0 or later.** AppBrowser
-0.1.0 predates semantic token parsing; its home surface has no version line
-and its window title is simply `AppBrowser`. Rebuild and install the current
-bundle with `./scripts/build_appbrowser_macos.sh --install`.
+0.1.0 predates semantic token parsing. Rebuild and install the current bundle
+with `./scripts/build_appbrowser_macos.sh --install`.
 
 ## Accepted direction
 
