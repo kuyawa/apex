@@ -676,4 +676,17 @@ class ApexCoreTest {
         assertTrue(runtime.perform("sum"))
         assertEquals(10L, runtime.int("total"))
     }
+    @Test
+    fun defaultAppGalleryMatchesTheV2Packages() {
+        val catalog = parseAppCatalog(File(repoRoot, "gallery/apps.json").readText())
+        assertEquals(14, catalog.size)
+        for (entry in catalog) {
+            assertEquals("app://kuyawa.net/apex/${entry.slug}.apx", entry.url)
+            assertTrue("missing gallery icon ${entry.icon}", File(repoRoot, "gallery/${entry.icon}").isFile)
+            val app = load(entry.slug)
+            assertEquals(entry.appId, app.manifest.id)
+            assertEquals(entry.name, app.manifest.name)
+            assertEquals(entry.version, app.manifest.version)
+        }
+    }
 }

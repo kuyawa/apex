@@ -1,5 +1,6 @@
 pub mod apf;
 pub mod apl;
+pub mod app_catalog;
 pub mod app_icon;
 pub mod apx;
 pub mod camera;

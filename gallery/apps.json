@@ -1,0 +1,114 @@
+[
+  {
+    "slug": "control-sheet",
+    "appId": "net.kuyawa.controlsheet",
+    "name": "Control Sheet",
+    "version": "0.2.0",
+    "url": "app://kuyawa.net/apex/control-sheet.apx",
+    "icon": "icons/control-sheet.png"
+  },
+  {
+    "slug": "counter",
+    "appId": "net.kuyawa.counter",
+    "name": "Counter",
+    "version": "0.2.0",
+    "url": "app://kuyawa.net/apex/counter.apx",
+    "icon": "icons/counter.png"
+  },
+  {
+    "slug": "expense-ledger",
+    "appId": "net.kuyawa.expenseledger",
+    "name": "Expense Ledger",
+    "version": "0.2.0",
+    "url": "app://kuyawa.net/apex/expense-ledger.apx",
+    "icon": "icons/expense-ledger.png"
+  },
+  {
+    "slug": "expenses-database",
+    "appId": "net.kuyawa.expensesdb",
+    "name": "Expenses Database",
+    "version": "0.2.0",
+    "url": "app://kuyawa.net/apex/expenses-database.apx",
+    "icon": "icons/expenses-database.png"
+  },
+  {
+    "slug": "gallery",
+    "appId": "net.kuyawa.gallery",
+    "name": "Gallery",
+    "version": "0.4.0",
+    "url": "app://kuyawa.net/apex/gallery.apx",
+    "icon": "icons/gallery.png"
+  },
+  {
+    "slug": "hello",
+    "appId": "net.kuyawa.hello",
+    "name": "Hello",
+    "version": "0.2.0",
+    "url": "app://kuyawa.net/apex/hello.apx",
+    "icon": "icons/hello.png"
+  },
+  {
+    "slug": "messenger",
+    "appId": "net.kuyawa.messenger",
+    "name": "Messenger",
+    "version": "0.2.0",
+    "url": "app://kuyawa.net/apex/messenger.apx",
+    "icon": "icons/messenger.png"
+  },
+  {
+    "slug": "qr-scanner",
+    "appId": "net.kuyawa.qrscanner",
+    "name": "QR Scanner",
+    "version": "0.1.0",
+    "url": "app://kuyawa.net/apex/qr-scanner.apx",
+    "icon": "icons/qr-scanner.png"
+  },
+  {
+    "slug": "selfie-booth",
+    "appId": "net.kuyawa.selfiebooth",
+    "name": "Selfie Booth",
+    "version": "0.1.0",
+    "url": "app://kuyawa.net/apex/selfie-booth.apx",
+    "icon": "icons/selfie-booth.png"
+  },
+  {
+    "slug": "tetris",
+    "appId": "net.kuyawa.tetris",
+    "name": "Tetris",
+    "version": "0.1.0",
+    "url": "app://kuyawa.net/apex/tetris.apx",
+    "icon": "icons/tetris.png"
+  },
+  {
+    "slug": "theme-lab",
+    "appId": "net.kuyawa.themelab",
+    "name": "Theme Lab",
+    "version": "0.2.0",
+    "url": "app://kuyawa.net/apex/theme-lab.apx",
+    "icon": "icons/theme-lab.png"
+  },
+  {
+    "slug": "tic-tac-toe",
+    "appId": "net.kuyawa.tictactoe",
+    "name": "Tic-Tac-Toe",
+    "version": "0.2.0",
+    "url": "app://kuyawa.net/apex/tic-tac-toe.apx",
+    "icon": "icons/tic-tac-toe.png"
+  },
+  {
+    "slug": "todo",
+    "appId": "net.kuyawa.todo",
+    "name": "ToDo",
+    "version": "0.2.0",
+    "url": "app://kuyawa.net/apex/todo.apx",
+    "icon": "icons/todo.png"
+  },
+  {
+    "slug": "todo2",
+    "appId": "net.kuyawa.todo2",
+    "name": "ToDo 2",
+    "version": "0.2.0",
+    "url": "app://kuyawa.net/apex/todo2.apx",
+    "icon": "icons/todo2.png"
+  }
+]

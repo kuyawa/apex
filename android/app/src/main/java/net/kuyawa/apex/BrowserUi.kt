@@ -343,6 +343,7 @@ fun ApexBrowserApp(
     var loading by remember { mutableStateOf(false) }
     var homeError by remember { mutableStateOf<String?>(null) }
     var recentApps by remember { mutableStateOf(loadRecentApps(context)) }
+    val galleryApps = remember { loadAppCatalog(context) }
     var themePreference by remember { mutableStateOf(ThemePreference.SYSTEM) }
     var highContrast by remember { mutableStateOf(loadHighContrastPreference(context)) }
     val systemDark = isSystemInDarkTheme()
@@ -536,6 +537,16 @@ fun ApexBrowserApp(
                 onSubmit = ::submitAddress,
                 onPickFile = { picker.launch(arrayOf("*/*")) },
                 recentApps = recentApps,
+                galleryApps = galleryApps,
+                onOpenGallery = { entry ->
+                    val installed = InstalledAppStore.installedFile(context, entry.appId)
+                    if (installed != null) {
+                        scope.launch { openLocalUri(Uri.fromFile(installed)) }
+                    } else {
+                        address = entry.url
+                        submitAddress()
+                    }
+                },
                 onOpenRecent = { entry -> scope.launch { openLocalUri(Uri.parse(entry.uri)) } },
                 onClearRecents = {
                     clearRecentApps(context, recentApps)
@@ -615,6 +626,8 @@ private fun HomeScreen(
     onSubmit: () -> Unit,
     onPickFile: () -> Unit,
     recentApps: List<RecentApp>,
+    galleryApps: List<CatalogApp>,
+    onOpenGallery: (CatalogApp) -> Unit,
     onOpenRecent: (RecentApp) -> Unit,
     onClearRecents: () -> Unit,
 ) {
@@ -670,6 +683,34 @@ private fun HomeScreen(
                 "app:// is a prototype alias — this build requests the same host and path over https://.",
                 color = Muted,
                 fontSize = 13.sp,
+            )
+            Text(
+                "APP GALLERY",
+                color = Muted,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            galleryApps.chunked(3).forEach { rowApps ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    rowApps.forEach { entry ->
+                        GalleryAppTile(
+                            entry = entry,
+                            onOpen = { onOpenGallery(entry) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    repeat(3 - rowApps.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+            Text(
+                "Tap an app to load it from kuyawa.net. Install from App Review to keep it.",
+                color = Muted,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -739,6 +780,63 @@ private fun HomeScreen(
             }
             Text("APEX prototype", color = Muted, fontSize = 12.sp)
         }
+    }
+}
+
+@Composable
+private fun GalleryAppTile(
+    entry: CatalogApp,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val icon = remember(entry.slug) {
+        try {
+            context.assets.open(entry.icon).use { stream ->
+                BitmapFactory.decodeStream(stream)?.asImageBitmap()
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClick = onOpen)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(68.dp)
+                .clip(RoundedCornerShape(17.dp))
+                .background(Panel),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (icon != null) {
+                Image(
+                    bitmap = icon,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            } else {
+                Text(
+                    entry.name.take(1).uppercase(),
+                    color = Accent,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        Text(
+            entry.name,
+            color = TextLight,
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+        )
+        Text("v${entry.version}", color = Muted, fontSize = 10.sp)
     }
 }
 
@@ -830,6 +928,11 @@ private fun AppReviewScreen(
         }
     }
     val icon = remember(app.iconPng) { app.iconPng?.let(::decodeIcon) }
+    val context = LocalContext.current
+    var installed by remember(app) {
+        mutableStateOf(InstalledAppStore.installedFile(context, app.manifest.id) != null)
+    }
+    var installMessage by remember(app) { mutableStateOf<String?>(null) }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -939,6 +1042,9 @@ private fun AppReviewScreen(
                     fontSize = 13.sp,
                 )
             }
+            if (installMessage != null) {
+                Text(installMessage ?: "", color = Safe, fontSize = 14.sp)
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -947,6 +1053,19 @@ private fun AppReviewScreen(
                     onClick = onCancel,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                 ) { Text("Cancel", fontSize = 16.sp) }
+                OutlinedButton(
+                    onClick = {
+                        try {
+                            InstalledAppStore.install(context, app)
+                            installed = true
+                            installMessage = "Installed locally. Future gallery taps open this copy."
+                        } catch (e: Exception) {
+                            installMessage = "Install failed: ${e.message ?: "Unknown error"}"
+                        }
+                    },
+                    enabled = !installed,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                ) { Text(if (installed) "Installed" else "Install", fontSize = 16.sp) }
                 Button(
                     onClick = { onOpen(app.manifest.permissions.associateWith { choices[it] == true }) },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),

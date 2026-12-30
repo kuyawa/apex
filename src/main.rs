@@ -945,6 +945,15 @@ impl eframe::App for BrowserApp {
         }
         if home_action.submitted {
             self.open_home_address(ui.ctx());
+        } else if let Some(app_id) = home_action.gallery_app_id {
+            if let Some(path) = apex_appbrowser::install::installed_path(&app_id) {
+                self.open_recent(&path, ui.ctx());
+            } else if let Some(url) = home_action.open_remote {
+                if let BrowserState::Home(home) = &mut self.state {
+                    home.address = url;
+                }
+                self.open_home_address(ui.ctx());
+            }
         }
         if home_action.clear_recents {
             if let Err(error) = recents::clear(&self.recent_apps) {

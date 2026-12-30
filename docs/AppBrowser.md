@@ -66,6 +66,21 @@ The term "headless AppBrowser" refers to App mode.
 
 Navigator and OS entry points reach the same package model through the same loader.
 
+### Built-in app gallery
+
+Home starts with an **APP GALLERY** grid of the finished apps in `apps/v2`. The
+shared [`gallery/apps.json`](../gallery/apps.json) catalog lists each app's
+name, id, version, remote URL, and 128px icon in `gallery/icons/`. The macOS
+host embeds the catalog and icons; Android ships them as packaged assets.
+
+Each gallery tile opens its `app://kuyawa.net/apex/<slug>.apx` URL through the
+normal remote-address loader, so a first open passes through App Review.
+**Install** saves a local APX (`~/Applications/APEX/<app-id>/` on macOS and
+app-private `filesDir/installed-apps/<app-id>/app.apx` on Android); later
+gallery taps prefer that installed local copy. Fresh installs from this flow
+do not require the APX to be committed inside the host. **RECENT APPS** remains
+a separate list for local files once there are any.
+
 ### Local opens and recent apps
 
 #### Android
