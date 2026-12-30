@@ -23,9 +23,9 @@ use apex_appbrowser::view;
 const HOME_TITLE: &str = concat!("AppBrowser ", env!("CARGO_PKG_VERSION"));
 const HOME_WIDTH: u32 = 760;
 const HOME_HEIGHT: u32 = 620;
-// Current Home outer size was 726×518; round up to 730×520. egui's minimum
-// is for the inner client area (the macOS title bar adds 32px).
-const HOME_MIN_INNER_WIDTH: u32 = 730;
+// Home minimum outer size is 720×520. egui's minimum is for the inner client
+// area (the macOS title bar adds 32px).
+const HOME_MIN_INNER_WIDTH: u32 = 720;
 const HOME_MIN_INNER_HEIGHT: u32 = 488;
 const HOME_APP_ID: &str = "dev.apex.appbrowser";
 
