@@ -52,6 +52,12 @@ enum class Tetromino(val value: Int) {
 enum class TetrisState { READY, PLAYING, PAUSED, GAME_OVER }
 enum class TetrisAction { LEFT, RIGHT, ROTATE, SOFT_DROP, HARD_DROP, PAUSE, PRIMARY, RESTART }
 
+fun tetrisTapAction(column: Int, row: Int): TetrisAction =
+    if (row >= TETRIS_HEIGHT - 2) TetrisAction.HARD_DROP
+    else if (column < 2) TetrisAction.LEFT
+    else if (column >= TETRIS_WIDTH - 2) TetrisAction.RIGHT
+    else TetrisAction.ROTATE
+
 class TetrisGame(seed: Long) {
     var board: Array<IntArray> = Array(TETRIS_HEIGHT) { IntArray(TETRIS_WIDTH) }
         private set
@@ -71,6 +77,7 @@ class TetrisGame(seed: Long) {
         private set
     var state: TetrisState = TetrisState.READY
         private set
+    var helpOpen: Boolean = false
     private var rng: Long = if (seed == 0L) 0x9E3779B97F4A7C15uL.toLong() else seed
     private var dropElapsedMs: Double = 0.0
 
@@ -91,6 +98,7 @@ class TetrisGame(seed: Long) {
         lines = 0
         level = 1
         state = TetrisState.PLAYING
+        helpOpen = false
         dropElapsedMs = 0.0
         spawn()
     }
@@ -179,7 +187,7 @@ class TetrisGame(seed: Long) {
     private fun dropIntervalMs(): Double = (700 - (level - 1).coerceAtMost(20) * 45).coerceAtLeast(100).toDouble()
 
     fun tick(dtMs: Double): Boolean {
-        if (state != TetrisState.PLAYING) return false
+        if (state != TetrisState.PLAYING || helpOpen) return false
         var changed = false
         dropElapsedMs += dtMs.coerceAtLeast(0.0)
         while (state == TetrisState.PLAYING && dropElapsedMs >= dropIntervalMs()) {
@@ -191,6 +199,7 @@ class TetrisGame(seed: Long) {
     }
 
     fun input(action: TetrisAction) {
+        if (helpOpen) return
         when (action) {
             TetrisAction.RESTART -> start()
             TetrisAction.PRIMARY -> when (state) {
@@ -251,6 +260,11 @@ object HostTetris {
 
     fun act(action: TetrisAction) {
         game.input(action)
+        version++
+    }
+
+    fun setHelp(open: Boolean) {
+        game.helpOpen = open
         version++
     }
 

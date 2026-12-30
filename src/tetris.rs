@@ -79,6 +79,20 @@ pub enum State {
     GameOver,
 }
 
+/// Map a touch on the playing board to a move. The lower two rows are the
+/// drop zone and take precedence over the side columns.
+pub fn tap_action(column: i32, row: i32) -> Action {
+    if row >= HEIGHT as i32 - 2 {
+        Action::HardDrop
+    } else if column < 2 {
+        Action::Left
+    } else if column >= WIDTH as i32 - 2 {
+        Action::Right
+    } else {
+        Action::Rotate
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
     Left,
@@ -102,6 +116,7 @@ pub struct Game {
     pub lines: u32,
     pub level: u32,
     pub state: State,
+    pub help_open: bool,
     rng: u64,
     drop_elapsed_ms: f32,
 }
@@ -118,6 +133,7 @@ impl Game {
             lines: 0,
             level: 1,
             state: State::Ready,
+            help_open: false,
             rng: if seed == 0 {
                 0x9E37_79B9_7F4A_7C15
             } else {
@@ -144,6 +160,7 @@ impl Game {
         self.lines = 0;
         self.level = 1;
         self.state = State::Playing;
+        self.help_open = false;
         self.drop_elapsed_ms = 0.0;
         self.spawn();
     }
@@ -264,7 +281,7 @@ impl Game {
 
     /// Advance automatic gravity. Returns true when anything changed.
     pub fn tick(&mut self, dt_ms: f32) -> bool {
-        if self.state != State::Playing {
+        if self.state != State::Playing || self.help_open {
             return false;
         }
         let mut changed = false;
@@ -410,6 +427,17 @@ mod tests {
         assert_eq!(game.lines, 1);
         assert_eq!(game.score, 100);
         assert_eq!(game.board[HEIGHT - 1][8], Piece::O.value());
+    }
+
+    #[test]
+    fn tap_zones_map_to_move_rotate_and_drop() {
+        assert_eq!(tap_action(0, 10), Action::Left);
+        assert_eq!(tap_action(1, 10), Action::Left);
+        assert_eq!(tap_action(8, 10), Action::Right);
+        assert_eq!(tap_action(9, 10), Action::Right);
+        assert_eq!(tap_action(5, 10), Action::Rotate);
+        assert_eq!(tap_action(5, 18), Action::HardDrop);
+        assert_eq!(tap_action(0, 19), Action::HardDrop);
     }
 
     #[test]

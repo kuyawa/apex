@@ -274,10 +274,12 @@ Home title.
 
 `scene { canvas "tetris" { } }` hands the whole app surface to a host-owned
 custom-painter game. The preset draws its title, score, lines/level, board,
-blocks, ghost, overlays and six on-canvas controls; no Label/Button/Image nodes
-are used. The canvas is responsive to the window and accepts keyboard input on
-macOS plus pointer/touch hit-testing on its drawn controls. It is a
-literal-color page (no theme tokens), so no host Appearance bar is inserted.
+blocks, ghost, overlays, translucent tap-zone cues, help icon and help view; no
+Label/Button/Image nodes are used. The canvas is responsive to the window. It
+accepts keyboard input on macOS plus pointer/touch zone hit-testing: tap the
+outer two columns to move, the lower two rows to drop, elsewhere to rotate.
+Up rotates and Down hard-drops on desktop. A drawn help icon opens instructions.
+It is a literal-color page (no theme tokens), so no host Appearance bar is inserted.
 
 The node takes only the `"tetris"` preset string, no properties or children.
 This is the first Canvas escape hatch in AppView's sense; a generic scripted

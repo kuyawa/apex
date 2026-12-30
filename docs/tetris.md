@@ -14,23 +14,33 @@ canvas "tetris" { }
 
 There are no `label`, `button`, `image`, or list nodes in the app. The host's
 `canvas "tetris"` preset draws the **TETRIS** name, score, lines/level, board,
-blocks, ghost piece, overlays, instruction line, and six controls directly with
-a painter. It is a literal-color, non-themed canvas page, so no Appearance bar
-is added above it. On Android the Canvas exposes one content description; Mac
-exposes the same board and six control labels through accessibility without
-rendering native widgets.
+blocks, ghost piece, tap-zone cues, help icon, help view, and overlays directly
+with a painter. It is a literal-color, non-themed canvas page, so no Appearance
+bar is added above it. On Android the Canvas exposes one content description;
+Mac exposes the board and help button through accessibility without rendering
+native widgets.
 
 The layout is responsive: the board is a 10×20 2:5 rectangle sized from the
-available window, with a header above it and a six-button control row below.
-Mac's window is 560×800; Android uses the full safe area.
+available window, with only a header above it. There is no bottom control row
+or bottom label — the board consumes the freed height. Mac's window is 560×800;
+Android uses the full safe area.
 
 ## Play
 
-- **Keyboard (Mac):** arrows or WASD move/rotate, Space hard-drops, P pauses,
-  Enter starts/resumes/restarts from an overlay, R restarts.
-- **Pointer/touch:** the six drawn pads are left, rotate, right, soft drop,
-  hard drop, pause. Tapping the board starts at READY, rotates while PLAYING,
-  resumes when PAUSED, and starts a new game after GAME OVER.
+- **Mac keyboard:** Left/Right move, **Up rotates**, **Down hard-drops at once**,
+  P pauses, Enter starts/resumes/restarts from an overlay, and R restarts.
+  A/D are also aliases for left/right.
+- **Touch (and mouse):** at PLAYING the **two left-most columns** move left and
+  the **two right-most columns** move right. The **lower two rows** hard-drop;
+  tapping anywhere else on the board rotates. The lower-row zone wins if it
+  overlaps a side column.
+- Two translucent semicircles at the vertical center of the left/right edges
+  are the visual move cues and point outward. They mark the side zones; the
+  entire two-column zones accept the tap, not just the semicircle art.
+- The drawn **?** help icon at the top opens a `HOW TO PLAY` instructions view.
+  Tap anywhere or press Escape to close it. Help pauses the ticker while open.
+- Ready, paused and game-over overlays still respond to a board tap. Tapping
+  the help icon does not start or rotate the game.
 - The board shows a dim ghost at the landing position. Locked blocks use
   classic Tetris colors; the next piece is not previewed.
 - Ten rows advance a level; gravity accelerates (`700ms` down to a `100ms`
@@ -56,31 +66,31 @@ The game is host-owned and deterministic for a given seed:
 
 ## Verified
 
-- Mac: ready overlay → Enter starts → gravity advances → left/up/space move,
-  rotate and hard-drop into the score (stopped at 28 during keyboard test) →
-  P shows the drawn PAUSED overlay. Drawn Pause/Rotate controls also answered
-  accessibility clicks.
-- Android: board tap starts, pieces fall with a ghost, rotate/right/left/
-  pause/hard-drop pads hit their drawn rectangles; Pause shows the PAUSED
-  overlay and resumes; hard drop changed the board and score. A live run
-  reached score 24 with several locked pieces before the test moved on.
-- Android layout screenshot before play and after block placement; Mac ready
-  and playing screenshots show the fully drawn page.
-- `cargo test --quiet` — 101 tests; `cargo clippy --all-targets -- -D warnings`
-  clean; `./gradlew testDebugUnitTest` — 39 tests.
+- Mac: Enter starts; the enlarged board has the two translucent side cues
+  pointing outward; Up rotates and Down drops immediately (score 0 → 4). The
+  drawn “?” opens the `HOW TO PLAY` view, and Escape closes it.
+- Android: the board tap starts; left-zone tap moved the I-piece from columns
+  3–6 to 2–5; right-zone tap moved it right, a center tap rotated it, and a
+  lower-two-row tap hard-dropped it (score 0 → 22). The top “?” opens the
+  drawn help view; tapping anywhere closes it.
+- Both helpers and status labels remain painted text inside the Canvas; the
+  layout still has no label/button/image nodes.
+- `cargo test --quiet` — 102 tests; `cargo clippy --all-targets -- -D warnings`
+  clean; `./gradlew testDebugUnitTest` — 40 tests.
 
 ## Screenshots
 
-Android (phone, 1080×2400) READY, playing and paused:
+Android (phone, 1080×2400) READY, playing with cues, and help:
 
 ![Tetris READY on Android](images/android-tetris-ready.png)
 ![Tetris playing on Android](images/android-tetris-playing.png)
-![Tetris paused on Android](images/android-tetris-paused.png)
+![Tetris help view on Android](images/android-tetris-help.png)
 
-Mac (560×832 window) ready and playing:
+Mac (560×832 window) READY, playing with cues, and help:
 
 ![Tetris READY on Mac](images/mac-tetris-ready.webp)
 ![Tetris playing on Mac](images/mac-tetris-playing.webp)
+![Tetris help view on Mac](images/mac-tetris-help.webp)
 
 ## Limits / next
 

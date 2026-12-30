@@ -2172,16 +2172,14 @@ fn draw_chat(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
 struct TetrisGeometry {
     board: egui::Rect,
     header: egui::Rect,
-    controls: egui::Rect,
-    buttons: [egui::Rect; 6],
+    help: egui::Rect,
 }
 
 fn tetris_geometry(width: f32, height: f32) -> TetrisGeometry {
     let outer = (width.min(height) * 0.04).max(8.0);
     let header_h = height * 0.085;
-    let controls_h = (height * 0.16).max(84.0);
     let gap = height * 0.015;
-    let mut board_h = height - outer * 2.0 - header_h - controls_h - gap;
+    let mut board_h = height - outer * 2.0 - header_h - gap;
     let mut board_w = board_h / 2.0;
     let max_w = width - outer * 2.0;
     if board_w > max_w {
@@ -2195,28 +2193,15 @@ fn tetris_geometry(width: f32, height: f32) -> TetrisGeometry {
     );
     let header =
         egui::Rect::from_min_size(egui::pos2(board_x, outer), egui::vec2(board_w, header_h));
-    let controls = egui::Rect::from_min_size(
-        egui::pos2(board_x, height - outer - controls_h),
-        egui::vec2(board_w, controls_h),
+    let help_size = (header_h * 0.42).clamp(22.0, 38.0);
+    let help = egui::Rect::from_min_size(
+        egui::pos2(header.right() - help_size, header.top()),
+        egui::vec2(help_size, help_size),
     );
-    let gap_x = (width * 0.012).max(4.0);
-    let button_w = (board_w - gap_x * 5.0) / 6.0;
-    let button_h = (controls_h * 0.56).min(button_w * 0.95).max(28.0);
-    let button_top = controls.top() + controls_h * 0.25;
-    let buttons = std::array::from_fn(|index| {
-        egui::Rect::from_min_size(
-            egui::pos2(
-                controls.left() + index as f32 * (button_w + gap_x),
-                button_top,
-            ),
-            egui::vec2(button_w, button_h),
-        )
-    });
     TetrisGeometry {
         board,
         header,
-        controls,
-        buttons,
+        help,
     }
 }
 
@@ -2258,105 +2243,94 @@ fn draw_tetris_block(painter: &egui::Painter, rect: egui::Rect, value: u8, alpha
     }
 }
 
-fn paint_tetris_control_icon(
-    painter: &egui::Painter,
-    rect: egui::Rect,
-    index: usize,
-    color: egui::Color32,
-) {
-    let center = rect.center();
-    let s = rect.width().min(rect.height()) * 0.24;
-    let stroke = egui::Stroke::new((s * 0.24).max(2.0), color);
-    match index {
-        0 | 2 => {
-            let side = if index == 0 { -1.0 } else { 1.0 };
-            let points = vec![
-                center + egui::vec2(side * s, 0.0),
-                center + egui::vec2(-side * s * 0.65, -s * 0.95),
-                center + egui::vec2(-side * s * 0.65, s * 0.95),
-            ];
-            painter.add(egui::Shape::convex_polygon(
-                points,
-                color,
-                egui::Stroke::NONE,
-            ));
+fn draw_tetris_help(painter: &egui::Painter, width: f32, height: f32) {
+    let overlay = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(width, height));
+    painter.rect_filled(
+        overlay,
+        egui::CornerRadius::ZERO,
+        egui::Color32::from_rgb(0x05, 0x07, 0x0d),
+    );
+    let margin = (width.min(height) * 0.08).clamp(18.0, 60.0);
+    let left = margin;
+    let top = (height * 0.10).max(margin);
+    let title_size = (width * 0.11).clamp(26.0, 60.0);
+    painter.text(
+        egui::pos2(left, top),
+        egui::Align2::LEFT_TOP,
+        "HOW TO PLAY",
+        egui::FontId::proportional(title_size),
+        egui::Color32::from_rgb(0xc4, 0xb5, 0xfd),
+    );
+    let body = (width * 0.046).clamp(13.0, 25.0);
+    let mut y = top + title_size * 1.55;
+    let lines = [
+        "TOUCH",
+        "TWO LEFT / RIGHT COLUMNS  -  MOVE",
+        "LOWER TWO ROWS  -  DROP",
+        "ANYWHERE ELSE  -  ROTATE",
+        "",
+        "KEYBOARD",
+        "LEFT / RIGHT  -  MOVE",
+        "UP  -  ROTATE",
+        "DOWN  -  DROP",
+        "P PAUSE   R RESTART   ENTER START",
+        "",
+        "TAP ANYWHERE OR PRESS ESC TO CLOSE",
+    ];
+    for line in lines {
+        if line.is_empty() {
+            y += body * 0.55;
+            continue;
         }
-        1 => {
-            let radius = s * 0.95;
-            let mut points = Vec::new();
-            for step in 0..=20 {
-                let angle =
-                    std::f32::consts::FRAC_PI_4 + std::f32::consts::PI * 1.5 * (step as f32 / 20.0);
-                points.push(center + egui::vec2(angle.cos(), angle.sin()) * radius);
-            }
-            painter.add(egui::Shape::line(points, stroke));
-            let angle = std::f32::consts::FRAC_PI_4 + std::f32::consts::PI * 1.5;
-            let tangent = egui::vec2(-angle.sin(), angle.cos());
-            let normal = egui::vec2(angle.cos(), angle.sin());
-            let tip = center + egui::vec2(angle.cos(), angle.sin()) * radius + tangent * s * 0.45;
-            let base = center + egui::vec2(angle.cos(), angle.sin()) * radius;
-            painter.add(egui::Shape::convex_polygon(
-                vec![
-                    tip,
-                    base - tangent * s * 0.35 + normal * s * 0.35,
-                    base - tangent * s * 0.35 - normal * s * 0.35,
-                ],
-                color,
-                egui::Stroke::NONE,
-            ));
+        let heading = line == "TOUCH" || line == "KEYBOARD";
+        painter.text(
+            egui::pos2(left, y),
+            egui::Align2::LEFT_TOP,
+            line,
+            egui::FontId::proportional(body),
+            if heading {
+                egui::Color32::from_rgb(0xc4, 0xb5, 0xfd)
+            } else {
+                egui::Color32::from_rgb(0xe5, 0xe7, 0xeb)
+            },
+        );
+        y += body * 1.55;
+    }
+}
+
+fn draw_tetris_tap_cues(painter: &egui::Painter, board: egui::Rect) {
+    let radius = board.width() * 0.115;
+    let center_y = board.center().y;
+    let cue_color = egui::Color32::from_rgba_unmultiplied(200, 214, 255, 30);
+    let stroke = egui::Stroke::new(
+        2.4,
+        egui::Color32::from_rgba_unmultiplied(225, 235, 255, 100),
+    );
+    for (edge, direction) in [(board.left(), 1.0f32), (board.right(), -1.0f32)] {
+        let center = egui::pos2(edge, center_y);
+        let mut points = vec![center];
+        for step in 0..=24 {
+            let angle = -std::f32::consts::FRAC_PI_2 + std::f32::consts::PI * step as f32 / 24.0;
+            points
+                .push(center + egui::vec2(angle.cos() * radius * direction, angle.sin() * radius));
         }
-        3 => {
-            painter.line_segment(
-                [
-                    center + egui::vec2(0.0, -s),
-                    center + egui::vec2(0.0, s * 0.25),
-                ],
-                stroke,
-            );
-            painter.add(egui::Shape::convex_polygon(
-                vec![
-                    center + egui::vec2(0.0, s),
-                    center + egui::vec2(-s * 0.85, s * 0.05),
-                    center + egui::vec2(s * 0.85, s * 0.05),
-                ],
-                color,
-                egui::Stroke::NONE,
-            ));
-        }
-        4 => {
-            for offset in [-s * 0.42, s * 0.34] {
-                painter.line_segment(
-                    [
-                        center + egui::vec2(0.0, -s + offset),
-                        center + egui::vec2(0.0, s * 0.05 + offset),
-                    ],
-                    stroke,
-                );
-                painter.add(egui::Shape::convex_polygon(
-                    vec![
-                        center + egui::vec2(0.0, s * 0.72 + offset),
-                        center + egui::vec2(-s * 0.78, s * 0.12 + offset),
-                        center + egui::vec2(s * 0.78, s * 0.12 + offset),
-                    ],
-                    color,
-                    egui::Stroke::NONE,
-                ));
-            }
-        }
-        5 => {
-            let bar_w = s * 0.36;
-            for offset in [-s * 0.45, s * 0.45] {
-                painter.rect_filled(
-                    egui::Rect::from_center_size(
-                        center + egui::vec2(offset, 0.0),
-                        egui::vec2(bar_w, s * 1.7),
-                    ),
-                    egui::CornerRadius::same(2),
-                    color,
-                );
-            }
-        }
-        _ => {}
+        painter.add(egui::Shape::convex_polygon(
+            points,
+            cue_color,
+            egui::Stroke::NONE,
+        ));
+        let outward = -direction;
+        let mid = center + egui::vec2(direction * radius * 0.55, 0.0);
+        let size = radius * 0.25;
+        let tip = mid + egui::vec2(outward * size, 0.0);
+        painter.add(egui::Shape::line(
+            vec![
+                mid + egui::vec2(-outward * size * 0.45, -size),
+                tip,
+                mid + egui::vec2(-outward * size * 0.45, size),
+            ],
+            stroke,
+        ));
     }
 }
 
@@ -2377,14 +2351,34 @@ fn draw_tetris(ui: &mut egui::Ui) {
             .unwrap_or(0x9E37_79B9_7F4A_7C15);
         crate::tetris::Game::new(seed)
     });
-    let actions = [
-        crate::tetris::Action::Left,
-        crate::tetris::Action::Rotate,
-        crate::tetris::Action::Right,
-        crate::tetris::Action::SoftDrop,
-        crate::tetris::Action::HardDrop,
-        crate::tetris::Action::Pause,
-    ];
+
+    let help_response = ui.interact(
+        geometry.help,
+        ui.scope_id().with("tetris-help"),
+        egui::Sense::click(),
+    );
+    help_response.widget_info(|| {
+        egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, "How to play")
+    });
+    let help_clicked = help_response.clicked();
+    let any_click = ui.input(|input| input.pointer.any_click());
+    let escape = ui.input(|input| input.key_pressed(egui::Key::Escape));
+    let enter = ui.input(|input| input.key_pressed(egui::Key::Enter));
+    let help_key = ui.input(|input| input.key_pressed(egui::Key::H));
+    if game.help_open {
+        if help_clicked || any_click || escape || enter {
+            game.help_open = false;
+            ui.ctx().request_repaint();
+        }
+        let painter = ui.painter().clone();
+        draw_tetris_help(&painter, width, height);
+        return;
+    }
+    if help_clicked || help_key {
+        game.help_open = true;
+        ui.ctx().request_repaint();
+        return;
+    }
 
     let board_response = ui.interact(
         geometry.board,
@@ -2395,48 +2389,41 @@ fn draw_tetris(ui: &mut egui::Ui) {
         egui::WidgetInfo::labeled(
             egui::accesskit::Role::Button,
             true,
-            "Tetris board. Tap to start or rotate.",
+            "Tetris board. Tap to start or use the side and bottom tap zones.",
         )
     });
     if board_response.clicked() {
-        match game.state {
-            crate::tetris::State::Ready | crate::tetris::State::GameOver => {
-                game.input(crate::tetris::Action::Primary)
+        if game.state == crate::tetris::State::Playing {
+            if let Some(point) = board_response.interact_pointer_pos() {
+                let column = ((point.x - geometry.board.left()) / geometry.board.width()
+                    * crate::tetris::WIDTH as f32)
+                    .floor()
+                    .clamp(0.0, (crate::tetris::WIDTH - 1) as f32)
+                    as i32;
+                let row = ((point.y - geometry.board.top()) / geometry.board.height()
+                    * crate::tetris::HEIGHT as f32)
+                    .floor()
+                    .clamp(0.0, (crate::tetris::HEIGHT - 1) as f32)
+                    as i32;
+                game.input(crate::tetris::tap_action(column, row));
             }
-            crate::tetris::State::Paused => game.input(crate::tetris::Action::Pause),
-            crate::tetris::State::Playing => game.input(crate::tetris::Action::Rotate),
-        }
-    }
-    let mut hovered_buttons = [false; 6];
-    for (index, action) in actions.iter().enumerate() {
-        let response = ui.interact(
-            geometry.buttons[index],
-            ui.scope_id().with(("tetris-button", index)),
-            egui::Sense::click(),
-        );
-        hovered_buttons[index] = response.hovered();
-        let label = match index {
-            0 => "Move left",
-            1 => "Rotate",
-            2 => "Move right",
-            3 => "Soft drop",
-            4 => "Hard drop",
-            _ => "Pause",
-        };
-        response
-            .widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, label));
-        if response.clicked() {
-            game.input(*action);
+        } else {
+            match game.state {
+                crate::tetris::State::Ready | crate::tetris::State::GameOver => {
+                    game.input(crate::tetris::Action::Primary)
+                }
+                crate::tetris::State::Paused => game.input(crate::tetris::Action::Pause),
+                crate::tetris::State::Playing => {}
+            }
         }
     }
 
-    let (left, right, rotate, soft_drop, hard_drop, pause, primary, restart) = ui.input(|input| {
+    let (left, right, rotate, drop, pause, primary, restart) = ui.input(|input| {
         (
             input.key_pressed(egui::Key::ArrowLeft) || input.key_pressed(egui::Key::A),
             input.key_pressed(egui::Key::ArrowRight) || input.key_pressed(egui::Key::D),
-            input.key_pressed(egui::Key::ArrowUp) || input.key_pressed(egui::Key::W),
-            input.key_pressed(egui::Key::ArrowDown) || input.key_pressed(egui::Key::S),
-            input.key_pressed(egui::Key::Space),
+            input.key_pressed(egui::Key::ArrowUp),
+            input.key_pressed(egui::Key::ArrowDown),
             input.key_pressed(egui::Key::P),
             input.key_pressed(egui::Key::Enter),
             input.key_pressed(egui::Key::R),
@@ -2461,10 +2448,7 @@ fn draw_tetris(ui: &mut egui::Ui) {
     if rotate {
         game.input(crate::tetris::Action::Rotate);
     }
-    if soft_drop {
-        game.input(crate::tetris::Action::SoftDrop);
-    }
-    if hard_drop {
+    if drop {
         game.input(crate::tetris::Action::HardDrop);
     }
     if pause {
@@ -2500,23 +2484,45 @@ fn draw_tetris(ui: &mut egui::Ui) {
         egui::FontId::proportional(info_size),
         muted,
     );
+    let score_right =
+        geometry.header.right() - geometry.help.width() - geometry.header.width() * 0.025;
     let score_label_size = (geometry.header.height() * 0.17).max(8.0);
     let score_size = (geometry.header.height() * 0.37).max(16.0);
     painter.text(
-        geometry.header.right_top(),
+        egui::pos2(score_right, geometry.header.top()),
         egui::Align2::RIGHT_TOP,
         "SCORE",
         egui::FontId::proportional(score_label_size),
         muted,
     );
     painter.text(
-        egui::pos2(
-            geometry.header.right(),
-            geometry.header.top() + score_label_size * 1.25,
-        ),
+        egui::pos2(score_right, geometry.header.top() + score_label_size * 1.25),
         egui::Align2::RIGHT_TOP,
         game.score.to_string(),
         egui::FontId::proportional(score_size),
+        text,
+    );
+
+    let help_fill = if help_response.hovered() {
+        egui::Color32::from_rgb(0x23, 0x32, 0x51)
+    } else {
+        egui::Color32::from_rgb(0x13, 0x1d, 0x32)
+    };
+    painter.circle_filled(
+        geometry.help.center(),
+        geometry.help.width() * 0.5,
+        help_fill,
+    );
+    painter.circle_stroke(
+        geometry.help.center(),
+        geometry.help.width() * 0.5,
+        egui::Stroke::new(1.0, border),
+    );
+    painter.text(
+        geometry.help.center(),
+        egui::Align2::CENTER_CENTER,
+        "?",
+        egui::FontId::proportional(geometry.help.width() * 0.62),
         text,
     );
 
@@ -2576,6 +2582,10 @@ fn draw_tetris(ui: &mut egui::Ui) {
         }
     }
 
+    if game.state == crate::tetris::State::Playing {
+        draw_tetris_tap_cues(&painter, geometry.board);
+    }
+
     if game.state != crate::tetris::State::Playing {
         let overlay = egui::Color32::from_rgba_unmultiplied(3, 8, 18, 218);
         painter.rect_filled(
@@ -2606,42 +2616,6 @@ fn draw_tetris(ui: &mut egui::Ui) {
             egui::FontId::proportional(small),
             text,
         );
-    }
-
-    let hint = "ARROWS MOVE  ·  UP ROTATE  ·  SPACE DROP  ·  P PAUSE";
-    let hint_size = (geometry.controls.height() * 0.085).max(8.0);
-    painter.text(
-        egui::pos2(
-            geometry.controls.center().x,
-            geometry.controls.top() + hint_size * 0.35,
-        ),
-        egui::Align2::CENTER_TOP,
-        hint,
-        egui::FontId::proportional(hint_size),
-        muted,
-    );
-    for (index, button) in geometry.buttons.iter().enumerate() {
-        let enabled = match index {
-            0..=4 => game.state == crate::tetris::State::Playing,
-            _ => matches!(
-                game.state,
-                crate::tetris::State::Playing | crate::tetris::State::Paused
-            ),
-        };
-        let fill = if hovered_buttons[index] {
-            egui::Color32::from_rgb(0x23, 0x32, 0x51)
-        } else {
-            egui::Color32::from_rgb(0x13, 0x1d, 0x32)
-        };
-        painter.rect_filled(*button, egui::CornerRadius::same(12), fill);
-        painter.rect_stroke(
-            *button,
-            egui::CornerRadius::same(12),
-            egui::Stroke::new(1.0, border),
-            egui::StrokeKind::Inside,
-        );
-        let ink = if enabled { text } else { muted };
-        paint_tetris_control_icon(&painter, *button, index, ink);
     }
 
     if game.state == crate::tetris::State::Playing {

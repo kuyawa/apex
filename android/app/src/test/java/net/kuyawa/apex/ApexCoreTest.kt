@@ -671,6 +671,17 @@ class ApexCoreTest {
     }
 
     @Test
+    fun tetrisTapZones() {
+        assertEquals(TetrisAction.LEFT, tetrisTapAction(0, 10))
+        assertEquals(TetrisAction.LEFT, tetrisTapAction(1, 10))
+        assertEquals(TetrisAction.RIGHT, tetrisTapAction(8, 10))
+        assertEquals(TetrisAction.RIGHT, tetrisTapAction(9, 10))
+        assertEquals(TetrisAction.ROTATE, tetrisTapAction(5, 10))
+        assertEquals(TetrisAction.HARD_DROP, tetrisTapAction(5, 18))
+        assertEquals(TetrisAction.HARD_DROP, tetrisTapAction(0, 19))
+    }
+
+    @Test
     fun tetrisPackageIsACanvasWithNoUiWidgets() {
         val app = load("tetris")
         assertEquals("net.kuyawa.tetris", app.manifest.id)
