@@ -203,10 +203,10 @@ this run. Real trackpad nested scrolling was not re-run.
 
 | Check | Result |
 |---|---|
-| `cargo test --quiet` | **100 passed** — 56 unit tests plus package, app, gallery, game, recents, theme-preference and validation tests |
+| `cargo test --quiet` | **101 passed** — 56 unit tests plus package, app, gallery, game, recents, theme-preference and validation tests |
 | `cargo clippy --all-targets -- -D warnings` | clean |
 | `cargo fmt --check` | clean |
-| `./gradlew testDebugUnitTest` | **45 passed** |
+| `./gradlew testDebugUnitTest` | **46 passed** |
 | `./gradlew assembleDebug` | success (debug APK installed on emulator) |
 | Rust token tests | every named token has both palette values; core AA text pairs ≥ 4.5:1; focus ring and strong border against page/surface ≥ 3:1; parse errors for unknown tokens/roles/weights |
 

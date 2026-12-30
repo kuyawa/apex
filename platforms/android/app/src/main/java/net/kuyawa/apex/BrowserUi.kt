@@ -948,6 +948,9 @@ private fun fieldColors(palette: ThemePalette, invalid: Boolean = false, warning
     errorBorderColor = if (invalid) palette.color("danger") else palette.orLegacy("danger", Accent),
 )
 
+internal fun defaultPermissionChoices(permissions: List<String>): Map<String, Boolean> =
+    permissions.associateWith { true }
+
 @Composable
 private fun AppReviewScreen(
     app: ApxApp,
@@ -957,7 +960,7 @@ private fun AppReviewScreen(
 ) {
     val choices = remember(app) {
         mutableStateMapOf<String, Boolean>().apply {
-            for (permission in app.manifest.permissions) put(permission, permission == "storage" || permission == "files")
+            putAll(defaultPermissionChoices(app.manifest.permissions))
         }
     }
     val icon = remember(app.iconPng) { app.iconPng?.let(::decodeIcon) }

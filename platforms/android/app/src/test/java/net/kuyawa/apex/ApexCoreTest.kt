@@ -659,6 +659,15 @@ class ApexCoreTest {
     }
 
     @Test
+    fun appReviewStartsEveryRequestedPermissionOn() {
+        assertEquals(
+            mapOf("internet" to true, "webview" to true),
+            defaultPermissionChoices(load("feed-reader").manifest.permissions),
+        )
+        assertEquals(emptyMap<String, Boolean>(), defaultPermissionChoices(emptyList()))
+    }
+
+    @Test
     fun apexRegistryMatchesHostFunctionsAndActions() {
         val raw = File(repoRoot, "docs/apex-api.json").readText()
         val names = Regex("""name"\s*:\s*"(apex\.[^"]+)"""").findAll(raw)

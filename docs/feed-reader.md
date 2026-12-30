@@ -3,7 +3,7 @@
 - **Status:** Implemented and verified on macOS and Android.
 - **App ID:** `net.kuyawa.feedreader` · **Version:** 0.2.0
 - **Source:** `apps/v2/feed-reader/` · **Package:** `apps/v2/feed-reader/feed-reader.apx`
-- **Permission:** `["internet", "webview"]` (Internet access and In-app web pages, both Moderate, default off)
+- **Permission:** `["internet", "webview"]` (Internet access and In-app web pages, both Moderate, default on)
 
 Feed Reader is a small internet app with exactly three predefined sources:
 

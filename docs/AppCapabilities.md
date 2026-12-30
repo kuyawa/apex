@@ -32,9 +32,9 @@ have no filesystem API yet — not an example of enforced isolation.
 
 **Current prototype catalog.** The manifest validator accepts `storage` (own
 app data, Basic, default on), `files` (one user-picked file, Basic, default on),
-`camera` (while in use, Basic, default off), `local_network` (while in use,
-Basic, default off), `internet` (public HTTPS requests, Moderate, default off)
-and `webview` (in-app web pages, Moderate, default off). A host-owned Permission Request shows only the requested capabilities as
+`camera` (while in use, Basic, default on), `local_network` (while in use,
+Basic, default on), `internet` (public HTTPS requests, Moderate, default on)
+and `webview` (in-app web pages, Moderate, default on). A host-owned Permission Request switches every requested capability ON for a fresh review; the user can switch any off. It shows only the requested capabilities as
 switches before opening; ToDo gets its JSON store only when Storage is on, the
 Gallery/QR picker only when Files is on, a camera node only when Camera is on,
 Messenger's `lan` node only when Local network is on, and Feed Reader's

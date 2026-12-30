@@ -32,7 +32,7 @@ pub struct CapabilityDefinition {
     pub title: &'static str,
     pub description: &'static str,
     pub risk: RiskBand,
-    /// Prototype default for a fresh review. The user can turn it off.
+    /// Every requested capability starts switched ON in a fresh review. The user can turn it off.
     pub default_granted: bool,
 }
 
@@ -56,28 +56,28 @@ pub const CAPABILITIES: &[CapabilityDefinition] = &[
         title: "Local network",
         description: "Send and receive messages with other APEX apps on this Wi-Fi network. No internet access.",
         risk: RiskBand::Basic,
-        default_granted: false,
+        default_granted: true,
     },
     CapabilityDefinition {
         id: INTERNET,
         title: "Internet access",
         description: "Fetch public feeds and other HTTPS content when this app asks. No access to files or local-network devices.",
         risk: RiskBand::Moderate,
-        default_granted: false,
+        default_granted: true,
     },
     CapabilityDefinition {
         id: WEBVIEW,
         title: "In-app web pages",
         description: "Render web pages inside this app. Pages cannot call APEX actions or access app data.",
         risk: RiskBand::Moderate,
-        default_granted: false,
+        default_granted: true,
     },
     CapabilityDefinition {
         id: CAMERA,
         title: "Camera while in use",
         description: "Use the camera only while this app is open. No microphone or photo library access.",
         risk: RiskBand::Basic,
-        default_granted: false,
+        default_granted: true,
     },
 ];
 
@@ -104,6 +104,15 @@ pub fn validate_manifest(permissions: &[String]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_capability_is_switched_on_for_a_fresh_review() {
+        assert!(
+            CAPABILITIES
+                .iter()
+                .all(|capability| capability.default_granted)
+        );
+    }
 
     #[test]
     fn manifest_permissions_are_known_and_unique() {
