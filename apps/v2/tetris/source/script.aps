@@ -18,7 +18,7 @@ state {
     bag = [2, 5, 0, 4, 3, 6, 1]
     bases = [[0, 1, 1, 1, 2, 1, 3, 1], [0, 0, 1, 0, 0, 1, 1, 1], [1, 0, 0, 1, 1, 1, 2, 1], [1, 0, 2, 0, 0, 1, 1, 1], [0, 0, 1, 0, 1, 1, 2, 1], [0, 0, 0, 1, 1, 1, 2, 1], [2, 0, 0, 1, 1, 1, 2, 1]]
     colors = ["#64748b", "#22d3ee", "#facc15", "#a78bfa", "#4ade80", "#f87171", "#60a5fa", "#fb923c"]
-    ghost_colors = ["#4664748b", "#4622d3ee", "#46facc15", "#46a78bfa", "#464ade80", "#46f87171", "#4660a5fa", "#46fb923c"]
+    ghost_colors = ["#64748b46", "#22d3ee46", "#facc1546", "#a78bfa46", "#4ade8046", "#f8717146", "#60a5fa46", "#fb923c46"]
     kicks = [0, 0, -1, 0, 1, 0, 0, -1, -2, 0, 2, 0, -1, -1, 1, -1]
     help_lines = ["TOUCH", "TWO LEFT / RIGHT COLUMNS  -  MOVE", "LOWER TWO ROWS  -  DROP", "ANYWHERE ELSE  -  ROTATE", "", "KEYBOARD", "LEFT / RIGHT  -  MOVE", "UP  -  ROTATE", "DOWN  -  DROP", "P PAUSE   R RESTART   ENTER START", "", "USE THE BACK BUTTON OR PRESS ESC"]
 
@@ -339,7 +339,7 @@ function "add_block"(f, x, y, size, color, shine) {
     if r > 7 { r = 7 }
     f = append(f, ["rect", x, y, size, size, color, r])
     if shine {
-        f = append(f, ["rect", x + size * 10 / 100, y + size * 8 / 100, size * 80 / 100, size * 13 / 100, "#26ffffff", r / 2])
+        f = append(f, ["rect", x + size * 10 / 100, y + size * 8 / 100, size * 80 / 100, size * 13 / 100, "#ffffff26", r / 2])
     }
     result = f
 }
@@ -417,16 +417,6 @@ function "build_frame"() {
         if r > 18 { r = 18 }
         out = append(out, ["rect", bx - 1, by - 1, bw + 2, bh + 2, "#273652", r + 1])
         out = append(out, ["rect", bx, by, bw, bh, "#081020", r])
-        i = 1
-        while i < 10 {
-            out = append(out, ["line", gx + i * cell, gy, gx + i * cell, gy + cell * 20, "#0f1a2e", 1])
-            i = i + 1
-        }
-        i = 1
-        while i < 20 {
-            out = append(out, ["line", gx, gy + i * cell, gx + cell * 10, gy + i * cell, "#0f1a2e", 1])
-            i = i + 1
-        }
         gap = cell * 55 / 1000
         block = cell - gap * 2
         y = 0
@@ -436,6 +426,8 @@ function "build_frame"() {
                 val = get(board, y * 10 + x)
                 if val != 0 {
                     out = add_block(out, gx + x * cell + gap, gy + y * cell + gap, block, get(colors, val), true)
+                } else {
+                    out = append(out, ["rect", gx + x * cell + gap, gy + y * cell + gap, block, block, "#0f1a2e", 4])
                 }
                 x = x + 1
             }
@@ -453,7 +445,7 @@ function "build_frame"() {
                         if nx < 10 {
                             if ny >= 0 {
                                 if ny < 20 {
-                                    out = append(out, ["rect", gx + nx * cell + gap, gy + (gy2 + get(cells, i * 2 + 1)) * cell + gap, block, block, get(ghost_colors, piece + 1), 5])
+                                    out = add_block(out, gx + nx * cell + gap, gy + (gy2 + get(cells, i * 2 + 1)) * cell + gap, block, get(ghost_colors, piece + 1), false)
                                 }
                             }
                         }
