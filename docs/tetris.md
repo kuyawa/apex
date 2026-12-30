@@ -13,12 +13,17 @@ canvas "tetris" { }
 ```
 
 There are no `label`, `button`, `image`, or list nodes in the app. The host's
-`canvas "tetris"` preset draws the **TETRIS** name, score, lines/level, board,
-blocks, ghost piece, tap-zone cues, help icon, help view, and overlays directly
-with a painter. It is a literal-color, non-themed canvas page, so no Appearance
-bar is added above it. On Android the Canvas exposes one content description;
-Mac exposes the board and help button through accessibility without rendering
-native widgets.
+`canvas "tetris"` preset draws the **TETRIS** name, score number, lines/level,
+board, blocks, ghost piece, tap-zone cues, help icon, help view, and overlays
+directly with a painter. It is a literal-color, non-themed canvas page, so no
+Appearance bar is added above it. On Android the Canvas exposes one content
+description; Mac exposes the board and help button through accessibility
+without rendering native widgets.
+
+The header has no SCORE caption: the score number is right-aligned and centered
+vertically with the drawn **?** help icon. The help icon scales with the header
+so it is comfortably sized on both desktop and high-density mobile instead of
+using a desktop-pixel cap.
 
 The layout is responsive: the board is a 10×20 2:5 rectangle sized from the
 available window, with only a header above it. There is no bottom control row

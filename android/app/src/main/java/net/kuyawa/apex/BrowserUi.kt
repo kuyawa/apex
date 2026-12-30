@@ -2646,7 +2646,7 @@ private fun tetrisGeometry(width: Float, height: Float): TetrisGeometry {
     val boardX = (width - boardW) / 2f
     val board = Rect(boardX, outer + headerH + gap, boardX + boardW, outer + headerH + gap + boardH)
     val header = Rect(boardX, outer, boardX + boardW, outer + headerH)
-    val helpSize = (headerH * 0.42f).coerceIn(22f, 38f)
+    val helpSize = maxOf(22f, headerH * 0.42f)
     val help = Rect(header.right - helpSize, header.top, header.right, header.top + helpSize)
     return TetrisGeometry(board, header, help)
 }
@@ -2713,11 +2713,12 @@ private fun drawTetrisCenteredText(
     size: Float,
     color: Int,
     bold: Boolean = false,
+    align: android.graphics.Paint.Align = android.graphics.Paint.Align.CENTER,
 ) {
     val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     paint.textSize = size
     paint.color = color
-    paint.textAlign = android.graphics.Paint.Align.CENTER
+    paint.textAlign = align
     paint.typeface = if (bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
     val fm = paint.fontMetrics
     canvas.drawText(text, centerX, centerY - (fm.ascent + fm.descent) / 2f, paint)
@@ -2857,11 +2858,9 @@ private fun TetrisNode(modifier: Modifier = Modifier) {
         drawTetrisText(canvas, "TETRIS", geometry.header.left, geometry.header.top, titleSize, TETRIS_ACCENT, bold = true)
         val infoSize = maxOf(geometry.header.height * 0.19f, 9f)
         drawTetrisText(canvas, "LINES ${game.lines}   LEVEL ${game.level}", geometry.header.left, geometry.header.bottom - infoSize * 1.25f, infoSize, TETRIS_MUTED)
-        val scoreLabelSize = maxOf(geometry.header.height * 0.17f, 8f)
         val scoreSize = maxOf(geometry.header.height * 0.37f, 16f)
         val scoreRight = geometry.header.right - geometry.help.width - geometry.header.width * 0.025f
-        drawTetrisText(canvas, "SCORE", scoreRight, geometry.header.top, scoreLabelSize, TETRIS_MUTED, android.graphics.Paint.Align.RIGHT)
-        drawTetrisText(canvas, game.score.toString(), scoreRight, geometry.header.top + scoreLabelSize * 1.25f, scoreSize, TETRIS_TEXT, android.graphics.Paint.Align.RIGHT)
+        drawTetrisCenteredText(canvas, game.score.toString(), scoreRight, geometry.help.center.y, scoreSize, TETRIS_TEXT, align = android.graphics.Paint.Align.RIGHT)
         drawCircle(Color(0xFF131D32), radius = geometry.help.width * 0.5f, center = geometry.help.center)
         drawCircle(Color(TETRIS_BORDER), radius = geometry.help.width * 0.5f, center = geometry.help.center, style = Stroke(1f))
         drawTetrisCenteredText(canvas, "?", geometry.help.center.x, geometry.help.center.y, geometry.help.width * 0.62f, TETRIS_TEXT)

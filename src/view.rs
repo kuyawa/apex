@@ -2486,18 +2486,10 @@ fn draw_tetris(ui: &mut egui::Ui) {
     );
     let score_right =
         geometry.header.right() - geometry.help.width() - geometry.header.width() * 0.025;
-    let score_label_size = (geometry.header.height() * 0.17).max(8.0);
     let score_size = (geometry.header.height() * 0.37).max(16.0);
     painter.text(
-        egui::pos2(score_right, geometry.header.top()),
-        egui::Align2::RIGHT_TOP,
-        "SCORE",
-        egui::FontId::proportional(score_label_size),
-        muted,
-    );
-    painter.text(
-        egui::pos2(score_right, geometry.header.top() + score_label_size * 1.25),
-        egui::Align2::RIGHT_TOP,
+        egui::pos2(score_right, geometry.help.center().y),
+        egui::Align2::RIGHT_CENTER,
         game.score.to_string(),
         egui::FontId::proportional(score_size),
         text,
