@@ -608,6 +608,13 @@ fn validate_binding_types(node: &LayoutNode, runtime: &Runtime) -> Result<()> {
                 bail!("table selection `{selection}` must be an integer state variable");
             }
         }
+        LayoutKind::WebView => {
+            if let Some(binding) = &node.bind
+                && !matches!(runtime.value(binding), Some(Value::Text(_)))
+            {
+                bail!("`webview` URL binding `{binding}` must be a text state variable");
+            }
+        }
         LayoutKind::Canvas => {
             if let Some(binding) = &node.bind {
                 match runtime.value(binding) {

@@ -6,6 +6,13 @@ import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebStorage
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -103,6 +110,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -270,6 +278,7 @@ private fun saveHighContrastPreference(context: Context, enabled: Boolean) {
 
 private val LocalCameraGranted = compositionLocalOf { false }
 private val LocalNetworkGranted = compositionLocalOf { false }
+private val LocalWebviewGranted = compositionLocalOf { false }
 
 private data class AppearanceControls(
     val preference: ThemePreference,
@@ -336,6 +345,7 @@ private sealed interface Screen {
         val filesGranted: Boolean,
         val cameraGranted: Boolean,
         val localNetworkGranted: Boolean,
+        val webviewGranted: Boolean,
         val returnAddress: String?,
         val initialError: String?,
     ) : Screen
@@ -470,6 +480,7 @@ fun ApexBrowserApp(
             choices["files"] == true,
             choices["camera"] == true,
             choices["local_network"] == true,
+            choices["webview"] == true,
             returnAddress,
             initialError,
         )
@@ -1014,7 +1025,7 @@ private fun AppReviewScreen(
                 )
                 for (id in app.manifest.permissions) {
                     val enabled = choices[id] == true
-                    val moderateRisk = id == "internet"
+                    val moderateRisk = id == "internet" || id == "webview"
                     val badgeColor = if (moderateRisk) Color(0xFFFDBA74) else Basic
                     val badgeBackground = if (moderateRisk) Color(0xFF402A16) else BasicBg
                     Surface(color = Panel, shape = RoundedCornerShape(14.dp)) {
@@ -1036,6 +1047,7 @@ private fun AppReviewScreen(
                                         "camera" -> "Camera while in use"
                                         "local_network" -> "Local network"
                                         "internet" -> "Internet access"
+                                        "webview" -> "In-app web pages"
                                         else -> "App storage"
                                     },
                                     color = TextLight,
@@ -1053,6 +1065,7 @@ private fun AppReviewScreen(
                                     "camera" -> "Use the camera only while this app is open. No microphone or photo library access."
                                     "local_network" -> "Send and receive messages with other APEX apps on this Wi-Fi. No internet access."
                                     "internet" -> "Fetch public feeds and other HTTPS content when this app asks. No access to files or local-network devices."
+                                    "webview" -> "Render web pages inside this app. Pages cannot call APEX actions or access app data."
                                     else -> "Read and write its own app data."
                                 },
                                 color = Muted,
@@ -1128,6 +1141,7 @@ private fun RunScreen(
         LocalApexTheme provides palette,
         LocalCameraGranted provides run.cameraGranted,
         LocalNetworkGranted provides run.localNetworkGranted,
+        LocalWebviewGranted provides run.webviewGranted,
         LocalAppearanceControls provides AppearanceControls(
             themePreference,
             highContrast,
@@ -1578,6 +1592,7 @@ private fun RenderNode(
         LayoutKind.CHAT -> ChatNode(node, runtime, fmt, modifier)
         LayoutKind.APPEARANCE -> InlineAppearanceControls(modifier)
         LayoutKind.CANVAS -> CanvasNode(node, runtime, onChanged, onError, modifier)
+        LayoutKind.WEBVIEW -> WebViewNode(node, runtime, modifier)
         LayoutKind.LIST -> ListNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.CHECKLIST -> ChecklistNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.TABLE -> TableNode(node, app, runtime, onChanged, onError, fmt, modifier)
@@ -2614,6 +2629,75 @@ private fun LanNode(
 
 
 @Composable
+private fun WebViewNode(
+    node: LayoutNode,
+    runtime: ScriptRuntime,
+    modifier: Modifier,
+) {
+    val palette = LocalApexTheme.current
+    if (!LocalWebviewGranted.current) {
+        Text(
+            "In-app web pages are off for this run. Reopen the app and turn on In-app web pages in App Review.",
+            color = palette.color("text"),
+            fontSize = 14.sp,
+            modifier = modifier,
+        )
+        return
+    }
+    val url = node.bind?.let(runtime::text).orEmpty().trim()
+    if (!url.startsWith("https://")) {
+        Text(
+            "This web view needs an HTTPS page address.",
+            color = palette.color("text"),
+            fontSize = 14.sp,
+            modifier = modifier,
+        )
+        return
+    }
+    val context = LocalContext.current
+    val webView = remember {
+        WebView(context).apply {
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest): Boolean =
+                    request.url.scheme != "https"
+
+                override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean =
+                    url?.startsWith("https://") != true
+            }
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                allowFileAccess = false
+                allowContentAccess = false
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                setSupportMultipleWindows(false)
+                javaScriptCanOpenWindowsAutomatically = false
+                setGeolocationEnabled(false)
+                mediaPlaybackRequiresUserGesture = true
+            }
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+        }
+    }
+    DisposableEffect(webView) {
+        onDispose {
+            webView.stopLoading()
+            webView.clearHistory()
+            webView.clearCache(true)
+            webView.destroy()
+            CookieManager.getInstance().removeAllCookies(null)
+            WebStorage.getInstance().deleteAllData()
+        }
+    }
+    LaunchedEffect(url) {
+        if (webView.url != url) webView.loadUrl(url)
+    }
+    AndroidView(factory = { webView }, modifier = modifier)
+}
+
+@Composable
 private fun FillScreenNode(
     node: LayoutNode,
     app: ApxApp,
@@ -2636,6 +2720,8 @@ private fun FillScreenNode(
             node.children.filter { it.kind != LayoutKind.HEADER && it.kind != LayoutKind.FOOTER }.forEach { child ->
                 if (child.kind == LayoutKind.CHAT) {
                     ChatNode(child, runtime, child.format?.let { app.formats[it] }, Modifier.fillMaxWidth().weight(1f))
+                } else if (child.kind == LayoutKind.WEBVIEW) {
+                    RenderNode(child, app, runtime, onChanged, onError, palette, Modifier.fillMaxWidth().weight(1f))
                 } else {
                     RenderNode(child, app, runtime, onChanged, onError, palette)
                 }

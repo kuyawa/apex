@@ -66,7 +66,9 @@ struct ViewContext<'a> {
     tall_image_preview: bool,
     theme_preference: egui::ThemePreference,
     high_contrast: bool,
+    webview_allowed: bool,
     appearance_action: &'a RefCell<Option<AppearanceAction>>,
+    webviews: &'a RefCell<Vec<WebViewSurface>>,
 }
 
 impl<'a> ViewContext<'a> {
@@ -211,6 +213,19 @@ pub struct ViewDrawOptions<'a> {
     pub high_contrast: bool,
     pub theme_preference: egui::ThemePreference,
     pub app_id: &'a str,
+    pub webview_allowed: bool,
+}
+
+/// A native web surface rectangle requested by the AppView for this frame.
+#[derive(Debug, Clone)]
+pub struct WebViewSurface {
+    pub id: egui::Id,
+    pub url: String,
+}
+
+pub struct ViewDrawOutput {
+    pub appearance_action: Option<AppearanceAction>,
+    pub webviews: Vec<WebViewSurface>,
 }
 
 pub fn draw(
@@ -219,8 +234,9 @@ pub fn draw(
     formats: &Formats,
     runtime: &mut Runtime,
     options: &ViewDrawOptions<'_>,
-) -> Option<AppearanceAction> {
+) -> ViewDrawOutput {
     let appearance_action = RefCell::new(None);
+    let webviews = RefCell::new(Vec::new());
     let ctx = ViewContext {
         formats,
         palette: formats.palette_with_contrast(options.theme_mode, options.high_contrast),
@@ -233,7 +249,9 @@ pub fn draw(
         tall_image_preview: options.app_id == "net.kuyawa.themelab",
         theme_preference: options.theme_preference,
         high_contrast: options.high_contrast,
+        webview_allowed: options.webview_allowed,
         appearance_action: &appearance_action,
+        webviews: &webviews,
     };
     if ctx.themed {
         ui.style_mut().visuals = themed_visuals(&ctx);
@@ -269,7 +287,10 @@ pub fn draw(
             }
         });
     drop(ctx);
-    appearance_action.into_inner()
+    ViewDrawOutput {
+        appearance_action: appearance_action.into_inner(),
+        webviews: webviews.into_inner(),
+    }
 }
 
 /// True when an app has opted into host-drawn appearance controls in its own
@@ -1834,6 +1855,7 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
         LayoutKind::Chat => draw_chat(ui, node, ctx, runtime),
         LayoutKind::Appearance => draw_appearance(ui, ctx),
         LayoutKind::Canvas => draw_canvas(ui, node, runtime),
+        LayoutKind::WebView => draw_webview(ui, node, ctx, runtime),
     }
 }
 
@@ -3732,6 +3754,45 @@ fn draw_themed_datatable(
     if new_selection.is_some() || activate_requested || focus_requested {
         ui.ctx().request_repaint();
     }
+}
+
+fn draw_webview(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtime: &Runtime) {
+    let text_color = ctx.text_color(None);
+    if !ctx.webview_allowed {
+        ui.label(
+            egui::RichText::new(
+                "In-app web pages are off for this run. Reopen the app and turn on In-app web pages in App Review.",
+            )
+            .size(14.0)
+            .color(text_color),
+        );
+        return;
+    }
+    let url = node
+        .bind
+        .as_deref()
+        .and_then(|binding| match runtime.value(binding) {
+            Some(Value::Text(url)) => Some(url.trim().to_owned()),
+            _ => None,
+        })
+        .unwrap_or_default();
+    if url.is_empty() || !url::Url::parse(&url).is_ok_and(|url| url.scheme() == "https") {
+        ui.label(
+            egui::RichText::new("This web view needs an HTTPS page address.")
+                .size(14.0)
+                .color(text_color),
+        );
+        return;
+    }
+    let size = if node.fill.as_deref() == Some("true") {
+        ui.available_size()
+    } else {
+        egui::vec2(ui.available_width(), 360.0)
+    };
+    let size = egui::vec2(size.x.max(1.0), size.y.max(1.0));
+    let id = ui.make_persistent_id(("apex-webview", node as *const LayoutNode as usize));
+    ui.add(egui::EmbeddedView::new(id).size(size));
+    ctx.webviews.borrow_mut().push(WebViewSurface { id, url });
 }
 
 fn draw_table(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtime: &mut Runtime) {

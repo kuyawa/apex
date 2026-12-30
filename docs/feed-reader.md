@@ -3,7 +3,7 @@
 - **Status:** Implemented and verified on macOS and Android.
 - **App ID:** `net.kuyawa.feedreader` · **Version:** 0.2.0
 - **Source:** `apps/v2/feed-reader/` · **Package:** `apps/v2/feed-reader/feed-reader.apx`
-- **Permission:** `["internet"]` (Internet access, Moderate, default off)
+- **Permission:** `["internet", "webview"]` (Internet access and In-app web pages, both Moderate, default off)
 
 Feed Reader is a small internet app with exactly three predefined sources:
 
@@ -17,9 +17,10 @@ Feed Reader is a small internet app with exactly three predefined sources:
 
 Hacker News is selected and loaded automatically on open via the app's
 `on_open` action. Choose a source button to select and load that feed, pick a
-headline, and read its feed summary. **Open article** opens the original URL in
-the system browser. The list shows only headlines; the date remains in the
-reader metadata. There is no add-feed, import, edit, or search field.
+headline, and read the article in the in-app WebView. **Open in browser**
+opens the original URL in the system browser. The list shows only headlines;
+the date remains in the reader metadata. There is no add-feed, import, edit,
+or search field.
 
 The app uses the shared `internet` capability and AppScript's
 `__fetch_feed(url)` builtin. The macOS and Android hosts both enforce the
@@ -28,8 +29,10 @@ aligned title/date/link/summary lists. A source that is unavailable produces a
 visible status and an empty list, not a crash. Each source button selects and
 fetches immediately; nothing is cached.
 
-The `internet` permission is requested in App Review. Turning it off leaves
-the app open, but the status reports that internet access is off for the run.
+The `internet` and `webview` permissions are requested in App Review. Turning
+Internet off leaves the app open, but the status reports that internet access
+is off for the run. Turning In-app web pages off leaves a message in place of
+the article view.
 
 See [AppScript](AppScript.md) for the builtin contract and
 [AppCapabilities](AppCapabilities.md) for the permission catalog.

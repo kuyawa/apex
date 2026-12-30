@@ -1,5 +1,6 @@
 #[cfg(target_os = "macos")]
 mod macos;
+mod webview_host;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -109,6 +110,8 @@ fn run() -> Result<()> {
             children: Vec::new(),
             todo_store: None,
             remote_job: None,
+            webview_host: webview_host::WebViewHost::new(creation_context.embedded_views().clone()),
+            webview_requests: Vec::new(),
             granted: Vec::new(),
             recent_apps: recents::load(),
             theme_preference: initial_theme,
@@ -341,6 +344,8 @@ struct BrowserApp {
     children: Vec<std::process::Child>,
     todo_store: Option<TodoStore>,
     remote_job: Option<RemoteJob>,
+    webview_host: webview_host::WebViewHost,
+    webview_requests: Vec<view::WebViewSurface>,
     granted: Vec<String>,
     recent_apps: Vec<recents::RecentApp>,
     /// Host preference. System is the default; an app never locks this.
@@ -831,7 +836,12 @@ impl eframe::App for BrowserApp {
         self.poll_open_urls(ui.ctx());
         self.poll_remote_job(ui.ctx());
         self.attach_lan_service();
+        self.webview_requests.clear();
 
+        let webview_allowed = self
+            .granted
+            .iter()
+            .any(|permission| permission == capabilities::WEBVIEW);
         let loading = self.remote_job.is_some();
         let mut home_action = view::HomeAction::default();
         let mut permission_action = view::PermissionReviewAction::None;
@@ -905,7 +915,7 @@ impl eframe::App for BrowserApp {
                     Ok(false) => {}
                     Err(error) => eprintln!("apex-appbrowser: LAN state sync failed: {error:#}"),
                 }
-                appearance_action = view::draw(
+                let drawn = view::draw(
                     ui,
                     &app.layout,
                     &app.formats,
@@ -915,8 +925,11 @@ impl eframe::App for BrowserApp {
                         high_contrast: self.high_contrast,
                         theme_preference: self.theme_preference,
                         app_id: &app.manifest.id,
+                        webview_allowed,
                     },
                 );
+                appearance_action = drawn.appearance_action;
+                self.webview_requests = drawn.webviews;
             }
             BrowserState::Home(home) => {
                 home_action = view::draw_home(
@@ -1019,6 +1032,13 @@ impl eframe::App for BrowserApp {
             ui.ctx().request_repaint();
             self.initial_repaints -= 1;
         }
+    }
+
+    fn output_hook(&mut self, _ctx: &eframe::egui::Context, output: &mut eframe::egui::FullOutput) {
+        self.webview_host.sync(
+            &output.platform_output.embedded_views,
+            &self.webview_requests,
+        );
     }
 }
 

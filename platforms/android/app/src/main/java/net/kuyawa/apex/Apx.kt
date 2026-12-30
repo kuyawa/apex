@@ -191,7 +191,7 @@ private fun parseManifest(text: String): ManifestInfo {
     val permissionArray = obj.optJSONArray("permissions") ?: JSONArray()
     for (i in 0 until permissionArray.length()) {
         val permission = permissionArray.getString(i)
-        if (permission !in setOf("storage", "files", "camera", "internet", "local_network")) throw ApexError("Unknown permission '$permission'")
+        if (permission !in setOf("storage", "files", "camera", "internet", "webview", "local_network")) throw ApexError("Unknown permission '$permission'")
         if (permission in permissions) throw ApexError("Duplicate permission '$permission'")
         permissions += permission
     }

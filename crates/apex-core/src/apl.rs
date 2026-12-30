@@ -26,6 +26,7 @@ pub enum LayoutKind {
     Chat,
     Appearance,
     Canvas,
+    WebView,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -211,6 +212,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         "chat" => LayoutKind::Chat,
         "appearance" => LayoutKind::Appearance,
         "canvas" => LayoutKind::Canvas,
+        "webview" => LayoutKind::WebView,
         _ => bail!("line {line}: unknown layout node `{word}`"),
     };
 
@@ -588,9 +590,12 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
                 | LayoutKind::Button
                 | LayoutKind::Image
                 | LayoutKind::Screen
+                | LayoutKind::WebView
         )
     {
-        bail!("`fill` is only valid on `screen`, `row`, `textfield`, `button` and `image` nodes");
+        bail!(
+            "`fill` is only valid on `screen`, `row`, `textfield`, `button`, `image` and `webview` nodes"
+        );
     }
     if node
         .fill
@@ -889,6 +894,42 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             }
             if !node.children.is_empty() {
                 bail!("`canvas` cannot contain child nodes");
+            }
+        }
+        LayoutKind::WebView => {
+            if node.bind.is_none() {
+                bail!("`webview` needs a `bind` URL state variable");
+            }
+            if node.text.is_some()
+                || node.action.is_some()
+                || node.submit.is_some()
+                || node.placeholder.is_some()
+                || node.select.is_some()
+                || node.checked.is_some()
+                || node.toggle.is_some()
+                || node.delete.is_some()
+                || node.badge.is_some()
+                || node.cycle.is_some()
+                || node.onselect.is_some()
+                || node.empty.is_some()
+                || node.enabled.is_some()
+                || node.invalid.is_some()
+                || node.helper.is_some()
+                || node.warning.is_some()
+                || node.disabled.is_some()
+                || node.nowrap.is_some()
+                || node.square.is_some()
+                || node.headers.is_some()
+                || node.align.is_some()
+                || node.facing.is_some()
+                || node.mode.is_some()
+                || node.tick.is_some()
+                || node.back_when.is_some()
+            {
+                bail!("`webview` accepts only `bind`, `fill`, `format`, and `when`");
+            }
+            if !node.children.is_empty() {
+                bail!("`webview` cannot contain child nodes");
             }
         }
         LayoutKind::Appearance => {
@@ -1517,6 +1558,22 @@ mod tests {
             let error = parse(layout).unwrap_err().to_string();
             assert!(error.contains(expected), "{error}");
         }
+    }
+
+    #[test]
+    fn webview_requires_a_url_binding_and_is_a_leaf() {
+        let root = parse(r#"scene { webview { bind "page_url" fill "true" } }"#).unwrap();
+        assert_eq!(root.children[0].kind, LayoutKind::WebView);
+        assert_eq!(root.children[0].bind.as_deref(), Some("page_url"));
+
+        let missing = parse(r#"scene { webview { fill "true" } }"#)
+            .unwrap_err()
+            .to_string();
+        assert!(missing.contains("needs a `bind` URL"), "{missing}");
+        let child = parse(r#"scene { webview { bind "url" label "no" } }"#)
+            .unwrap_err()
+            .to_string();
+        assert!(child.contains("cannot contain child"), "{child}");
     }
 
     #[test]

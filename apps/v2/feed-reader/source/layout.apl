@@ -78,6 +78,7 @@ scene {
     scene "reader" {
         when "showing_reader"
         screen {
+            fill "true"
             header {
                 label "APEX  /  FEED READER  /  READER" {
                     format "eyebrow"
@@ -97,25 +98,15 @@ scene {
                     action "back"
                     format "quiet_button"
                 }
-                button "Open article" {
+                button "Open in browser" {
                     action "open_article"
                     format "primary_button"
                 }
             }
 
-            label "SUMMARY FROM THE FEED" {
-                format "section"
-            }
-            label {
-                bind "detail_summary"
-                format "body"
-            }
-            label "ORIGINAL ARTICLE" {
-                format "section"
-            }
-            label {
+            webview {
                 bind "detail_link"
-                format "link"
+                fill "true"
             }
 
             footer {
@@ -124,7 +115,7 @@ scene {
                     label "READER  ·  BACK RETURNS TO HEADLINES" {
                         format "footer_hint"
                     }
-                    label "SUMMARIES COME FROM THE FEED" {
+                    label "ARTICLE OPENS IN THE APP" {
                         format "footer_hint"
                     }
                 }

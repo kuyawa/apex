@@ -6,6 +6,7 @@ pub const STORAGE: &str = "storage";
 pub const FILES: &str = "files";
 pub const CAMERA: &str = "camera";
 pub const INTERNET: &str = "internet";
+pub const WEBVIEW: &str = "webview";
 pub const LOCAL_NETWORK: &str = "local_network";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,6 +66,13 @@ pub const CAPABILITIES: &[CapabilityDefinition] = &[
         default_granted: false,
     },
     CapabilityDefinition {
+        id: WEBVIEW,
+        title: "In-app web pages",
+        description: "Render web pages inside this app. Pages cannot call APEX actions or access app data.",
+        risk: RiskBand::Moderate,
+        default_granted: false,
+    },
+    CapabilityDefinition {
         id: CAMERA,
         title: "Camera while in use",
         description: "Use the camera only while this app is open. No microphone or photo library access.",
@@ -104,6 +112,7 @@ mod tests {
 
         assert!(validate_manifest(&["camera".to_owned()]).is_ok());
         assert!(validate_manifest(&["internet".to_owned()]).is_ok());
+        assert!(validate_manifest(&["webview".to_owned()]).is_ok());
         let unknown = validate_manifest(&["microphone".to_owned()]).unwrap_err();
         assert!(unknown.to_string().contains("unknown permission"));
 

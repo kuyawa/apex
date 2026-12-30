@@ -14,7 +14,8 @@
     "script": "script.aps"
   },
   "permissions": [
-    "internet"
+    "internet",
+    "webview"
   ],
   "icon": "icon.png"
 }

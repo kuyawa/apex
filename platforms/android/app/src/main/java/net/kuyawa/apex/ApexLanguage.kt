@@ -21,7 +21,7 @@ fun Value.displayText(): String? = when (this) {
 
 enum class LayoutKind {
     SCENE, CENTER, SCREEN, HEADER, FOOTER, SIDES, LABEL, STACK, ROW,
-    BUTTON, TEXTFIELD, LIST, CHECKLIST, TABLE, DATATABLE, IMAGE, THUMBNAILS, CAMERA, LAN, CHAT, APPEARANCE, CANVAS
+    BUTTON, TEXTFIELD, LIST, CHECKLIST, TABLE, DATATABLE, IMAGE, THUMBNAILS, CAMERA, LAN, CHAT, APPEARANCE, CANVAS, WEBVIEW
 }
 
 data class LayoutNode(
@@ -340,11 +340,28 @@ fun parseLayout(source: String): LayoutNode {
     if (root.kind != LayoutKind.SCENE) throw ApexError("layout must start with scene")
     if (!p.at(TokKind.EOF)) throw ApexError("unexpected content after scene")
     validateDataTableNodes(root)
+    validateWebViewNodes(root)
     validateCameraNodes(root)
     validateLanNodes(root)
     validateChatNodes(root)
     validateCanvasNodes(root)
     return root
+}
+
+private fun validateWebViewNodes(node: LayoutNode) {
+    if (node.kind == LayoutKind.WEBVIEW) {
+        if (node.bind == null) throw ApexError("`webview` needs a `bind` URL state variable")
+        if (node.children.isNotEmpty()) throw ApexError("`webview` cannot contain child nodes")
+        if (node.text != null || node.action != null || node.select != null ||
+            node.checked != null || node.toggle != null || node.delete != null ||
+            node.badge != null || node.cycle != null || node.onselect != null ||
+            node.empty != null || node.enabled != null || node.invalid != null ||
+            node.helper != null || node.warning != null || node.disabled != null ||
+            node.nowrap || node.square || node.headers != null || node.align != null ||
+            node.facing != null || node.mode != null || node.tick != null || node.backWhen != null
+        ) throw ApexError("`webview` accepts only `bind`, `fill`, `format`, and `when`")
+    }
+    for (child in node.children) validateWebViewNodes(child)
 }
 
 private fun validateDataTableNodes(node: LayoutNode) {

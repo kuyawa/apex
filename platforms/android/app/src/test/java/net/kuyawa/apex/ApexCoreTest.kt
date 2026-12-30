@@ -93,7 +93,7 @@ class ApexCoreTest {
             node.children.fold(setOf(node.kind)) { found, child -> found + kinds(child) }
 
         assertEquals(
-            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.IMAGE, LayoutKind.THUMBNAILS, LayoutKind.CAMERA, LayoutKind.LAN, LayoutKind.CHAT, LayoutKind.APPEARANCE, LayoutKind.CANVAS),
+            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.IMAGE, LayoutKind.THUMBNAILS, LayoutKind.CAMERA, LayoutKind.LAN, LayoutKind.CHAT, LayoutKind.APPEARANCE, LayoutKind.CANVAS, LayoutKind.WEBVIEW),
             kinds(app.root),
         )
     }
@@ -631,7 +631,7 @@ class ApexCoreTest {
     fun feedReaderDeclaresInternetAndOnlyThreeFixedFeedUrls() {
         val app = load("feed-reader")
         assertEquals("net.kuyawa.feedreader", app.manifest.id)
-        assertEquals(listOf("internet"), app.manifest.permissions)
+        assertEquals(listOf("internet", "webview"), app.manifest.permissions)
         val runtime = ScriptRuntime.fromScript(app.script)
         val urls = (runtime.state["feed_urls"] as Value.ListValue).items.map { (it as Value.TextValue).value }
         assertEquals(
@@ -642,6 +642,19 @@ class ApexCoreTest {
             ),
             urls,
         )
+    }
+
+    @Test
+    fun webviewRequiresAUrlBindingAndIsALeaf() {
+        val root = parseLayout("scene { webview { bind \"page_url\" fill \"true\" } }")
+        assertEquals(LayoutKind.WEBVIEW, root.children.single().kind)
+        assertEquals("page_url", root.children.single().bind)
+        val missing = runCatching { parseLayout("scene { webview { fill \"true\" } }") }
+            .exceptionOrNull()?.message.orEmpty()
+        assertTrue(missing, missing.contains("needs a `bind` URL"))
+        val child = runCatching { parseLayout("scene { webview { bind \"url\" label \"no\" {} } }") }
+            .exceptionOrNull()?.message.orEmpty()
+        assertTrue(child, child.contains("cannot contain child"))
     }
 
     @Test

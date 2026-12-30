@@ -12,6 +12,7 @@ A piece document collects its responsibilities, vocabulary, accepted boundaries,
 |---|---|---|---|
 | [AppBrowser](AppBrowser.md) | AppBrowser | Host container, Navigator mode, App mode, launch paths | Seed |
 | [AppView](AppView.md) | AppView | Runtime UI engine, controls, focus, selection, actions, events | Seed |
+| [WebView](WebView.md) | Embedded web page control | Native web rectangle, permission gate, URL-only first slice | Implemented — macOS + Android |
 | [AppLayout](AppLayout.md) | AppLayout / APL (`.apl`) | Scene and control layout structure | Seed |
 | [AppFormat](AppFormat.md) | AppFormat / APF (`.apf`) | Themes, states, design tokens, appearance | Seed |
 | [Default design system](DesignSystem.md) | APEX design baseline | Typography, spacing, color roles, control states, theme architecture | Agreed — Control Sheet, Counter, and ToDo v2 |
