@@ -1052,7 +1052,8 @@ private fun AppReviewScreen(
                 OutlinedButton(
                     onClick = onCancel,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text("Cancel", fontSize = 16.sp) }
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                ) { Text("Cancel", fontSize = 16.sp, maxLines = 1) }
                 OutlinedButton(
                     onClick = {
                         try {
@@ -1065,11 +1066,13 @@ private fun AppReviewScreen(
                     },
                     enabled = !installed,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text(if (installed) "Installed" else "Install", fontSize = 16.sp) }
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                ) { Text(if (installed) "Installed" else "Install", fontSize = 16.sp, maxLines = 1) }
                 Button(
                     onClick = { onOpen(app.manifest.permissions.associateWith { choices[it] == true }) },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                ) { Text("Open app", fontSize = 16.sp) }
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                ) { Text("Open app", fontSize = 16.sp, maxLines = 1) }
             }
         }
     }
