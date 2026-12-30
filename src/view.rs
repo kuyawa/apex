@@ -702,17 +702,17 @@ fn draw_home_gallery(ui: &mut egui::Ui, action: &mut HomeAction) {
     const MUTED: Color32 = Color32::from_rgb(0x94, 0xa3, 0xb8);
 
     ui.label(egui::RichText::new("APP GALLERY").size(13.0).color(MUTED));
-    for row in crate::app_catalog::apps().chunks(3) {
+    for row in crate::app_catalog::apps().chunks(4) {
         ui.add_space(7.0);
         ui.allocate_ui_with_layout(
-            egui::vec2(HOME_RECENT_TILE_WIDTH * 3.0 + 32.0, HOME_RECENT_TILE_HEIGHT),
+            egui::vec2(HOME_RECENT_TILE_WIDTH * 4.0 + 48.0, HOME_RECENT_TILE_HEIGHT),
             egui::Layout::left_to_right(egui::Align::Center),
             |ui| {
                 ui.spacing_mut().item_spacing.x = 16.0;
                 for app in row {
                     draw_home_gallery_tile(ui, app, action);
                 }
-                for _ in row.len()..3 {
+                for _ in row.len()..4 {
                     let _ = ui.allocate_ui_with_layout(
                         egui::vec2(HOME_RECENT_TILE_WIDTH, HOME_RECENT_TILE_HEIGHT),
                         egui::Layout::top_down(egui::Align::Center),
