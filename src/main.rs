@@ -9,10 +9,12 @@ use apex_appbrowser::apx::{self, LoadedApp};
 use apex_appbrowser::capabilities;
 use apex_appbrowser::file_picker;
 use apex_appbrowser::install;
+use apex_appbrowser::lan;
 use apex_appbrowser::manifest::{Manifest, ThemeHint};
 use apex_appbrowser::permission_grants;
 use apex_appbrowser::recents;
 use apex_appbrowser::remote_app::{self, RemoteAppUrl};
+use apex_appbrowser::script::Value;
 use apex_appbrowser::sqlite_storage;
 use apex_appbrowser::theme_prefs;
 use apex_appbrowser::todo_store::{self, TodoStore};
@@ -98,6 +100,7 @@ fn run() -> Result<()> {
             permission_grants: permission_grants::load(),
             high_contrast,
             system_fonts_installed: false,
+            lan_attached: false,
         };
         browser.maybe_resume_remembered(&creation_context.egui_ctx);
         browser.attach_todo_store();
@@ -331,6 +334,9 @@ struct BrowserApp {
     permission_grants: permission_grants::PermissionGrants,
     high_contrast: bool,
     system_fonts_installed: bool,
+    /// True once the LAN room for the visible scene has been attached (or its
+    /// permission/start failure was reported), so the per-frame refresh is a no-op.
+    lan_attached: bool,
 }
 
 struct RemoteJob {
@@ -341,6 +347,8 @@ struct RemoteJob {
 impl BrowserApp {
     fn apply_state(&mut self, state: BrowserState, ctx: &eframe::egui::Context) {
         self.remote_job = None;
+        lan::stop();
+        self.lan_attached = false;
         let viewport = viewport_for(&state);
         ctx.send_viewport_cmd(eframe::egui::ViewportCommand::Title(viewport.title));
         ctx.send_viewport_cmd(eframe::egui::ViewportCommand::InnerSize(
@@ -362,6 +370,7 @@ impl BrowserApp {
                     .iter()
                     .any(|permission| permission == capabilities::FILES),
         );
+        self.attach_lan_service();
         self.initial_repaints = 2;
         ctx.request_repaint();
     }
@@ -571,6 +580,61 @@ impl BrowserApp {
         self.maybe_resume_remembered(ctx);
     }
 
+    fn attach_lan_service(&mut self) {
+        let active_config = match &self.state {
+            BrowserState::App(app) => {
+                let has_scene_children = app
+                    .layout
+                    .children
+                    .iter()
+                    .any(|child| child.kind == apex_appbrowser::apl::LayoutKind::Scene);
+                let active = if has_scene_children {
+                    view::active_scene(&app.layout, &app.runtime)
+                } else {
+                    Some(&app.layout)
+                };
+                active.and_then(lan::config_from_layout)
+            }
+            _ => None,
+        };
+        let Some(config) = active_config else {
+            lan::stop();
+            self.lan_attached = false;
+            return;
+        };
+        if self.lan_attached {
+            return;
+        }
+        self.lan_attached = true;
+        let BrowserState::App(app) = &mut self.state else {
+            return;
+        };
+        if !self
+            .granted
+            .iter()
+            .any(|permission| permission == capabilities::LOCAL_NETWORK)
+        {
+            if let Some(Value::List(items)) = app.runtime.value_mut(&config.messages) {
+                items.clear();
+                items.push(apex_appbrowser::script::Value::Text(
+                    "Local network is off for this run. Reopen Messenger and turn on Local network in App Review.".to_owned(),
+                ));
+            }
+            let _ = app.runtime.perform(&config.action);
+            return;
+        }
+        if let Err(error) = lan::start(config.clone()) {
+            eprintln!("apex-appbrowser: could not start the Local Messenger service: {error:#}");
+            if let Some(Value::List(items)) = app.runtime.value_mut(&config.messages) {
+                items.clear();
+                items.push(apex_appbrowser::script::Value::Text(format!(
+                    "Local network unavailable: {error:#}"
+                )));
+            }
+            let _ = app.runtime.perform(&config.action);
+        }
+    }
+
     fn attach_sqlite_store(&mut self) {
         sqlite_storage::close();
         let BrowserState::App(app) = &mut self.state else {
@@ -725,11 +789,14 @@ impl eframe::App for BrowserApp {
 
         self.poll_open_urls(ui.ctx());
         self.poll_remote_job(ui.ctx());
+        self.attach_lan_service();
 
         let loading = self.remote_job.is_some();
         let mut home_action = view::HomeAction::default();
         let mut permission_action = view::PermissionReviewAction::None;
+        let mut appearance_action: Option<view::AppearanceAction> = None;
         let themed = matches!(&self.state, BrowserState::App(app) if app.formats.is_themed());
+        let inline_appearance = matches!(&self.state, BrowserState::App(app) if view::has_inline_appearance(&app.layout));
         let mut theme_mode = if ui.ctx().theme() == eframe::egui::Theme::Dark {
             ThemeMode::Dark
         } else {
@@ -746,12 +813,14 @@ impl eframe::App for BrowserApp {
             } else {
                 ThemeMode::Light
             };
-            if view::draw_theme_bar(
-                ui,
-                &mut self.theme_preference,
-                theme_mode,
-                &mut self.high_contrast,
-            ) {
+            if !inline_appearance
+                && view::draw_theme_bar(
+                    ui,
+                    &mut self.theme_preference,
+                    theme_mode,
+                    &mut self.high_contrast,
+                )
+            {
                 ui.ctx().set_theme(self.theme_preference);
                 theme_mode = if ui.ctx().theme() == eframe::egui::Theme::Dark {
                     ThemeMode::Dark
@@ -790,14 +859,22 @@ impl eframe::App for BrowserApp {
                 {
                     eprintln!("apex-appbrowser: could not run back action: {error:#}");
                 }
-                view::draw(
+                match lan::sync(&mut app.runtime) {
+                    Ok(true) => ui.ctx().request_repaint(),
+                    Ok(false) => {}
+                    Err(error) => eprintln!("apex-appbrowser: LAN state sync failed: {error:#}"),
+                }
+                appearance_action = view::draw(
                     ui,
                     &app.layout,
                     &app.formats,
                     &mut app.runtime,
-                    theme_mode,
-                    self.high_contrast,
-                    &app.manifest.id,
+                    &view::ViewDrawOptions {
+                        theme_mode,
+                        high_contrast: self.high_contrast,
+                        theme_preference: self.theme_preference,
+                        app_id: &app.manifest.id,
+                    },
                 );
             }
             BrowserState::Home(home) => {
@@ -831,6 +908,39 @@ impl eframe::App for BrowserApp {
                 };
                 permission_action = view::draw_permission_review(ui, &mut permission_ui);
             }
+        }
+        if let Some(action) = appearance_action {
+            match action {
+                view::AppearanceAction::SetTheme(preference) => {
+                    self.theme_preference = preference;
+                    ui.ctx().set_theme(preference);
+                }
+                view::AppearanceAction::ToggleContrast => {
+                    self.high_contrast = !self.high_contrast;
+                }
+            }
+            if let BrowserState::App(app) = &self.state {
+                let app_id = app.manifest.id.clone();
+                let app_has_hint = app.manifest.theme_hint.is_some();
+                match theme_preference_key(self.theme_preference) {
+                    Some(key) => {
+                        self.theme_preferences.insert(app_id, key.to_owned());
+                    }
+                    None if app_has_hint => {
+                        self.theme_preferences.insert(app_id, "system".to_owned());
+                    }
+                    None => {
+                        self.theme_preferences.remove(&app_id);
+                    }
+                }
+                if let Err(error) = theme_prefs::save(&self.theme_preferences) {
+                    eprintln!("apex-appbrowser: could not save theme preference: {error:#}");
+                }
+            }
+            if let Err(error) = theme_prefs::save_high_contrast(self.high_contrast) {
+                eprintln!("apex-appbrowser: could not save high contrast: {error:#}");
+            }
+            ui.ctx().request_repaint();
         }
         if home_action.submitted {
             self.open_home_address(ui.ctx());

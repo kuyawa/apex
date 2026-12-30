@@ -223,3 +223,48 @@ only those app-owned images to a scoped cache and exposes sorted paths/labels vi
 `files` grant. A new `thumbnails` layout node binds the path list
 (`bindings`), an integer `select` index, and an `onselect` action. The Gallery
 app uses these for its bundled sample strip; see [Gallery](gallery.md).
+
+
+## Camera and QR builtins (2026-12-29)
+
+A `camera` layout node has `facing` (`front` / `back`), `mode` (`photo` /
+`qr`), optional `bind` text and `action`. In QR mode the host writes the
+decoded text to `bind` and calls `action`. In photo mode `__camera_capture()`
+returns whether an asynchronous capture started; on completion the host writes
+the JPEG path to the node's `bind` and calls its `action`. `__camera_capture`
+returns false on a host without capture support (today the macOS host).
+
+`__decode_qr_image(path)` returns the text payload or an empty string when no
+QR is found. It backs both the picker fallback and the bundled sample.
+`__open_url(text)` returns whether it opened the system browser; only explicit
+`http` and `https` URLs are accepted. See [Selfie Booth](selfie-booth.md) and
+[QR Scanner](qr-scanner.md).
+
+
+## Local Messenger LAN node (2026-12-29, updated v0.2)
+
+`lan "Home" { bindings "messages|peers" checked "mine" action "lan_changed" }`
+joins a host-owned LAN room while the node is in the visible scene. There is no
+account or URL; hiding the node leaves the room. The host writes the two text
+lists plus the parallel boolean `mine` list and calls the action when anything
+changes. `__lan_send(text)` returns whether a message was queued; the host uses
+multicast plus unicast to known peers, deduped by message id, and never queues
+messages for offline devices.
+
+`chat { bind "messages" checked "mine" empty "No messages yet." format "message" }`
+renders a full-height bubble timeline: the checked boolean selects right-aligned
+violet outgoing bubbles; false renders a left-aligned incoming bubble. A screen
+can opt into a fixed footer and independently scrolling message area with
+`screen { fill "true" ... }` (header and footer are pinned; `chat` takes the
+remaining height). `__lan_profile_name()` reads the saved Messenger display name
+and `__lan_profile_set(text)` saves a 1–32 character name. This is a file /
+shared-preferences profile used for presence, not an account API. See
+[Messenger](messenger.md).
+
+`appearance { }` draws host-owned inline appearance controls where it appears:
+a theme cycle icon (System → Light → Dark, with a status tooltip/semantic
+label) and a high-contrast on/off icon. Including this node hides AppBrowser's
+separate full-width Appearance bar for that app; the chosen theme remains
+per-app and contrast remains the shared host setting. It takes no properties
+or children. Messenger places it at the right of a `sides` row opposite the
+Home title.

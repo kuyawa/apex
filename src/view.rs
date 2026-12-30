@@ -1,4 +1,5 @@
 use eframe::egui::{self, Color32};
+use std::cell::RefCell;
 use std::path::PathBuf;
 
 use crate::apf::{ControlRole, FormatDef, Formats, Palette, Rgb, ThemeMode};
@@ -50,6 +51,12 @@ const THUMBNAIL_HEIGHT: f32 = 116.0;
 const THUMBNAIL_GAP: f32 = crate::geometry::SPACE_SM;
 
 /// Everything the draw functions need to resolve semantic appearance.
+#[derive(Clone, Copy)]
+pub enum AppearanceAction {
+    SetTheme(egui::ThemePreference),
+    ToggleContrast,
+}
+
 struct ViewContext<'a> {
     formats: &'a Formats,
     palette: Palette,
@@ -57,6 +64,9 @@ struct ViewContext<'a> {
     mode: ThemeMode,
     short_desktop_tables: bool,
     tall_image_preview: bool,
+    theme_preference: egui::ThemePreference,
+    high_contrast: bool,
+    appearance_action: &'a RefCell<Option<AppearanceAction>>,
 }
 
 impl<'a> ViewContext<'a> {
@@ -188,22 +198,34 @@ pub fn install_system_fonts(ctx: &egui::Context) {
 /// egui is only the temporary drawing backend. AppView owns the scene semantics
 /// (nodes, bindings, actions, and format references) and the egui calls sit
 /// behind this module.
+pub struct ViewDrawOptions<'a> {
+    pub theme_mode: ThemeMode,
+    pub high_contrast: bool,
+    pub theme_preference: egui::ThemePreference,
+    pub app_id: &'a str,
+}
+
 pub fn draw(
     ui: &mut egui::Ui,
     layout: &LayoutNode,
     formats: &Formats,
     runtime: &mut Runtime,
-    theme_mode: ThemeMode,
-    high_contrast: bool,
-    app_id: &str,
-) {
+    options: &ViewDrawOptions<'_>,
+) -> Option<AppearanceAction> {
+    let appearance_action = RefCell::new(None);
     let ctx = ViewContext {
         formats,
-        palette: formats.palette_with_contrast(theme_mode, high_contrast),
+        palette: formats.palette_with_contrast(options.theme_mode, options.high_contrast),
         themed: formats.is_themed(),
-        mode: theme_mode,
-        short_desktop_tables: matches!(app_id, "net.kuyawa.controlsheet" | "net.kuyawa.themelab"),
-        tall_image_preview: app_id == "net.kuyawa.themelab",
+        mode: options.theme_mode,
+        short_desktop_tables: matches!(
+            options.app_id,
+            "net.kuyawa.controlsheet" | "net.kuyawa.themelab"
+        ),
+        tall_image_preview: options.app_id == "net.kuyawa.themelab",
+        theme_preference: options.theme_preference,
+        high_contrast: options.high_contrast,
+        appearance_action: &appearance_action,
     };
     if ctx.themed {
         ui.style_mut().visuals = themed_visuals(&ctx);
@@ -238,6 +260,177 @@ pub fn draw(
                 draw_children(ui, &layout.children, &ctx, runtime);
             }
         });
+    drop(ctx);
+    appearance_action.into_inner()
+}
+
+/// True when an app has opted into host-drawn appearance controls in its own
+/// layout. Such apps hide the separate Appearance bar.
+pub fn has_inline_appearance(layout: &LayoutNode) -> bool {
+    layout.kind == LayoutKind::Appearance || layout.children.iter().any(has_inline_appearance)
+}
+
+#[derive(Clone, Copy)]
+enum AppearanceIcon {
+    Sun,
+    Moon,
+    System,
+    Contrast(bool),
+}
+
+fn appearance_icon(
+    ui: &mut egui::Ui,
+    icon: AppearanceIcon,
+    label: &str,
+    active: bool,
+    ctx: &ViewContext<'_>,
+) -> bool {
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(36.0, 36.0), egui::Sense::click());
+    let hovered = response.hovered();
+    let fill = if active {
+        ctx.token("accent-subtle")
+    } else if hovered {
+        ctx.token("surface-muted")
+    } else {
+        ctx.token("surface-raised")
+    };
+    let color = if active {
+        ctx.token("accent-text")
+    } else {
+        ctx.token("text")
+    };
+    let painter = ui.painter();
+    painter.rect_filled(rect, egui::CornerRadius::same(12), fill);
+    painter.rect_stroke(
+        rect,
+        egui::CornerRadius::same(12),
+        egui::Stroke::new(1.0, ctx.token("border")),
+        egui::StrokeKind::Inside,
+    );
+    let center = rect.center();
+    let ink = egui::Stroke::new(1.6, color);
+    match icon {
+        AppearanceIcon::Sun => {
+            for index in 0..8 {
+                let angle = index as f32 * std::f32::consts::PI / 4.0;
+                let direction = egui::vec2(angle.cos(), angle.sin());
+                painter.line_segment([center + direction * 6.7, center + direction * 8.5], ink);
+            }
+            painter.circle_stroke(center, 4.4, ink);
+        }
+        AppearanceIcon::Moon => {
+            painter.circle_filled(center + egui::vec2(-0.5, -0.2), 6.6, color);
+            painter.circle_filled(center + egui::vec2(2.7, -2.5), 5.9, fill);
+        }
+        AppearanceIcon::System => {
+            let screen = egui::Rect::from_center_size(
+                center + egui::vec2(0.0, -1.5),
+                egui::vec2(15.0, 10.0),
+            );
+            painter.rect_stroke(
+                screen,
+                egui::CornerRadius::same(2),
+                ink,
+                egui::StrokeKind::Inside,
+            );
+            painter.line_segment(
+                [center + egui::vec2(0.0, 3.5), center + egui::vec2(0.0, 5.5)],
+                ink,
+            );
+            painter.line_segment(
+                [
+                    center + egui::vec2(-4.0, 6.0),
+                    center + egui::vec2(4.0, 6.0),
+                ],
+                ink,
+            );
+        }
+        AppearanceIcon::Contrast(on) => {
+            let radius = 5.7;
+            painter.circle_stroke(center, radius, ink);
+            if on {
+                let mut points = vec![center];
+                for index in 0..=20 {
+                    let angle =
+                        -std::f32::consts::FRAC_PI_2 + std::f32::consts::PI * index as f32 / 20.0;
+                    points.push(center + egui::vec2(angle.cos(), angle.sin()) * radius);
+                }
+                painter.add(egui::Shape::convex_polygon(
+                    points,
+                    color,
+                    egui::Stroke::NONE,
+                ));
+            } else {
+                painter.line_segment(
+                    [
+                        center - egui::vec2(0.0, radius),
+                        center + egui::vec2(0.0, radius),
+                    ],
+                    egui::Stroke::new(1.0, color),
+                );
+            }
+        }
+    }
+    let response = response.on_hover_text(label);
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Button, true, label));
+    response.clicked()
+}
+
+fn theme_preference_label(value: egui::ThemePreference) -> &'static str {
+    match value {
+        egui::ThemePreference::System => "System",
+        egui::ThemePreference::Light => "Light",
+        egui::ThemePreference::Dark => "Dark",
+    }
+}
+
+fn draw_appearance(ui: &mut egui::Ui, ctx: &ViewContext<'_>) {
+    if !ctx.themed {
+        return;
+    }
+    let preference = ctx.theme_preference;
+    let next = match preference {
+        egui::ThemePreference::System => egui::ThemePreference::Light,
+        egui::ThemePreference::Light => egui::ThemePreference::Dark,
+        egui::ThemePreference::Dark => egui::ThemePreference::System,
+    };
+    let icon = match preference {
+        egui::ThemePreference::System => AppearanceIcon::System,
+        egui::ThemePreference::Light => AppearanceIcon::Sun,
+        egui::ThemePreference::Dark => AppearanceIcon::Moon,
+    };
+    let theme_hover = format!(
+        "Theme: {} · click for {}",
+        theme_preference_label(preference),
+        theme_preference_label(next)
+    );
+    let contrast_hover = if ctx.high_contrast {
+        "High contrast: on · click to turn off"
+    } else {
+        "High contrast: off · click to turn on"
+    };
+    let (theme_clicked, contrast_clicked) = ui
+        .horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 6.0;
+            // This slot lives in a right-to-left Sides UI: the first widget
+            // is placed nearest the edge. Draw contrast first so theme reads
+            // first when scanning left to right.
+            let contrast_clicked = appearance_icon(
+                ui,
+                AppearanceIcon::Contrast(ctx.high_contrast),
+                contrast_hover,
+                ctx.high_contrast,
+                ctx,
+            );
+            let theme_clicked = appearance_icon(ui, icon, &theme_hover, false, ctx);
+            (theme_clicked, contrast_clicked)
+        })
+        .inner;
+    if theme_clicked {
+        *ctx.appearance_action.borrow_mut() = Some(AppearanceAction::SetTheme(next));
+    } else if contrast_clicked {
+        *ctx.appearance_action.borrow_mut() = Some(AppearanceAction::ToggleContrast);
+    }
 }
 
 fn theme_choice(ui: &mut egui::Ui, label: &str, palette: &Palette, selected: bool) -> bool {
@@ -1043,17 +1236,28 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
                 }))
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 16.0;
-                    egui::ScrollArea::vertical()
-                        .id_salt(("apex-screen-body", screen_id))
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| {
-                            ui.spacing_mut().item_spacing.y = 16.0;
-                            for child in &node.children {
-                                if !matches!(child.kind, LayoutKind::Header | LayoutKind::Footer) {
-                                    draw_node(ui, child, ctx, runtime);
-                                }
+                    if node.fill.as_deref() == Some("true") {
+                        for child in &node.children {
+                            if !matches!(child.kind, LayoutKind::Header | LayoutKind::Footer) {
+                                draw_node(ui, child, ctx, runtime);
                             }
-                        });
+                        }
+                    } else {
+                        egui::ScrollArea::vertical()
+                            .id_salt(("apex-screen-body", screen_id))
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                                ui.spacing_mut().item_spacing.y = 16.0;
+                                for child in &node.children {
+                                    if !matches!(
+                                        child.kind,
+                                        LayoutKind::Header | LayoutKind::Footer
+                                    ) {
+                                        draw_node(ui, child, ctx, runtime);
+                                    }
+                                }
+                            });
+                    }
                 });
         }
         LayoutKind::Header | LayoutKind::Footer => {
@@ -1525,6 +1729,10 @@ fn draw_node(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtim
         }
         LayoutKind::Table => draw_table(ui, node, ctx, runtime),
         LayoutKind::DataTable => draw_datatable(ui, node, ctx, runtime),
+        LayoutKind::Camera => draw_camera(ui, node, ctx, runtime),
+        LayoutKind::Lan => {}
+        LayoutKind::Chat => draw_chat(ui, node, ctx, runtime),
+        LayoutKind::Appearance => draw_appearance(ui, ctx),
     }
 }
 
@@ -1723,7 +1931,7 @@ fn draw_text_field(
         hint.into()
     };
     let desired_width = if node.fill.as_deref() == Some("true") {
-        (ui.available_width() - 104.0).max(160.0)
+        (ui.available_width() - 52.0).max(160.0)
     } else {
         INPUT_WIDTH
     };
@@ -1840,6 +2048,114 @@ fn draw_text_field(
         }
         ui.ctx().request_repaint();
     }
+}
+
+fn draw_camera(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, _runtime: &Runtime) {
+    let message = if node.mode.as_deref() == Some("qr") {
+        "Live camera preview is not available in this macOS host. Use Choose QR image below."
+    } else {
+        "Live camera capture is not available in this macOS host."
+    };
+    ui.colored_label(ctx.token("text-muted"), message);
+}
+
+fn draw_chat(ui: &mut egui::Ui, node: &LayoutNode, ctx: &ViewContext<'_>, runtime: &Runtime) {
+    let fmt = node.format.as_deref().and_then(|name| ctx.get(name));
+    let size = ctx.size(fmt);
+    let messages: Vec<String> = match node.bind.as_deref().and_then(|name| runtime.value(name)) {
+        Some(Value::List(values)) => values
+            .iter()
+            .filter_map(|value| match value {
+                Value::Text(text) => Some(text.clone()),
+                _ => None,
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let mine: Vec<bool> = match node.checked.as_deref().and_then(|name| runtime.value(name)) {
+        Some(Value::List(values)) => values
+            .iter()
+            .map(|value| matches!(value, Value::Bool(true)))
+            .collect(),
+        _ => Vec::new(),
+    };
+    let width = ui.available_width();
+    let max_height = ui.available_height().max(120.0);
+    let max_bubble = (width * 0.78).clamp(120.0, 520.0).min(width);
+    let text_color = ctx.token("text");
+    let muted = ctx.token("text-muted");
+    let incoming_bg = if ctx.themed {
+        ctx.token("surface-raised")
+    } else {
+        ctx.token("surface")
+    };
+    let my_bg = ctx.token("accent");
+    let my_fg = ctx.token("on-accent");
+    egui::ScrollArea::vertical()
+        .id_salt(("apex-chat-body", node as *const LayoutNode as usize))
+        .stick_to_bottom(true)
+        .auto_shrink([false, false])
+        .max_height(max_height)
+        .show(ui, |ui| {
+            if messages.is_empty() {
+                ui.colored_label(muted, node.empty.as_deref().unwrap_or("No messages yet."));
+                return;
+            }
+            for (index, raw) in messages.iter().enumerate() {
+                let is_mine = mine.get(index).copied().unwrap_or(false);
+                let (sender, body) = match raw.split_once(": ") {
+                    Some((sender, body)) => (sender, body),
+                    None => ("", raw.as_str()),
+                };
+                let fg = if is_mine { my_fg } else { text_color };
+                let bg = if is_mine { my_bg } else { incoming_bg };
+                let wrap = (max_bubble - 24.0).max(60.0);
+                let body_galley = ui.painter().layout(
+                    body.to_owned(),
+                    egui::FontId::proportional(size),
+                    fg,
+                    wrap,
+                );
+                let sender_galley = if !is_mine && !sender.is_empty() {
+                    Some(ui.painter().layout(
+                        sender.to_owned(),
+                        egui::FontId::proportional((size - 3.0).max(11.0)),
+                        ctx.token("accent-text"),
+                        wrap,
+                    ))
+                } else {
+                    None
+                };
+                let mut content_w = body_galley.size().x;
+                let mut content_h = body_galley.size().y;
+                if let Some(sender_galley) = &sender_galley {
+                    content_w = content_w.max(sender_galley.size().x);
+                    content_h += sender_galley.size().y + 4.0;
+                }
+                let bubble_w = (content_w + 24.0).max(56.0).min(max_bubble);
+                let bubble_h = content_h + 16.0;
+                let (row, _) =
+                    ui.allocate_exact_size(egui::vec2(width, bubble_h), egui::Sense::hover());
+                let x = if is_mine {
+                    row.right() - bubble_w - 4.0
+                } else {
+                    row.left() + 4.0
+                };
+                let bubble = egui::Rect::from_min_size(
+                    egui::pos2(x, row.top()),
+                    egui::vec2(bubble_w, bubble_h),
+                );
+                let painter = ui.painter();
+                painter.rect_filled(bubble, egui::CornerRadius::same(14), bg);
+                let mut cursor = bubble.min + egui::vec2(12.0, 8.0);
+                if let Some(sender_galley) = sender_galley {
+                    let sender_height = sender_galley.size().y;
+                    painter.galley(cursor, sender_galley, ctx.token("accent-text"));
+                    cursor.y += sender_height + 4.0;
+                }
+                painter.galley(cursor, body_galley, fg);
+            }
+        });
 }
 
 fn draw_thumbnails(

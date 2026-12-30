@@ -30,12 +30,19 @@ capability; and use OS sandboxing where available to back that boundary.
 Current ToDo 2 persistence is a host-side temporary store because app scripts
 have no filesystem API yet — not an example of enforced isolation.
 
-**First slice — Prototype 7.** The manifest's `permissions` list now accepts
-one known capability, `storage` (own app data, Basic/yellow). A host-owned
-Permission Request shows only the requested capabilities as switches before
-opening; ToDo 2 gets its JSON store only when Storage is on. Grants are
-session-only, the manifest is not identity-verified, and no OS-level sandbox
-yet backs this. See [Prototype 7](prototype-7.md).
+**Current prototype catalog.** The manifest validator accepts `storage` (own
+app data, Basic, default on), `files` (one user-picked file, Basic, default on),
+`camera` (while in use, Basic, default off) and `local_network` (while in use,
+Basic, default off). A host-owned Permission Request shows only the requested
+capabilities as switches before opening; ToDo 2 gets its JSON store only when
+Storage is on, the Gallery/QR picker only when Files is on, a camera node only
+when Camera is on, and the Messenger `lan` node only when Local network is on.
+Camera also requires the platform's runtime permission / `NSCameraUsageDescription`;
+Local network needs the Android Wi-Fi multicast permission and macOS
+`NSLocalNetworkUsageDescription`. The host does not request microphone or
+photo-library access. Grants are session-only in this prototype, the manifest
+is not identity-verified, and no OS-level sandbox yet backs this. See
+[Prototype 7](prototype-7.md).
 
 ## Capability areas mentioned so far
 

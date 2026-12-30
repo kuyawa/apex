@@ -155,6 +155,9 @@ needs no API key and is easier to test offline.
 
 ### 6. Messenger — realtime text over WebSockets
 
+**Built as v0.1.0 — see [Messenger](messenger.md).**
+
+
 A small one-room chat: a handful of participants or a local echo/bot, text
 messages, timestamps, a connection indicator, and a send button. No account
 system is needed for the first version. Use two devices or clients if
@@ -195,6 +198,8 @@ global-hotkey variant would test background/system integration later.
 
 ### 8. Selfie Booth — the camera-only photo app
 
+**Built as v0.1.0 — see [Selfie Booth](selfie-booth.md).**
+
 A friendly selfie camera: front-camera preview, shutter, countdown optional,
 review, retake, and save to the app's own small gallery. A front/back switch
 is useful; editing filters are not needed.
@@ -218,6 +223,8 @@ What it tests:
   no background capture and no upload.
 
 ### 9. Camera QR Scanner — sensor permission and live data
+
+**Built as v0.1.0 — see [QR Scanner](qr-scanner.md).**
 
 Open the camera, scan a text/URL QR code, show the result and offer “open in
 browser” (not “execute”). This exercises a camera capability, a preview

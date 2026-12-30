@@ -1,0 +1,57 @@
+# Messenger: first choose a persistent name, then join Home automatically.
+state {
+    messages = []
+    peers = []
+    mine = []
+    draft = ""
+    presence = "Opening Home on this Wi-Fi…"
+    notice = ""
+    profile_name = __lan_profile_name()
+    name_draft = profile_name
+    showing_name = profile_name == ""
+    showing_chat = profile_name != ""
+}
+
+# The host writes messages, peers, and mine, then runs this after each change.
+action "lan_changed" {
+    if len(peers) <= 1 {
+        presence = "Just you in Home so far. Open Messenger on another Mac or Android on this Wi-Fi."
+    } else {
+        presence = join(["In Home ·", len(peers), "online —", join(peers, " · ")], " ")
+    }
+}
+
+action "save_name" {
+    if name_draft != "" {
+        if len(name_draft) > 32 {
+            notice = "Keep your name to 32 characters or fewer."
+        } else {
+            if __lan_profile_set(name_draft) {
+                profile_name = __lan_profile_name()
+                name_draft = profile_name
+                notice = ""
+                showing_name = false
+                showing_chat = true
+            } else {
+                notice = "Could not save that name. Enter a name of 32 characters or fewer."
+            }
+        }
+    } else {
+        notice = "Enter a name to join Home."
+    }
+}
+
+action "send_message" {
+    if draft != "" {
+        if len(draft) > 1000 {
+            notice = "Messages are limited to 1,000 characters."
+        } else {
+            if __lan_send(draft) {
+                draft = ""
+                notice = ""
+            } else {
+                notice = "Could not send. Make sure you are on the same Wi-Fi and Local network is on."
+            }
+        }
+    }
+}

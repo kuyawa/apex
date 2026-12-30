@@ -1,0 +1,61 @@
+# Selfie Booth v2 — camera-only photo app.
+format "page" {
+    background "background"
+}
+
+format "eyebrow" {
+    color "accent-text"
+    size 12
+    weight 600
+}
+
+format "title" {
+    color "text"
+    size 30
+    weight 600
+}
+
+format "subtitle" {
+    color "text-muted"
+    size 16
+}
+
+format "section" {
+    color "accent-text"
+    size 12
+    weight 600
+}
+
+format "caption" {
+    color "text-muted"
+    size 12
+}
+
+format "message" {
+    color "accent-text"
+    size 14
+}
+
+format "primary_button" {
+    role "primary"
+    weight 600
+}
+
+format "quiet_button" {
+    role "quiet"
+    size 16
+    weight 600
+}
+
+format "viewfinder" {
+    color "text-muted"
+    size 15
+}
+
+format "photo" {
+    color "text"
+}
+
+format "thumbs" {
+    color "text-muted"
+}

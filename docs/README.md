@@ -19,6 +19,9 @@ A piece document collects its responsibilities, vocabulary, accepted boundaries,
 | [Counter v2](counter.md) | Counter — second themed app | Live integer on the default tokens, role hierarchy, equal-width action row | Implemented — macOS + Android |
 | [ToDo v2](todo.md) | ToDo — default-first themed app | Seven-format workspace proof; default text, field, table, selection | Implemented — macOS + Android |
 | [Theme Lab](theme-lab.md) | Theme Lab — state matrix | Roles, field states, disabled rows, thumbnails, theme hint | Implemented — macOS + Android |
+| [Selfie Booth](selfie-booth.md) | Selfie Booth — camera photo probe | Front viewfinder → review → session gallery | Android live camera; macOS no-camera |
+| [QR Scanner](qr-scanner.md) | QR Scanner — camera QR probe | Live scan → result → safe browser open; sample/file fallback | Android live preview; macOS fallback |
+| [Messenger](messenger.md) | Messenger — LAN group chat | First-run name, bubble chat, inline theme/contrast icons | Implemented — Mac↔Android LAN |
 | [macOS sign-off](macos-signoff.md) | Final v2 app sign-off | All ten apps opened and validated on macOS | Passed — 2026-12-29 |
 | [AppScript](AppScript.md) | AppScript / APS (`.aps`) | State, logic, action handlers, AI-first language direction | Working draft |
 | [AppModules](AppModules.md) | AppModule / APM (`.apm`) | Loading, composition, module graph | Seed |

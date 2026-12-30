@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -43,6 +44,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -65,6 +68,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -84,6 +88,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -236,6 +242,20 @@ private fun saveHighContrastPreference(context: Context, enabled: Boolean) {
         .edit().putBoolean(HIGH_CONTRAST_KEY, enabled).apply()
 }
 
+private val LocalCameraGranted = compositionLocalOf { false }
+private val LocalNetworkGranted = compositionLocalOf { false }
+
+private data class AppearanceControls(
+    val preference: ThemePreference,
+    val highContrast: Boolean,
+    val onPreferenceChange: (ThemePreference) -> Unit,
+    val onHighContrastChange: (Boolean) -> Unit,
+)
+private val LocalAppearanceControls = compositionLocalOf<AppearanceControls?> { null }
+
+private fun hasLayoutKind(node: LayoutNode, kind: LayoutKind): Boolean =
+    node.kind == kind || node.children.any { hasLayoutKind(it, kind) }
+
 private val LocalApexTheme = compositionLocalOf<ThemePalette> {
     error("ApexTheme is only available inside a themed AppSurface")
 }
@@ -288,6 +308,8 @@ private sealed interface Screen {
         val runtime: ScriptRuntime,
         val storageGranted: Boolean,
         val filesGranted: Boolean,
+        val cameraGranted: Boolean,
+        val localNetworkGranted: Boolean,
         val returnAddress: String?,
         val initialError: String?,
     ) : Screen
@@ -409,6 +431,8 @@ fun ApexBrowserApp(
             runtime,
             storageGranted,
             choices["files"] == true,
+            choices["camera"] == true,
+            choices["local_network"] == true,
             returnAddress,
             initialError,
         )
@@ -866,7 +890,12 @@ private fun AppReviewScreen(
                                 ) { Text("BASIC", color = Basic, fontSize = 11.sp) }
                                 Spacer(Modifier.width(8.dp))
                                 Text(
-                                    if (id == "files") "Files you choose" else "App storage",
+                                    when (id) {
+                                        "files" -> "Files you choose"
+                                        "camera" -> "Camera while in use"
+                                        "local_network" -> "Local network"
+                                        else -> "App storage"
+                                    },
                                     color = TextLight,
                                     fontSize = 20.sp,
                                     modifier = Modifier.weight(1f),
@@ -877,9 +906,12 @@ private fun AppReviewScreen(
                                 )
                             }
                             Text(
-                                if (id == "files")
-                                    "Read only files you pick with the system file picker. No folder or photo library access."
-                                else "Read and write its own app data.",
+                                when (id) {
+                                    "files" -> "Read only files you pick with the system file picker. No folder or photo library access."
+                                    "camera" -> "Use the camera only while this app is open. No microphone or photo library access."
+                                    "local_network" -> "Send and receive messages with other APEX apps on this Wi-Fi. No internet access."
+                                    else -> "Read and write its own app data."
+                                },
                                 color = Muted,
                                 fontSize = 14.sp,
                             )
@@ -930,7 +962,17 @@ private fun RunScreen(
             }
         }
     }
-    CompositionLocalProvider(LocalApexTheme provides palette) {
+    CompositionLocalProvider(
+        LocalApexTheme provides palette,
+        LocalCameraGranted provides run.cameraGranted,
+        LocalNetworkGranted provides run.localNetworkGranted,
+        LocalAppearanceControls provides AppearanceControls(
+            themePreference,
+            highContrast,
+            onThemePreferenceChange,
+            onHighContrastChange,
+        ),
+    ) {
         AppSurface(
             app = run.app,
             runtime = run.runtime,
@@ -971,6 +1013,7 @@ private fun AppSurface(
     onHighContrastChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
+    HostUrlOpener.context = context.applicationContext
     val palette = LocalApexTheme.current
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -1019,7 +1062,7 @@ private fun AppSurface(
             .safeDrawingPadding()
             .imePadding()
     ) {
-        if (app.formats.themed) {
+        if (app.formats.themed && !hasLayoutKind(app.root, LayoutKind.APPEARANCE)) {
             AppearanceBar(
                 palette,
                 themePreference,
@@ -1031,13 +1074,20 @@ private fun AppSurface(
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             key(sceneKey) {
                 if (hasScreen) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState()),
-                    ) {
-                        activeChildren.forEach { child ->
-                            RenderNode(child, app, runtime, onChanged, onError, palette)
+                    val fillScreen = activeChildren.firstOrNull {
+                        it.kind == LayoutKind.SCREEN && it.fill
+                    }
+                    if (fillScreen != null) {
+                        FillScreenNode(fillScreen, app, runtime, onChanged, onError, palette)
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState()),
+                        ) {
+                            activeChildren.forEach { child ->
+                                RenderNode(child, app, runtime, onChanged, onError, palette)
+                            }
                         }
                     }
                 } else {
@@ -1290,8 +1340,13 @@ private fun RenderNode(
                 Button(
                     onClick = onClick,
                     enabled = isEnabled,
-                    modifier = modifier.heightIn(min = 48.dp).then(
-                        if (node.square) Modifier.aspectRatio(1f) else Modifier
+                    modifier = modifier.then(
+                        if (node.square) {
+                            if (node.fill) Modifier.heightIn(min = 48.dp).aspectRatio(1f)
+                            else Modifier.size(48.dp)
+                        } else {
+                            Modifier.heightIn(min = 48.dp)
+                        }
                     ),
                     shape = if (node.square) RoundedCornerShape(18.dp) else ButtonDefaults.shape,
                     colors = ButtonDefaults.buttonColors(
@@ -1352,6 +1407,10 @@ private fun RenderNode(
                 colors = fieldColors(palette, isInvalid, isWarning),
             )
         }
+        LayoutKind.CAMERA -> CameraNode(node, runtime, onChanged, onError, fmt, modifier)
+        LayoutKind.LAN -> LanNode(node, runtime, onChanged, onError, modifier)
+        LayoutKind.CHAT -> ChatNode(node, runtime, fmt, modifier)
+        LayoutKind.APPEARANCE -> InlineAppearanceControls(modifier)
         LayoutKind.LIST -> ListNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.CHECKLIST -> ChecklistNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.TABLE -> TableNode(node, app, runtime, onChanged, onError, fmt, modifier)
@@ -1423,10 +1482,15 @@ private fun ThemedButton(
     val focused by interaction.collectIsFocusedAsState()
     val (fill, border, content) = themedButtonColors(palette, role, enabled, hovered, pressed)
     val shape = RoundedCornerShape(fmt?.radius?.dp ?: ControlCornerRadius)
+    val sizing = if (node.square) {
+        if (node.fill) Modifier.heightIn(min = 48.dp).aspectRatio(1f)
+        else Modifier.size(48.dp)
+    } else {
+        Modifier.heightIn(min = 48.dp)
+    }
     Box(
         modifier = modifier
-            .heightIn(min = 48.dp)
-            .then(if (node.square) Modifier.aspectRatio(1f) else Modifier)
+            .then(sizing)
             .clip(shape)
             .background(fill)
             .border(
@@ -2184,3 +2248,354 @@ private fun rowBorderColor(selected: Boolean, palette: ThemePalette): Color =
 private fun disabledRowMask(node: LayoutNode, runtime: ScriptRuntime): List<Boolean> =
     ((node.disabled?.let { runtime.state[it] } as? Value.ListValue)?.items ?: emptyList())
         .map { (it as? Value.BoolValue)?.value == true }
+
+@Composable
+private fun CameraNode(
+    node: LayoutNode,
+    runtime: ScriptRuntime,
+    onChanged: () -> Unit,
+    onError: (String) -> Unit,
+    fmt: FormatDef?,
+    modifier: Modifier,
+) {
+    val context = LocalContext.current
+    val palette = LocalApexTheme.current
+    val captionColor = fmt?.textColor(palette) ?: palette.color("text-muted")
+    if (!LocalCameraGranted.current) {
+        Text(
+            "Camera is off for this run. Reopen the app and turn on Camera in App Review.",
+            color = captionColor,
+            fontSize = 15.sp,
+            modifier = modifier.fillMaxWidth(),
+        )
+        return
+    }
+    var osGranted by remember {
+        mutableStateOf(
+            context.checkSelfPermission(android.Manifest.permission.CAMERA) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED,
+        )
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        osGranted = it
+    }
+    LaunchedEffect(osGranted) {
+        if (!osGranted) permissionLauncher.launch(android.Manifest.permission.CAMERA)
+    }
+    if (!osGranted) {
+        Text(
+            "Allow camera access to continue.",
+            color = captionColor,
+            fontSize = 15.sp,
+            modifier = modifier.fillMaxWidth(),
+        )
+        return
+    }
+    val facing = node.facing ?: "back"
+    val mode = node.mode ?: "photo"
+    val previewView = remember {
+        androidx.camera.view.PreviewView(context).apply {
+            implementationMode = androidx.camera.view.PreviewView.ImplementationMode.COMPATIBLE
+        }
+    }
+    val executor = remember { java.util.concurrent.Executors.newSingleThreadExecutor() }
+    val scanned = remember(facing, mode) { java.util.concurrent.atomic.AtomicBoolean(false) }
+    val startToken = remember { HostCamera.resultToken }
+    val resultToken = HostCamera.resultToken
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(resultToken) {
+        if (mode == "photo" && resultToken != startToken) {
+            node.bind?.let { runtime.setText(it, HostCamera.lastResult) }
+            node.action?.let { runAction(runtime, it, onChanged, onError) }
+        }
+    }
+    var previewError by remember(facing, mode) { mutableStateOf<String?>(null) }
+    var provider by remember { mutableStateOf<androidx.camera.lifecycle.ProcessCameraProvider?>(null) }
+    var capture by remember { mutableStateOf<androidx.camera.core.ImageCapture?>(null) }
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            provider?.unbindAll()
+            capture?.let(HostCamera::release)
+            executor.shutdown()
+        }
+    }
+    LaunchedEffect(facing, mode, osGranted) {
+        if (!osGranted) return@LaunchedEffect
+        previewError = null
+        try {
+            val cameraProvider = withContext(Dispatchers.IO) {
+                androidx.camera.lifecycle.ProcessCameraProvider.getInstance(context).get()
+            }
+            val preview = androidx.camera.core.Preview.Builder().build().also {
+                it.setSurfaceProvider(previewView.surfaceProvider)
+            }
+            val imageCapture = androidx.camera.core.ImageCapture.Builder()
+                .setCaptureMode(androidx.camera.core.ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                .build()
+            val useCases = mutableListOf<androidx.camera.core.UseCase>(preview, imageCapture)
+            if (mode == "qr") {
+                val analysis = androidx.camera.core.ImageAnalysis.Builder()
+                    .setBackpressureStrategy(androidx.camera.core.ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .build()
+                analysis.setAnalyzer(executor) { image ->
+                    try {
+                        val text = HostCamera.decodeQr(image)
+                        if (text != null && scanned.compareAndSet(false, true)) {
+                            scope.launch {
+                                node.bind?.let { runtime.setText(it, text) }
+                                node.action?.let { runAction(runtime, it, onChanged, onError) }
+                            }
+                        }
+                    } finally {
+                        image.close()
+                    }
+                }
+                useCases.add(analysis)
+            }
+            cameraProvider.unbindAll()
+            val selector = if (facing == "front") {
+                androidx.camera.core.CameraSelector.DEFAULT_FRONT_CAMERA
+            } else {
+                androidx.camera.core.CameraSelector.DEFAULT_BACK_CAMERA
+            }
+            cameraProvider.bindToLifecycle(
+                context as androidx.lifecycle.LifecycleOwner,
+                selector,
+                *useCases.toTypedArray(),
+            )
+            provider = cameraProvider
+            capture = imageCapture
+            HostCamera.install(context, imageCapture)
+        } catch (e: Exception) {
+            previewError = "Camera unavailable: ${e.message ?: "Unknown error"}"
+        }
+    }
+    previewError?.let { message ->
+        Text(message, color = captionColor, fontSize = 15.sp, modifier = modifier.fillMaxWidth())
+        return
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(if (mode == "qr") 360.dp else 340.dp)
+            .clipToBounds(),
+    ) {
+        androidx.compose.ui.viewinterop.AndroidView(
+            factory = { previewView },
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+
+@Composable
+private fun LanNode(
+    node: LayoutNode,
+    runtime: ScriptRuntime,
+    onChanged: () -> Unit,
+    onError: (String) -> Unit,
+    modifier: Modifier,
+) {
+    val palette = LocalApexTheme.current
+    val context = LocalContext.current
+    if (!LocalNetworkGranted.current) {
+        Text(
+            "Local network is off for this run. Reopen Messenger and turn on Local network in App Review.",
+            color = palette.color("text-muted"),
+            fontSize = 14.sp,
+            modifier = modifier.fillMaxWidth(),
+        )
+        return
+    }
+    val room = node.text.orEmpty().trim()
+    val bindings = node.bindings.orEmpty().split('|').map { it.trim() }.filter { it.isNotEmpty() }
+    val mineBinding = node.checked?.trim().orEmpty()
+    if (room.isEmpty() || bindings.size != 2 || mineBinding.isEmpty()) {
+        Text("Local network binding is invalid.", color = palette.color("warning"), fontSize = 14.sp, modifier = modifier.fillMaxWidth())
+        return
+    }
+    DisposableEffect(room) {
+        HostLan.start(context, room)
+        onDispose { HostLan.stop() }
+    }
+    val version = HostLan.version
+    LaunchedEffect(version) {
+        if (version == 0L) return@LaunchedEffect
+        runtime.state[bindings[0]] = Value.ListValue(HostLan.messages.map { Value.TextValue(it) })
+        runtime.state[bindings[1]] = Value.ListValue(HostLan.peers.map { Value.TextValue(it) })
+        runtime.state[mineBinding] = Value.ListValue(HostLan.mine.map { Value.BoolValue(it) })
+        node.action?.let { runAction(runtime, it, onChanged, onError) }
+    }
+    HostLan.notice?.let { notice ->
+        Text(notice, color = palette.color("warning"), fontSize = 14.sp, modifier = modifier.fillMaxWidth())
+    }
+}
+
+
+@Composable
+private fun FillScreenNode(
+    node: LayoutNode,
+    app: ApxApp,
+    runtime: ScriptRuntime,
+    onChanged: () -> Unit,
+    onError: (String) -> Unit,
+    palette: ThemePalette,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        node.children.filter { it.kind == LayoutKind.HEADER }.forEach {
+            RenderNode(it, app, runtime, onChanged, onError, palette)
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            node.children.filter { it.kind != LayoutKind.HEADER && it.kind != LayoutKind.FOOTER }.forEach { child ->
+                if (child.kind == LayoutKind.CHAT) {
+                    ChatNode(child, runtime, child.format?.let { app.formats[it] }, Modifier.fillMaxWidth().weight(1f))
+                } else {
+                    RenderNode(child, app, runtime, onChanged, onError, palette)
+                }
+            }
+        }
+        node.children.filter { it.kind == LayoutKind.FOOTER }.forEach {
+            RenderNode(it, app, runtime, onChanged, onError, palette)
+        }
+    }
+}
+
+@Composable
+private fun ChatNode(
+    node: LayoutNode,
+    runtime: ScriptRuntime,
+    fmt: FormatDef?,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalApexTheme.current
+    val messages = (node.bind?.let { runtime.state[it] } as? Value.ListValue)?.items
+        ?.mapNotNull { (it as? Value.TextValue)?.value }
+        .orEmpty()
+    val flags = (node.checked?.let { runtime.state[it] } as? Value.ListValue)?.items.orEmpty()
+    val textSize = fmt?.fontSize(palette)?.sp ?: 16.sp
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val bubbleMax = (maxWidth * 0.78f).coerceAtMost(440.dp)
+        if (messages.isEmpty()) {
+            Text(
+                node.empty ?: "No messages yet.",
+                color = palette.color("text-muted"),
+                fontSize = 15.sp,
+            )
+            return@BoxWithConstraints
+        }
+        val listState = rememberLazyListState()
+        LaunchedEffect(messages.size) {
+            if (messages.isNotEmpty()) listState.scrollToItem(messages.lastIndex)
+        }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(vertical = 4.dp),
+        ) {
+            items(messages.size) { index ->
+                val raw = messages[index]
+                val isMine = (flags.getOrNull(index) as? Value.BoolValue)?.value == true
+                val separator = raw.indexOf(": ")
+                val sender = if (separator > 0) raw.substring(0, separator) else ""
+                val body = if (separator > 0) raw.substring(separator + 2) else raw
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start,
+                ) {
+                    Surface(
+                        color = if (isMine) palette.color("accent") else palette.color("surface-raised"),
+                        contentColor = if (isMine) palette.color("on-accent") else palette.color("text"),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.widthIn(max = bubbleMax),
+                    ) {
+                        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                            if (!isMine && sender.isNotEmpty()) {
+                                Text(
+                                    sender,
+                                    color = palette.color("accent-text"),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                            Text(body, fontSize = textSize)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun InlineAppearanceControls(modifier: Modifier = Modifier) {
+    val controls = LocalAppearanceControls.current ?: return
+    val next = when (controls.preference) {
+        ThemePreference.SYSTEM -> ThemePreference.LIGHT
+        ThemePreference.LIGHT -> ThemePreference.DARK
+        ThemePreference.DARK -> ThemePreference.SYSTEM
+    }
+    val themeIcon = when (controls.preference) {
+        ThemePreference.SYSTEM -> "◐"
+        ThemePreference.LIGHT -> "☀"
+        ThemePreference.DARK -> "☾"
+    }
+    val themeName = when (controls.preference) {
+        ThemePreference.SYSTEM -> "System"
+        ThemePreference.LIGHT -> "Light"
+        ThemePreference.DARK -> "Dark"
+    }
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppearanceIconButton(
+            glyph = themeIcon,
+            description = "Theme: $themeName. Switch theme",
+            active = false,
+            onClick = { controls.onPreferenceChange(next) },
+        )
+        AppearanceIconButton(
+            glyph = if (controls.highContrast) "◉" else "◌",
+            description = if (controls.highContrast) "High contrast: on. Turn off"
+            else "High contrast: off. Turn on",
+            active = controls.highContrast,
+            onClick = { controls.onHighContrastChange(!controls.highContrast) },
+        )
+    }
+}
+
+@Composable
+private fun AppearanceIconButton(
+    glyph: String,
+    description: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    val palette = LocalApexTheme.current
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(shape)
+            .background(if (active) palette.color("accent-subtle") else palette.color("surface-raised"))
+            .border(1.dp, palette.color("border"), shape)
+            .semantics { contentDescription = description }
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            glyph,
+            color = if (active) palette.color("accent-text") else palette.color("text"),
+            fontSize = 19.sp,
+        )
+    }
+}

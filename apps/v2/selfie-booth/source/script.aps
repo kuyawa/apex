@@ -1,0 +1,73 @@
+# Selfie Booth: capture, review, and keep photos in the session gallery.
+state {
+    showing_camera = true
+    showing_review = false
+    shot = ""
+    photos = []
+    photo_selected = -1
+    can_capture = true
+    message = "Front camera preview. Center yourself and press Take photo."
+}
+
+action "take_photo" {
+    if showing_camera {
+        if __camera_capture() {
+            can_capture = false
+            message = "Capturing your selfie…"
+        } else {
+            message = "No photo captured. Check camera permission or attach a camera, then try again."
+        }
+    }
+}
+
+# The camera node calls this after the host writes the captured path into `shot`.
+action "photo_ready" {
+    can_capture = true
+    if shot != "" {
+        showing_camera = false
+        showing_review = true
+        message = "Review your selfie. Save it or retake."
+    } else {
+        message = "No photo captured. Check camera permission or attach a camera, then try again."
+    }
+}
+
+action "retake" {
+    if showing_review {
+        shot = ""
+        can_capture = true
+        showing_review = false
+        showing_camera = true
+        message = "Back to the front camera. Take your time."
+    }
+}
+
+action "save_shot" {
+    if showing_review {
+        if shot != "" {
+            photos = append(photos, shot)
+            photo_selected = len(photos) - 1
+            shot = ""
+            can_capture = true
+            showing_review = false
+            showing_camera = true
+            message = "Saved to your selfie gallery. Take another whenever you are ready."
+        }
+    }
+}
+
+action "select_photo" {
+    if photo_selected >= 0 {
+        message = "Saved selfie selected. The gallery is shown as thumbnails."
+    }
+}
+
+action "clear_gallery" {
+    if len(photos) > 0 {
+        photos = []
+        photo_selected = -1
+        message = "Gallery cleared for this session."
+    } else {
+        message = "No saved selfies to clear."
+    }
+}
