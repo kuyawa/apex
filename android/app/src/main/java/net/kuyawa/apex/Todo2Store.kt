@@ -4,7 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-const val TODO2_APP_ID = "net.kuyawa.todo2"
+const val TODO_APP_ID = "net.kuyawa.todo"
 
 /** Loads the same {"version":1,"tasks":[...]} document as the desktop host. */
 fun loadTodo2Store(runtime: ScriptRuntime, file: File) {

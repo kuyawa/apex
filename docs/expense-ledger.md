@@ -1,3 +1,5 @@
+> **Historical:** the in-memory Expense Ledger was removed in the v2 consolidation; the surviving expense app is [Expenses](expenses.md).
+
 # Expense Ledger — APEX utility + scene/data probe
 
 - **Status:** List-first scene redesign implemented and verified on macOS and Android. In-memory prototype; storage contract open.

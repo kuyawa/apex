@@ -165,8 +165,8 @@ Before opening, Navigator shows the pre-open identity and permission card. In Ap
   per-window for the life of the window. Treat it as a prototype placeholder
   and a likely AppBrowser command: AppView should apply the scale, and a future
   backend must not silently drop it.
-- The persistent ToDo 2 fork currently stores its task list as host-owned JSON at
-  `~/Library/Application Support/APEX/net.kuyawa.todo2/tasks.json`. This is a
+- The persistent ToDo currently stores its task list as host-owned JSON at
+  `~/Library/Application Support/APEX/net.kuyawa.todo/tasks.json`. This is a
   host-side prototype store, now attached only after the Prototype 7 `storage`
   permission is granted. It is not yet identity-bound, sandboxed, or a storage
   contract; replace it with per-app storage and consent once AppCapabilities is

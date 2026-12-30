@@ -27,7 +27,6 @@ class ApexCoreTest {
             "hello" to "net.kuyawa.hello",
             "counter" to "net.kuyawa.counter",
             "todo" to "net.kuyawa.todo",
-            "todo2" to "net.kuyawa.todo2",
         )
         for ((name, id) in expected) {
             val app = load(name)
@@ -35,7 +34,7 @@ class ApexCoreTest {
             assertNotNull(app.iconPng)
             assertEquals(LayoutKind.SCENE, app.root.kind)
         }
-        assertTrue(load("todo2").manifest.permissions == listOf("storage"))
+        assertTrue(load("todo").manifest.permissions == listOf("storage"))
         assertTrue(load("hello").manifest.permissions.isEmpty())
     }
 
@@ -55,31 +54,17 @@ class ApexCoreTest {
     @Test
     fun todoActionsChangeTheSameStateAsDesktop() {
         val runtime = ScriptRuntime.fromScript(load("todo").script)
-        assertEquals(6, (runtime.state["todos"] as Value.ListValue).items.size)
-        assertEquals(3L, runtime.int("remaining"))
-
-        runtime.setInt("selected", 2L)
-        assertTrue(runtime.perform("select"))
-        assertTrue(runtime.perform("cycle_priority"))
-        assertEquals(
-            listOf("High", "High", "High", "Normal", "Low", "Low"),
-            (runtime.state["priorities"] as Value.ListValue).items.map { (it as Value.TextValue).value },
-        )
-        assertTrue(runtime.perform("toggle"))
-        assertEquals(2L, runtime.int("remaining"))
-        assertEquals(
-            "Polish demo flow",
-            (runtime.state["selection_message"] as Value.TextValue).value,
-        )
+        assertTrue((runtime.state["todos"] as Value.ListValue).items.isEmpty())
+        assertEquals(0L, runtime.int("remaining"))
 
         runtime.setText("draft", "Write tests")
         assertTrue(runtime.perform("add"))
-        val todos = (runtime.state["todos"] as Value.ListValue).items
-        assertEquals("Write tests", (todos.last() as Value.TextValue).value)
-        assertEquals("Write tests", (runtime.state["selection_message"] as Value.TextValue).value)
-        assertEquals("", runtime.text("draft"))
+        assertTrue(runtime.perform("cycle_priority"))
+        assertEquals(listOf("High"), (runtime.state["priorities"] as Value.ListValue).items.map { (it as Value.TextValue).value })
+        assertTrue(runtime.perform("toggle"))
+        assertEquals(0L, runtime.int("remaining"))
         assertTrue(runtime.perform("delete"))
-        assertEquals(6, (runtime.state["todos"] as Value.ListValue).items.size)
+        assertTrue((runtime.state["todos"] as Value.ListValue).items.isEmpty())
     }
 
     @Test
@@ -351,73 +336,9 @@ class ApexCoreTest {
     }
 
     @Test
-    fun expenseLedgerLoadsAllRowsNewestFirstWithoutPermissions() {
-        val app = load("expense-ledger")
-        assertEquals("net.kuyawa.expenseledger", app.manifest.id)
-        assertTrue(app.manifest.permissions.isEmpty())
-        assertNotNull(app.iconPng)
-        val runtime = ScriptRuntime.fromScript(app.script)
-        fun ids() = (runtime.state["view_ids"] as Value.ListValue).items.map {
-            (it as Value.IntValue).value
-        }
-        assertEquals(listOf(0L, 1L, 2L, 3L, 4L, 5L), ids())
-        assertTrue(runtime.bool("showing_list"))
-        assertFalse(runtime.bool("showing_form"))
-        assertFalse(runtime.bool("has_selection"))
-        assertEquals("6  records  ·  $63.20  total", runtime.text("list_summary"))
-        assertEquals(
-            "2026-12-15",
-            ((runtime.state["view_dates"] as Value.ListValue).items[0] as Value.TextValue).value,
-        )
-        assertTrue(runtime.perform("refresh_view"))
-        assertEquals(listOf(0L, 1L, 2L, 3L, 4L, 5L), ids())
-    }
-
-    @Test
-    fun expenseLedgerScenesAddEditDeleteAndSelection() {
-        val runtime = ScriptRuntime.fromScript(load("expense-ledger").script)
-        assertTrue(runtime.perform("begin_add"))
-        assertTrue(runtime.bool("showing_form"))
-        assertFalse(runtime.bool("showing_list"))
-        assertEquals("Add expense", runtime.text("form_title"))
-        runtime.setText("draft_amount", "$12.50")
-        runtime.setText("draft_category", "Books")
-        runtime.setText("draft_date", "2026-12-20")
-        runtime.setText("draft_note", "Notebook")
-        assertTrue(runtime.perform("save_expense"))
-        assertEquals(7, (runtime.state["amounts"] as Value.ListValue).items.size)
-        assertEquals(6L, ((runtime.state["view_ids"] as Value.ListValue).items[0] as Value.IntValue).value)
-        assertEquals("7  records  ·  $75.70  total", runtime.text("list_summary"))
-        assertTrue(runtime.bool("showing_list"))
-        assertFalse(runtime.bool("has_selection"))
-
-        runtime.setInt("selected", 0)
-        assertFalse(runtime.bool("has_selection"))
-        assertTrue(runtime.perform("row_selected"))
-        assertTrue(runtime.bool("has_selection"))
-        assertTrue(runtime.perform("begin_edit"))
-        assertTrue(runtime.bool("showing_form"))
-        assertEquals(6L, runtime.int("editing"))
-        assertEquals("$12.50", runtime.text("draft_amount"))
-        runtime.setText("draft_amount", "$20.00")
-        runtime.setText("draft_category", "Office")
-        assertTrue(runtime.perform("save_expense"))
-        assertEquals("7  records  ·  $83.20  total", runtime.text("list_summary"))
-        assertTrue(runtime.bool("showing_list"))
-        assertFalse(runtime.bool("has_selection"))
-
-        runtime.setInt("selected", 0)
-        assertTrue(runtime.perform("row_selected"))
-        assertTrue(runtime.perform("delete_selected"))
-        assertEquals(6, (runtime.state["amounts"] as Value.ListValue).items.size)
-        assertEquals("6  records  ·  $63.20  total", runtime.text("list_summary"))
-        assertFalse(runtime.bool("has_selection"))
-    }
-
-    @Test
-    fun expensesDatabaseSqliteModuleAndFunctionsLoad() {
-        val app = load("expenses-database")
-        assertEquals("net.kuyawa.expensesdb", app.manifest.id)
+    fun expensesSqliteModuleAndFunctionsLoad() {
+        val app = load("expenses")
+        assertEquals("net.kuyawa.expenses", app.manifest.id)
         assertEquals(listOf("storage"), app.manifest.permissions)
         assertEquals(listOf("sqlite"), app.manifest.modules.map { it.name })
         assertEquals("storage", app.manifest.modules.single().capabilities.single())
@@ -437,17 +358,17 @@ class ApexCoreTest {
     }
 
     @Test
-    fun todo2JsonStoreRoundTripsThroughTheAndroidImplementation() {
-        val runtime = ScriptRuntime.fromScript(load("todo2").script)
+    fun todoJsonStoreRoundTripsThroughTheAndroidImplementation() {
+        val runtime = ScriptRuntime.fromScript(load("todo").script)
         runtime.setText("draft", "Android task")
         assertTrue(runtime.perform("add"))
         runtime.setInt("selected", 0)
         assertTrue(runtime.perform("toggle"))
 
-        val file = File.createTempFile("apex-android-todo2-", ".json")
+        val file = File.createTempFile("apex-android-todo-", ".json")
         try {
             saveTodo2Store(runtime, file)
-            val restored = ScriptRuntime.fromScript(load("todo2").script)
+            val restored = ScriptRuntime.fromScript(load("todo").script)
             loadTodo2Store(restored, file)
             assertEquals(listOf("Android task"), (restored.state["todos"] as Value.ListValue).items.map { (it as Value.TextValue).value })
             assertEquals(listOf(true), (restored.state["done"] as Value.ListValue).items.map { (it as Value.BoolValue).value })
@@ -679,7 +600,7 @@ class ApexCoreTest {
     @Test
     fun defaultAppGalleryMatchesTheV2Packages() {
         val catalog = parseAppCatalog(File(repoRoot, "gallery/apps.json").readText())
-        assertEquals(14, catalog.size)
+        assertEquals(12, catalog.size)
         for (entry in catalog) {
             assertEquals("app://kuyawa.net/apex/${entry.slug}.apx", entry.url)
             assertTrue("missing gallery icon ${entry.icon}", File(repoRoot, "gallery/${entry.icon}").isFile)

@@ -691,7 +691,7 @@ impl BrowserApp {
         let BrowserState::App(app) = &mut self.state else {
             return;
         };
-        if app.manifest.id != todo_store::TODO2_APP_ID {
+        if app.manifest.id != todo_store::TODO_APP_ID {
             return;
         }
         if !self

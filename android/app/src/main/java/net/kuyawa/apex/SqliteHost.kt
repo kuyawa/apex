@@ -21,6 +21,13 @@ object SqliteHost {
     fun open(context: Context, appId: String) {
         close()
         val file = context.getDatabasePath("$appId.sqlite")
+        if (appId == "net.kuyawa.expenses" && !file.exists()) {
+            val legacy = context.getDatabasePath("net.kuyawa.expensesdb.sqlite")
+            if (legacy.isFile) {
+                file.parentFile?.mkdirs()
+                legacy.copyTo(file, overwrite = false)
+            }
+        }
         file.parentFile?.mkdirs()
         database = SQLiteDatabase.openOrCreateDatabase(file, null)
     }

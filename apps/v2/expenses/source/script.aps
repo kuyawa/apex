@@ -1,4 +1,4 @@
-# Expenses Database: SQLite-backed records; list is the first scene.
+# Expenses: SQLite-backed records; list is the first scene.
 import "sqlite"
 
 state {

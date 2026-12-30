@@ -212,7 +212,7 @@ That horizon is a direction for exploration, not a settled architecture decision
 first bundled AppScript module. A function returns by assigning `result`;
 functions get a copy of state plus parameters. Modules are bundled function
 libraries with manifest-declared exports and capabilities. See
-[Expenses Database](expenses-database.md).
+[Expenses Database](expenses.md).
 
 
 ## Support images and thumbnails (2026-12-28)

@@ -3,13 +3,12 @@ use std::path::Path;
 use apex_appbrowser::apx;
 
 #[test]
-fn all_four_apps_have_net_kuyawa_ids_and_icons() {
+fn initial_apps_have_net_kuyawa_ids_and_icons() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     for (app, expected_id) in [
         ("hello", "net.kuyawa.hello"),
         ("counter", "net.kuyawa.counter"),
         ("todo", "net.kuyawa.todo"),
-        ("todo2", "net.kuyawa.todo2"),
     ] {
         let loaded = apx::load_path(&root.join(format!("apps/v2/{app}/{app}.apx"))).unwrap();
         assert_eq!(loaded.manifest.id, expected_id);

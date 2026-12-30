@@ -1,52 +1,23 @@
-# ToDo — the first-release workspace reference app
+# ToDo — the persistent APEX workspace
 
-A full-window task workspace: title and subtitle, a wide add field, a table
-that stretches to fill the center, and a footer bar with the remaining count,
-the current task, and the clear/delete actions.
+ToDo is the sole v2 workspace: it keeps the Prototype 5 table, priority badges,
+footer, keyboard behavior, and adds a persistent JSON task store. It requests
+the host's `storage` permission in its manifest.
 
-This is the **default-first** v2 migration: the host supplies themed page,
-body, field, table, selection, and secondary-button defaults. Its format file
-contains only what still needs a specific decision — hierarchy, button roles,
-captions, and the footer surface. It went from 13 named formats to 7.
-
-Each row has a priority badge button on the left (click to cycle
-**Normal → High → Low → Normal**), a selectable task title, and a **Mark done**
-button on the right that becomes **Reopen** for completed tasks. Completed
-titles are dimmed and struck through. Selecting a task puts its title in the
-footer beside **CURRENT TASK**.
-
-This is the first-release ToDo. It has **no file access or persistence**: the
-six showcase tasks are constants in the AppScript state and come back whenever
-the window opens. A file-backed fork lives in [ToDo 2](../todo2/README.md).
+Its identity is `net.kuyawa.todo` and its window title is **ToDo — APEX**. Its
+initial task list is empty; tasks come from, and go back to, its task file.
 
 ## Files
 
-- `todo.apx` — the single-file first-release package (`net.kuyawa.todo` v0.2.0)
-- `source/manifest.json` — app identity, 1000×700 window, entry paths, permissions
-- `source/icon.png` — the 1024 px app icon shown in App Review
+- `todo.apx` — the single-file prototype package
+- `source/manifest.json` — ToDo identity, 1000×700 window, entry paths, permissions
+- `source/icon.png` — the 1024 px checklist app icon shown in App Review
 - `source/layout.apl` — Screen, Header, Footer, Sides, add row, and Table
-- `source/format.apf` — seven specific formats; everything else uses theme defaults
-- `source/script.aps` — aligned task/done/priority lists, the six fixture tasks, and all Actions
+- `source/format.apf` — ink, mint, priority, button, and footer palette
+- `source/script.aps` — aligned task/done/priority lists and all Actions
 
-The original visual design lives in [Prototype 5](../../docs/prototype-5.md).
-The v2 migration record is [Counter's sibling, ToDo v2](../../docs/todo.md).
-
-## Baked showcase tasks
-
-The initial state is six constants:
-
-| Task | Priority | Done |
-|---|---|---|
-| Ship APEX | High | no |
-| Review release notes | High | yes |
-| Polish demo flow | Normal | no |
-| Send the invite | Normal | yes |
-| Capture app screenshots | Low | no |
-| Book a demo slot | Low | yes |
-
-They start with **3 remaining** and no selected task. Adding, toggling,
-cycling priority, deleting, or clearing affects the running window only;
-closing and reopening resets the list to these fixtures.
+See [Prototype 5](../../../docs/prototype-5.md) for the design, layout contract,
+and the temporary persistence addendum.
 
 ## Open and use
 
@@ -56,16 +27,37 @@ From the repository root:
 cargo run -- apps/v2/todo/todo.apx
 ```
 
-Use the host Appearance bar for System / Light / Dark. Type a task and press
-**Enter** (or click **Add task**). Click a title to select it; click the
-priority badge to raise or lower its priority; click **Mark done** or
-**Reopen** to change its state. With the table focused, **Up/Down** moves the
-selection, **Space/Enter** toggles the selected task, and
-**Delete/Backspace** removes it. The footer bar also has **Clear completed**
-and **Delete selected**.
+The App Review appears before the app. Leave **App storage** switched
+on and choose **Open app** to load and save tasks. With it off, the app opens
+with no store handle: the task file is not read or written for that run.
+
+Type a task and press **Enter** (or click **Add task**). Click a title to select
+it; click the priority badge to raise or lower its priority; click **Mark done**
+or **Reopen** to change its state. With the table focused, **Up/Down** moves the
+selection, **Space/Enter** toggles the selected task, and **Delete/Backspace**
+removes it. The footer bar also has **Clear completed** and **Delete selected**.
 
 The list fills the available window height and scrolls inside its card if there
 are more rows than fit.
+
+## Where tasks live
+
+Tasks, completion, and priority are saved automatically as JSON after each
+change, at:
+
+```text
+~/Library/Application Support/APEX/net.kuyawa.todo/tasks.json
+```
+
+The file is loaded when a ToDo window opens. Selection and the draft field
+are ephemeral and reset on relaunch. For tests,
+`APEX_TODO_STORE=/path/file.json` can override the task-file location.
+
+On first open, a legacy `net.kuyawa.todo2/tasks.json` file is copied forward to
+the new identity path. The host attaches this store only after the Prototype 7
+`storage` permission is granted; see [Prototype 7](../../../docs/prototype-7.md).
+It is still host-owned prototype storage — not identity-bound or OS-sandboxed,
+and not yet a general AppStorage API. Grants are for the current window/run only.
 
 ## Edit and repack
 

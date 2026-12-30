@@ -44,7 +44,7 @@ separate fact rather than collapsing them into one “trusted” mark.
 ### URL delivery: origin namespace check
 
 For a package fetched directly over HTTPS, require the app ID to fit the URL
-origin. `https://kuyawa.net/apex/todo2.apx` can claim `net.kuyawa.<app>`;
+origin. `https://kuyawa.net/apex/todo.apx` can claim `net.kuyawa.<app>`;
 an ID outside that namespace is rejected. The comparison must use the parsed,
 normalized hostname and DNS label boundaries, not a raw string prefix. Use the
 public suffix list for registrable domains, and keep subdomains narrower, not

@@ -42,16 +42,16 @@ impl Drop for TempStore {
     }
 }
 
-fn load_todo2() -> apx::LoadedApp {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/v2/todo2/todo2.apx");
+fn load_todo() -> apx::LoadedApp {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/v2/todo/todo.apx");
     apx::load_path(&path).unwrap()
 }
 
 #[test]
 fn todo_json_store_round_trips_tasks_and_recomputes_remaining() {
     let temp = TempStore::new("roundtrip");
-    let mut app = load_todo2();
-    assert_eq!(app.manifest.id, "net.kuyawa.todo2");
+    let mut app = load_todo();
+    assert_eq!(app.manifest.id, "net.kuyawa.todo");
     let mut store = TodoStore::open_at(&mut app, temp.path.clone()).unwrap();
     assert!(!store.save_if_changed(&app).unwrap());
     assert!(!temp.path.exists());
@@ -85,7 +85,7 @@ fn todo_json_store_round_trips_tasks_and_recomputes_remaining() {
         })
     );
 
-    let mut reloaded = load_todo2();
+    let mut reloaded = load_todo();
     let mut reloaded_store = TodoStore::open_at(&mut reloaded, temp.path.clone()).unwrap();
     assert_eq!(
         reloaded.runtime.value("todos"),
@@ -123,7 +123,7 @@ fn todo_json_store_round_trips_tasks_and_recomputes_remaining() {
 #[test]
 fn todo_json_store_writes_only_when_task_data_changes() {
     let temp = TempStore::new("changes");
-    let mut app = load_todo2();
+    let mut app = load_todo();
     let mut store = TodoStore::open_at(&mut app, temp.path.clone()).unwrap();
     assert_eq!(store.path(), temp.path.as_path());
 
@@ -154,7 +154,7 @@ fn todo_json_store_rejects_invalid_json_without_mutating_state() {
     let temp = TempStore::new("invalid");
     fs::write(&temp.path, "{ this is not json").unwrap();
 
-    let mut app = load_todo2();
+    let mut app = load_todo();
     let result = TodoStore::open_at(&mut app, temp.path.clone());
     let error = match result {
         Ok(_) => panic!("invalid JSON should not open"),

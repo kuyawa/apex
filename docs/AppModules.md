@@ -46,6 +46,6 @@ declares name/version/entry/capabilities/exports, `import "name"` loads an
 AppScript function library, and `function "name" (params) { ... }` returns its
 `result`. Modules are function-only, cannot import other modules, and their
 capabilities must be a subset of the app grant. The first module is `sqlite`
-for [Expenses Database](expenses-database.md); the SQLite engine remains a
+for [Expenses Database](expenses.md); the SQLite engine remains a
 host primitive. Registry, version ranges, trust/signing, compilation and lazy
 loading remain open.

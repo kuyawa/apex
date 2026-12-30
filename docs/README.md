@@ -17,7 +17,7 @@ A piece document collects its responsibilities, vocabulary, accepted boundaries,
 | [Default design system](DesignSystem.md) | APEX design baseline | Typography, spacing, color roles, control states, theme architecture | Agreed — Control Sheet, Counter, and ToDo v2 |
 | [Semantic design tokens](DesignTokens.md) | APF token contract | Built-in light/dark palettes, roles, state recipes, data-table contract | Implemented first slice |
 | [Counter v2](counter.md) | Counter — second themed app | Live integer on the default tokens, role hierarchy, equal-width action row | Implemented — macOS + Android |
-| [ToDo v2](todo.md) | ToDo — default-first themed app | Seven-format workspace proof; default text, field, table, selection | Implemented — macOS + Android |
+| [ToDo v2](todo.md) | ToDo — persistent styled workspace | Default text, field, table, selection, priorities, JSON task store | Implemented — macOS + Android |
 | [Theme Lab](theme-lab.md) | Theme Lab — state matrix | Roles, field states, disabled rows, thumbnails, theme hint | Implemented — macOS + Android |
 | [Selfie Booth](selfie-booth.md) | Selfie Booth — camera photo probe | Front viewfinder → review → session gallery | Android live camera; macOS no-camera |
 | [QR Scanner](qr-scanner.md) | QR Scanner — camera QR probe | Live scan → result → safe browser open; sample/file fallback | Android live preview; macOS fallback |
@@ -84,11 +84,8 @@ memo about demo and permission-testing apps. It is not a roadmap or a spec.
 - [Tic-Tac-Toe — APEX game app](tic-tac-toe.md) — a zero-permission two-player
   game; responsive square board, bound captions, enabled cells, win/draw
   detection, and the new APL fields it introduced.
-- [Expense Ledger — APEX utility + scene/data probe](expense-ledger.md) —
-  zero-permission, in-memory list-first scenes, responsive data table,
-  add/edit/delete, totals, and storage to-discuss.
-- [Expenses Database — SQLite module probe](expenses-database.md) — the first
-  bundled AppScript module, host-owned SQLite storage, permission gate, real
+- [Expenses — SQLite-backed expense app](expenses.md) — the first bundled
+  AppScript module, host-owned SQLite storage, permission gate, real
   persistence, and the module/function language step.
 - [Gallery — photos-first media probe](gallery.md) — thumbnail Gallery with
   bundled `support/` samples and first-image preview, verified on macOS, an Android API 35 emulator, and the Android phone.

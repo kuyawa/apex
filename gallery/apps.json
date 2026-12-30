@@ -16,20 +16,12 @@
     "icon": "icons/counter.png"
   },
   {
-    "slug": "expense-ledger",
-    "appId": "net.kuyawa.expenseledger",
-    "name": "Expense Ledger",
+    "slug": "expenses",
+    "appId": "net.kuyawa.expenses",
+    "name": "Expenses",
     "version": "0.2.0",
-    "url": "app://kuyawa.net/apex/expense-ledger.apx",
-    "icon": "icons/expense-ledger.png"
-  },
-  {
-    "slug": "expenses-database",
-    "appId": "net.kuyawa.expensesdb",
-    "name": "Expenses Database",
-    "version": "0.2.0",
-    "url": "app://kuyawa.net/apex/expenses-database.apx",
-    "icon": "icons/expenses-database.png"
+    "url": "app://kuyawa.net/apex/expenses.apx",
+    "icon": "icons/expenses.png"
   },
   {
     "slug": "gallery",
@@ -102,13 +94,5 @@
     "version": "0.2.0",
     "url": "app://kuyawa.net/apex/todo.apx",
     "icon": "icons/todo.png"
-  },
-  {
-    "slug": "todo2",
-    "appId": "net.kuyawa.todo2",
-    "name": "ToDo 2",
-    "version": "0.2.0",
-    "url": "app://kuyawa.net/apex/todo2.apx",
-    "icon": "icons/todo2.png"
   }
 ]

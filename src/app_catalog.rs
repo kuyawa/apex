@@ -52,8 +52,7 @@ fn icon_png(icon: &str) -> Option<&'static [u8]> {
     Some(match icon {
         "icons/control-sheet.png" => include_bytes!("../gallery/icons/control-sheet.png"),
         "icons/counter.png" => include_bytes!("../gallery/icons/counter.png"),
-        "icons/expense-ledger.png" => include_bytes!("../gallery/icons/expense-ledger.png"),
-        "icons/expenses-database.png" => include_bytes!("../gallery/icons/expenses-database.png"),
+        "icons/expenses.png" => include_bytes!("../gallery/icons/expenses.png"),
         "icons/gallery.png" => include_bytes!("../gallery/icons/gallery.png"),
         "icons/hello.png" => include_bytes!("../gallery/icons/hello.png"),
         "icons/messenger.png" => include_bytes!("../gallery/icons/messenger.png"),
@@ -63,7 +62,6 @@ fn icon_png(icon: &str) -> Option<&'static [u8]> {
         "icons/theme-lab.png" => include_bytes!("../gallery/icons/theme-lab.png"),
         "icons/tic-tac-toe.png" => include_bytes!("../gallery/icons/tic-tac-toe.png"),
         "icons/todo.png" => include_bytes!("../gallery/icons/todo.png"),
-        "icons/todo2.png" => include_bytes!("../gallery/icons/todo2.png"),
         _ => return None,
     })
 }

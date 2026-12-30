@@ -5,7 +5,7 @@ use apex_appbrowser::script::{Runtime, Value};
 use apex_appbrowser::sqlite_storage;
 
 fn package_path() -> std::path::PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/v2/expenses-database/expenses-database.apx")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("apps/v2/expenses/expenses.apx")
 }
 
 fn text(runtime: &Runtime, name: &str) -> String {
@@ -48,8 +48,8 @@ fn expenses_database_sqlite_module_persists_add_edit_delete() {
     let _ = std::fs::remove_file(&db);
     sqlite_storage::open_at(&db).expect("open temp SQLite database");
 
-    let mut app = apx::load_path(&package_path()).expect("Expenses Database loads");
-    assert_eq!(app.manifest.id, "net.kuyawa.expensesdb");
+    let mut app = apx::load_path(&package_path()).expect("Expenses loads");
+    assert_eq!(app.manifest.id, "net.kuyawa.expenses");
     assert_eq!(app.manifest.permissions, vec!["storage".to_string()]);
     assert_eq!(app.manifest.modules.len(), 1);
     assert_eq!(app.manifest.modules[0].name, "sqlite");

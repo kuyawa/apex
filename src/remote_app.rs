@@ -183,15 +183,15 @@ mod tests {
 
     #[test]
     fn direct_https_urls_do_not_claim_an_alias() {
-        let request = RemoteAppUrl::parse("https://kuyawa.net/apex/todo2.apx").unwrap();
+        let request = RemoteAppUrl::parse("https://kuyawa.net/apex/expenses.apx").unwrap();
         assert_eq!(
             request.fetch_url().as_str(),
-            "https://kuyawa.net/apex/todo2.apx"
+            "https://kuyawa.net/apex/expenses.apx"
         );
         assert!(!request.is_aliased());
         assert_eq!(
             request.request_note(),
-            "Requesting https://kuyawa.net/apex/todo2.apx."
+            "Requesting https://kuyawa.net/apex/expenses.apx."
         );
     }
 

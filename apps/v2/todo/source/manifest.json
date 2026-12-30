@@ -13,6 +13,8 @@
     "format": "format.apf",
     "script": "script.aps"
   },
-  "permissions": [],
+  "permissions": [
+    "storage"
+  ],
   "icon": "icon.png"
 }

@@ -28,6 +28,24 @@ pub fn close() {
 pub fn open(app_id: &str) -> Result<PathBuf> {
     let path = database_path(app_id)
         .context("could not determine the app-private SQLite database location")?;
+    if app_id == "net.kuyawa.expenses"
+        && !path.exists()
+        && let Some(legacy) = database_path("net.kuyawa.expensesdb")
+        && legacy != path
+        && legacy.is_file()
+    {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)
+                .with_context(|| format!("creating SQLite directory {}", parent.display()))?;
+        }
+        fs::copy(&legacy, &path).with_context(|| {
+            format!(
+                "migrating Expenses database from {} to {}",
+                legacy.display(),
+                path.display()
+            )
+        })?;
+    }
     open_at(&path)?;
     Ok(path)
 }

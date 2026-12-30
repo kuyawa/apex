@@ -91,7 +91,7 @@ not just colored.
 
 ### 3. Expense Ledger — the real utility and storage probe
 
-**SQLite follow-up:** [Expenses Database](expenses-database.md) is a separate SQLite-backed experiment with the first bundled AppScript module.
+**SQLite follow-up:** [Expenses](expenses.md) is a separate SQLite-backed experiment with the first bundled AppScript module.
 
 **Status:** Implemented as a verified list-first, two-scene in-memory prototype
 on macOS and Android — see the [Expense Ledger implementation record](expense-ledger.md). Storage contract and export remain open questions.

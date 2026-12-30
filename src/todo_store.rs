@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::apx::LoadedApp;
 use crate::script::Value;
 
-pub const TODO2_APP_ID: &str = "net.kuyawa.todo2";
+pub const TODO_APP_ID: &str = "net.kuyawa.todo";
 const TODO_STORE_VERSION: u32 = 1;
 const NO_TASK_SELECTED: &str = "No task selected";
 
@@ -39,6 +39,24 @@ impl TodoStore {
     pub fn open(app: &mut LoadedApp) -> Result<Self> {
         let path = todo_file_path(&app.manifest.id)
             .context("could not determine the ToDo task-file location")?;
+        if app.manifest.id == "net.kuyawa.todo"
+            && !path.exists()
+            && let Some(legacy) = todo_file_path("net.kuyawa.todo2")
+            && legacy.is_file()
+        {
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent).with_context(|| {
+                    format!("creating ToDo data directory {}", parent.display())
+                })?;
+            }
+            fs::copy(&legacy, &path).with_context(|| {
+                format!(
+                    "migrating ToDo tasks from {} to {}",
+                    legacy.display(),
+                    path.display()
+                )
+            })?;
+        }
         Self::open_at(app, path)
     }
 

@@ -77,6 +77,7 @@ pub fn load() -> Vec<RecentApp> {
         Err(_) => return Vec::new(),
     };
     let mut entries: Vec<RecentApp> = serde_json::from_slice(&data).unwrap_or_default();
+    entries.retain(|entry| entry.source.is_file());
     entries.truncate(MAX_RECENTS);
     for entry in &mut entries {
         entry.icon = entry.icon_file.as_deref().and_then(load_icon);

@@ -1,8 +1,8 @@
-# Expenses Database — SQLite module probe
+# Expenses — SQLite-backed expense app
 
 - **Status:** SQLite-backed app implemented and verified on macOS and Android.
-- **App ID:** `net.kuyawa.expensesdb` · **Version:** 0.1.0
-- **Source:** `apps/v2/expenses-database/` · **Package:** `apps/v2/expenses-database/expenses-database.apx`
+- **App ID:** `net.kuyawa.expenses` · **Version:** 0.1.0
+- **Source:** `apps/v2/expenses/` · **Package:** `apps/v2/expenses/expenses.apx`
 - **Permission:** `["storage"]` (App storage; Basic, default-granted in App Review)
 - **Started:** 2026-12-28
 
@@ -11,9 +11,9 @@ the unified full-row datatable (desktop keyboard navigation included), but its
 records live in an app-private **SQLite database**. The SQLite access is a
 bundled first-party AppScript module, not code in the main app script.
 
-![Expenses Database on macOS](images/expenses-database-mac.png)
+![Expenses on macOS](images/expenses-database-mac.png)
 
-![Expenses Database on Android](images/expenses-database-android.png)
+![Expenses on Android](images/expenses-database-android.png)
 
 ## Module boundary
 
@@ -99,4 +99,3 @@ user values.
   concurrent windows/transactions sweep, no export/import, no server DBs.
 - The host uses global current connection; opening another app closes it.
   This is a prototype seam, not a final capability broker.
-- Existing Expense Ledger stays the in-memory UI probe.

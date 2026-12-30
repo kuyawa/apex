@@ -140,7 +140,18 @@ private fun loadRecentApps(context: Context): List<RecentApp> =
     decodeRecentApps(
         context.getSharedPreferences(RECENTS_PREFS, Context.MODE_PRIVATE)
             .getString(RECENTS_KEY, null)
-    )
+    ).filter { entry ->
+        val uri = Uri.parse(entry.uri)
+        if (uri.scheme == "file") {
+            uri.path?.let { File(it).isFile } == true
+        } else {
+            try {
+                context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
 
 private fun saveRecentApps(context: Context, apps: List<RecentApp>) {
     context.getSharedPreferences(RECENTS_PREFS, Context.MODE_PRIVATE)
@@ -425,8 +436,9 @@ fun ApexBrowserApp(
         val runtime = ScriptRuntime.fromScript(app.script)
         val storageGranted = choices["storage"] == true
         var initialError: String? = null
-        if (storageGranted && app.manifest.id == TODO2_APP_ID) {
+        if (storageGranted && app.manifest.id == TODO_APP_ID) {
             try {
+                migrateLegacyTodoFile(context, app.manifest.id)
                 loadTodo2Store(runtime, todoFile(context, app.manifest.id))
             } catch (e: Exception) {
                 initialError = "Could not load saved tasks: ${e.message ?: "Unknown error"}"
@@ -616,6 +628,16 @@ fun ApexBrowserApp(
 
 private fun todoFile(context: android.content.Context, id: String): File =
     File(context.filesDir, "app-data/$id/tasks.json")
+
+private fun migrateLegacyTodoFile(context: android.content.Context, appId: String) {
+    if (appId != TODO_APP_ID) return
+    val target = todoFile(context, appId)
+    if (target.exists()) return
+    val legacy = todoFile(context, "net.kuyawa.todo2")
+    if (!legacy.isFile) return
+    target.parentFile?.mkdirs()
+    legacy.copyTo(target, overwrite = false)
+}
 
 @Composable
 private fun HomeScreen(
@@ -1080,7 +1102,7 @@ private fun RunScreen(
     var error by remember(run) { mutableStateOf(run.initialError) }
     val file = remember(run.app.manifest.id) { todoFile(context, run.app.manifest.id) }
     fun afterChange() {
-        if (run.storageGranted && run.app.manifest.id == TODO2_APP_ID) {
+        if (run.storageGranted && run.app.manifest.id == TODO_APP_ID) {
             try {
                 saveTodo2Store(run.runtime, file)
             } catch (e: Exception) {

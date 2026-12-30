@@ -1,4 +1,4 @@
-# AppLayout for Expense Ledger: list is scene one; the add/edit form is scene two.
+# AppLayout for Expenses: list scene and add/edit form scene.
 scene {
     format "page"
 
@@ -6,16 +6,17 @@ scene {
         when "showing_list"
         screen {
             header {
-                label "APEX  /  UTILITY 03" {
+                label "APEX  /  UTILITY 04" {
                     format "eyebrow"
                 }
-                label "Expense Ledger" {
+                label "Expenses" {
                     format "title"
                 }
-                label "Whole cents, real categories, honest totals." {
+                label "Expense records in an app-private SQLite database." {
                     format "subtitle"
                 }
-                label "IN MEMORY ONLY — RELOAD CLEARS THIS LEDGER" {
+                label {
+                    bind "storage_status"
                     format "warning"
                 }
                 label {
@@ -26,7 +27,7 @@ scene {
 
             datatable {
                 headers "Date|Category|Note|Amount"
-                bindings "view_dates|view_categories|view_notes|view_amounts"
+                bindings "dates|categories|notes|amount_texts"
                 select "selected"
                 onselect "row_selected"
                 action "begin_edit"
@@ -43,6 +44,7 @@ scene {
                 row {
                     button "Add expense" {
                         action "begin_add"
+                        enabled "storage_ready"
                         format "primary_button"
                     }
                     button "Edit selected" {
@@ -57,10 +59,10 @@ scene {
                     }
                 }
                 sides {
-                    label "NO PERMISSIONS REQUESTED" {
+                    label "SQLITE · APP STORAGE" {
                         format "safe"
                     }
-                    label "V0.1.0  ·  IN MEMORY  ·  NO EXPORT" {
+                    label "V0.1.0  ·  SQLITE  ·  APP STORAGE" {
                         format "footer_hint"
                     }
                 }
@@ -72,7 +74,7 @@ scene {
         when "showing_form"
         screen {
             header {
-                label "APEX  /  UTILITY 03  /  FORM" {
+                label "APEX  /  UTILITY 04  /  FORM" {
                     format "eyebrow"
                 }
                 label {
@@ -146,10 +148,10 @@ scene {
             footer {
                 format "footer"
                 sides {
-                    label "NO PERMISSIONS REQUESTED" {
+                    label "SQLITE · APP STORAGE" {
                         format "safe"
                     }
-                    label "V0.1.0  ·  IN MEMORY  ·  NO EXPORT" {
+                    label "V0.1.0  ·  SQLITE  ·  APP STORAGE" {
                         format "footer_hint"
                     }
                 }

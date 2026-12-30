@@ -5,7 +5,7 @@
 **Implementation:** root crate `apex-appbrowser`, `apps/v2/todo/source`
 **Previous:** [Prototype 4 — Checklist and a full ToDo app](prototype-4.md)
 **Related:** [AppView](AppView.md) · [AppLayout](AppLayout.md) · [AppFormat](AppFormat.md) · [AppScript](AppScript.md)
-**Apps:** [ToDo — first release](../apps/v2/todo/todo.apx) · [ToDo 2 — persistent fork](../apps/v2/todo2/todo2.apx)
+**Apps:** [ToDo — first release](../apps/v2/todo/todo.apx) · [ToDo 2 — persistent fork](../apps/v2/todo/todo.apx)
 
 **Next:** [Prototype 6 — Navigator address bar and web-served APX](prototype-6.md)
 
@@ -226,7 +226,7 @@ the first-release app read a file.
   `remaining = 3` and no selection. Adding, toggling, cycling, deleting, and
   clearing last only until the window closes; there is no file access and no
   persistence.
-- [apps/v2/todo2/todo2.apx](../apps/v2/todo2/todo2.apx) is a fork with
+- [apps/v2/todo2/todo2.apx](../apps/v2/todo/todo.apx) is a fork with
   identity `net.kuyawa.todo2`, name **ToDo 2**, and window title
   **ToDo 2 — APEX**. It keeps the same layout, behavior, and visuals, starts
   empty, and adds a temporary host-owned JSON store. It has no permission gate
