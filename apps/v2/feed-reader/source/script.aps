@@ -5,7 +5,7 @@ state {
     feed_names = ["Hacker News", "Engadget", "The Verge"]
     feed_urls = [
         "https://news.ycombinator.com/rss",
-        "https://www.engadget.com/rss.xml",
+        "https://www.engadget.com/feed/",
         "https://theverge.com/rss/index.xml"
     ]
     selected_feed = 0

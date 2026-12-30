@@ -8,7 +8,7 @@
 Feed Reader is a small internet app with exactly three predefined sources:
 
 - `https://news.ycombinator.com/rss` — Hacker News
-- `https://www.engadget.com/rss.xml` — Engadget
+- `https://www.engadget.com/feed/` — Engadget
 - `https://theverge.com/rss/index.xml` — The Verge
 
 ![Feed Reader on macOS](images/feed-reader-mac.png)
