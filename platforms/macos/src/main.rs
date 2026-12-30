@@ -400,6 +400,17 @@ impl BrowserApp {
                     .iter()
                     .any(|permission| permission == capabilities::INTERNET),
         );
+        if let BrowserState::App(app) = &mut self.state
+            && !app
+                .manifest
+                .modules
+                .iter()
+                .any(|module| module.name == "sqlite")
+            && app.runtime.has_action("on_open")
+            && let Err(error) = app.runtime.perform("on_open")
+        {
+            eprintln!("apex-appbrowser: on_open action failed: {error:#}");
+        }
         self.attach_lan_service();
         self.initial_repaints = 2;
         ctx.request_repaint();

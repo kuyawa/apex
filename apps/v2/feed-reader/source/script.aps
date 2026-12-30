@@ -10,7 +10,7 @@ state {
     ]
     selected_feed = 0
     source_name = "Hacker News"
-    status = "Hacker News selected. Press Refresh to load it."
+    status = "Loading Hacker News..."
     result = []
     titles = []
     dates = []
@@ -24,59 +24,51 @@ state {
     opened = false
 }
 
+action "on_open" {
+    selected_feed = 0
+    source_name = "Hacker News"
+    result = __fetch_feed(get(feed_urls, selected_feed))
+    status = get(result, 0)
+    titles = get(result, 1)
+    dates = get(result, 2)
+    links = get(result, 3)
+    summaries = get(result, 4)
+    selected_article = -1
+    showing_reader = false
+    showing_list = true
+}
+
 action "select_hn" {
     selected_feed = 0
     source_name = "Hacker News"
+    result = __fetch_feed(get(feed_urls, selected_feed))
+    status = get(result, 0)
+    titles = get(result, 1)
+    dates = get(result, 2)
+    links = get(result, 3)
+    summaries = get(result, 4)
     selected_article = -1
-    titles = []
-    dates = []
-    links = []
-    summaries = []
-    detail_title = ""
-    detail_meta = ""
-    detail_summary = ""
-    detail_link = ""
     showing_reader = false
     showing_list = true
-    status = "Hacker News selected. Press Refresh to load it."
 }
 
 action "select_ars" {
     selected_feed = 1
     source_name = "Ars Technica"
+    result = __fetch_feed(get(feed_urls, selected_feed))
+    status = get(result, 0)
+    titles = get(result, 1)
+    dates = get(result, 2)
+    links = get(result, 3)
+    summaries = get(result, 4)
     selected_article = -1
-    titles = []
-    dates = []
-    links = []
-    summaries = []
-    detail_title = ""
-    detail_meta = ""
-    detail_summary = ""
-    detail_link = ""
     showing_reader = false
     showing_list = true
-    status = "Ars Technica selected. Press Refresh to load it."
 }
 
 action "select_verge" {
     selected_feed = 2
     source_name = "The Verge"
-    selected_article = -1
-    titles = []
-    dates = []
-    links = []
-    summaries = []
-    detail_title = ""
-    detail_meta = ""
-    detail_summary = ""
-    detail_link = ""
-    showing_reader = false
-    showing_list = true
-    status = "The Verge selected. Press Refresh to load it."
-}
-
-action "refresh" {
-    source_name = get(feed_names, selected_feed)
     result = __fetch_feed(get(feed_urls, selected_feed))
     status = get(result, 0)
     titles = get(result, 1)

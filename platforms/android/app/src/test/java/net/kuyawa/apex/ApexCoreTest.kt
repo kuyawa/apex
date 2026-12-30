@@ -645,14 +645,30 @@ class ApexCoreTest {
     }
 
     @Test
-    fun feedRefreshWithoutInternetGrantShowsAStatusInsteadOfFetching() {
+    fun feedOnOpenWithoutInternetGrantShowsAStatusInsteadOfFetching() {
         FeedHost.internetGranted = false
         try {
             val app = load("feed-reader")
             val runtime = ScriptRuntime.fromScript(app.script)
-            assertTrue(runtime.perform("refresh"))
+            assertTrue(runtime.perform("on_open"))
             assertTrue(runtime.text("status").contains("Internet access is off for this run"))
             assertTrue((runtime.state["titles"] as Value.ListValue).items.isEmpty())
+            assertFalse(runtime.perform("refresh"))
+        } finally {
+            FeedHost.internetGranted = false
+        }
+    }
+
+    @Test
+    fun feedSourceButtonSelectsAndAttemptsToLoadImmediately() {
+        FeedHost.internetGranted = false
+        try {
+            val app = load("feed-reader")
+            val runtime = ScriptRuntime.fromScript(app.script)
+            assertTrue(runtime.perform("select_ars"))
+            assertEquals(1L, runtime.int("selected_feed"))
+            assertEquals("Ars Technica", runtime.text("source_name"))
+            assertTrue(runtime.text("status").contains("Internet access is off for this run"))
         } finally {
             FeedHost.internetGranted = false
         }

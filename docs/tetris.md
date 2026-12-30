@@ -101,7 +101,7 @@ from the browser. `script.aps` is now the sole source for rules and visuals.
   center-tap rotate → left/right column taps → lower-row hard drop → timed
   tick gravity → help/back → pause/resume, plus a full-row clear scoring 100.
 - `cargo test --quiet` — 95 tests; `cargo clippy --all-targets -- -D warnings`
-  clean; `./gradlew testDebugUnitTest` — 40 tests.
+  clean; `./gradlew testDebugUnitTest` — 41 tests.
 
 ## Screenshots
 

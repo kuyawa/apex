@@ -304,3 +304,7 @@ The app uses `column(result, i)` or `get(result, i)` to place the lists into
 state. `__open_url(text)` remains the explicit browser-open function for an
 article link. Feed Reader's three URLs are constants in its script; there is no
 add-source API. See [Feed Reader](feed-reader.md).
+
+A host also invokes an app's optional `on_open` action after its run permissions
+and host services are ready. Feed Reader uses this to load Hacker News on open;
+Expenses uses the same action after its SQLite database is attached.

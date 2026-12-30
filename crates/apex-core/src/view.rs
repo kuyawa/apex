@@ -3631,43 +3631,60 @@ fn draw_themed_datatable(
                             let card = frame.show(ui, |ui| {
                                 ui.set_min_width(ui.available_width());
                                 ui.vertical(|ui| {
-                                    for (header, column) in headers.iter().zip(&columns) {
-                                        ui.horizontal(|ui| {
-                                            ui.add_sized(
-                                                egui::vec2(96.0, 22.0),
-                                                egui::Label::new(
-                                                    egui::RichText::new(*header).size(12.0).color(
-                                                        if is_disabled {
-                                                            ctx.token("disabled-text")
-                                                        } else if is_selected {
-                                                            selection_text
-                                                        } else {
-                                                            ctx.token("text-muted")
-                                                        },
-                                                    ),
+                                    let value_color = if is_disabled {
+                                        ctx.token("disabled-text")
+                                    } else if is_selected {
+                                        selection_text
+                                    } else {
+                                        text
+                                    };
+                                    if headers.len() == 1 {
+                                        ui.add(
+                                            egui::Label::new(
+                                                egui::RichText::new(
+                                                    columns[0]
+                                                        .get(index)
+                                                        .map(String::as_str)
+                                                        .unwrap_or(""),
                                                 )
-                                                .selectable(false),
-                                            );
-                                            ui.add(
-                                                egui::Label::new(
-                                                    egui::RichText::new(
-                                                        column
-                                                            .get(index)
-                                                            .map(String::as_str)
-                                                            .unwrap_or(""),
+                                                .size(size)
+                                                .color(value_color),
+                                            )
+                                            .selectable(false),
+                                        );
+                                    } else {
+                                        for (header, column) in headers.iter().zip(&columns) {
+                                            ui.horizontal(|ui| {
+                                                ui.add_sized(
+                                                    egui::vec2(96.0, 22.0),
+                                                    egui::Label::new(
+                                                        egui::RichText::new(*header)
+                                                            .size(12.0)
+                                                            .color(if is_disabled {
+                                                                ctx.token("disabled-text")
+                                                            } else if is_selected {
+                                                                selection_text
+                                                            } else {
+                                                                ctx.token("text-muted")
+                                                            }),
                                                     )
-                                                    .size(size)
-                                                    .color(if is_disabled {
-                                                        ctx.token("disabled-text")
-                                                    } else if is_selected {
-                                                        selection_text
-                                                    } else {
-                                                        text
-                                                    }),
-                                                )
-                                                .selectable(false),
-                                            );
-                                        });
+                                                    .selectable(false),
+                                                );
+                                                ui.add(
+                                                    egui::Label::new(
+                                                        egui::RichText::new(
+                                                            column
+                                                                .get(index)
+                                                                .map(String::as_str)
+                                                                .unwrap_or(""),
+                                                        )
+                                                        .size(size)
+                                                        .color(value_color),
+                                                    )
+                                                    .selectable(false),
+                                                );
+                                            });
+                                        }
                                     }
                                 });
                             });

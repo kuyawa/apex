@@ -455,6 +455,13 @@ fun ApexBrowserApp(
                 initialError = "Could not open SQLite storage: ${e.message ?: "Unknown error"}"
             }
         }
+        if (app.manifest.modules.none { it.name == "sqlite" }) {
+            try {
+                runtime.perform("on_open")
+            } catch (e: Exception) {
+                initialError = "Could not run app setup: ${e.message ?: "Unknown error"}"
+            }
+        }
         HostFilePicker.reset()
         screen = Screen.Run(
             app,
@@ -2190,24 +2197,35 @@ private fun DataTableNode(
                             .padding(horizontal = 10.dp, vertical = 8.dp)
                     }
                     Column(cardModifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        headers.indices.forEach { col ->
-                            Row(Modifier.fillMaxWidth()) {
-                                Text(
-                                    headers[col],
-                                    color = if (isDisabled) palette.orLegacy("disabled-text", headerColor.copy(alpha = 0.45f))
-                                        else if (palette.themed && isSelected) palette.color("selection-text") else headerColor,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (palette.themed) FontWeight.SemiBold else FontWeight.Normal,
-                                    modifier = Modifier.width(88.dp),
-                                )
-                                Text(
-                                    columns.getOrNull(col)?.getOrNull(row).orEmpty(),
-                                    color = if (isDisabled) palette.orLegacy("disabled-text", textColor.copy(alpha = 0.45f))
-                                        else if (palette.themed && isSelected) palette.color("selection-text") else textColor,
-                                    fontSize = textSize,
-                                    fontWeight = fmt.fontWeight(),
-                                    modifier = Modifier.weight(1f),
-                                )
+                        if (headers.size == 1) {
+                            Text(
+                                columns.getOrNull(0)?.getOrNull(row).orEmpty(),
+                                color = if (isDisabled) palette.orLegacy("disabled-text", textColor.copy(alpha = 0.45f))
+                                    else if (palette.themed && isSelected) palette.color("selection-text") else textColor,
+                                fontSize = textSize,
+                                fontWeight = fmt.fontWeight(),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        } else {
+                            headers.indices.forEach { col ->
+                                Row(Modifier.fillMaxWidth()) {
+                                    Text(
+                                        headers[col],
+                                        color = if (isDisabled) palette.orLegacy("disabled-text", headerColor.copy(alpha = 0.45f))
+                                            else if (palette.themed && isSelected) palette.color("selection-text") else headerColor,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (palette.themed) FontWeight.SemiBold else FontWeight.Normal,
+                                        modifier = Modifier.width(88.dp),
+                                    )
+                                    Text(
+                                        columns.getOrNull(col)?.getOrNull(row).orEmpty(),
+                                        color = if (isDisabled) palette.orLegacy("disabled-text", textColor.copy(alpha = 0.45f))
+                                            else if (palette.themed && isSelected) palette.color("selection-text") else textColor,
+                                        fontSize = textSize,
+                                        fontWeight = fmt.fontWeight(),
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
                             }
                         }
                     }

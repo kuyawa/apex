@@ -12,7 +12,7 @@ scene {
                 label "Feed Reader" {
                     format "title"
                 }
-                label "Three fixed sources. Refresh the selected feed, then pick a headline to read." {
+                label "Three fixed sources. Choose a source to load its headlines, then pick one to read." {
                     format "subtitle"
                 }
             }
@@ -46,24 +46,18 @@ scene {
                 bind "source_name"
                 format "source"
             }
-            sides {
-                label {
-                    bind "status"
-                    format "message"
-                }
-                button "Refresh" {
-                    action "refresh"
-                    format "primary_button"
-                }
+            label {
+                bind "status"
+                format "message"
             }
 
             datatable {
-                headers "DATE|HEADLINE"
-                bindings "dates|titles"
+                headers "HEADLINE"
+                bindings "titles"
                 select "selected_article"
                 onselect "select_article"
                 action "select_article"
-                empty "No articles loaded. Press Refresh to fetch the selected feed."
+                empty "No articles loaded. Choose a source above to try again."
                 format "articles"
             }
 
