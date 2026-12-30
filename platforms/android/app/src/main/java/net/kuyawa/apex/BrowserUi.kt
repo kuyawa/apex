@@ -1658,6 +1658,8 @@ private fun ThemedButton(
     onClick: () -> Unit,
 ) {
     val role = fmt?.role ?: ControlRole.SECONDARY
+    val compact = fmt?.density == ControlDensity.COMPACT
+    val minHeight = if (compact) 36.dp else 48.dp
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val pressed by interaction.collectIsPressedAsState()
@@ -1665,10 +1667,10 @@ private fun ThemedButton(
     val (fill, border, content) = themedButtonColors(palette, role, enabled, hovered, pressed)
     val shape = RoundedCornerShape(fmt?.radius?.dp ?: ControlCornerRadius)
     val sizing = if (node.square) {
-        if (node.fill) Modifier.heightIn(min = 48.dp).aspectRatio(1f)
-        else Modifier.size(48.dp)
+        if (node.fill) Modifier.heightIn(min = minHeight).aspectRatio(1f)
+        else Modifier.size(minHeight)
     } else {
-        Modifier.heightIn(min = 48.dp)
+        Modifier.heightIn(min = minHeight)
     }
     Box(
         modifier = modifier
@@ -1687,7 +1689,7 @@ private fun ThemedButton(
                 role = Role.Button,
                 onClick = onClick,
             )
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 4.dp else 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

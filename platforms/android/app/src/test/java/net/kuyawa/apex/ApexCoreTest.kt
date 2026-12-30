@@ -200,6 +200,19 @@ class ApexCoreTest {
     }
 
     @Test
+    fun densityIsAnOptionalCompactFormatAttribute() {
+        val formats = parseFormats("format \"toolbar\" { role \"quiet\" size 13 density \"compact\" }")
+        assertEquals(ControlDensity.COMPACT, formats["toolbar"]?.density)
+        val message = try {
+            parseFormats("format \"toolbar\" { density \"tiny\" }")
+            ""
+        } catch (e: ApexError) {
+            e.message.orEmpty()
+        }
+        assertTrue(message, message.contains("control density"))
+    }
+
+    @Test
     fun highContrastPalettesStrengthenNeutralsAndSurviveAppOverrides() {
         val formats = parseFormats(
             """

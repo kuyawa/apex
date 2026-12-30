@@ -98,6 +98,24 @@ impl ControlRole {
     }
 }
 
+/// Compact controls are for dense, secondary toolbars. Regular stays the
+/// default button and text-field measure.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ControlDensity {
+    Regular,
+    Compact,
+}
+
+impl ControlDensity {
+    fn parse(value: &str) -> Result<Self> {
+        match value {
+            "regular" => Ok(Self::Regular),
+            "compact" => Ok(Self::Compact),
+            other => bail!("unknown control density `{other}`; expected `regular` or `compact`"),
+        }
+    }
+}
+
 /// Built-in semantic color tokens. These two palettes are the default visual
 /// identity for APEX; app theme blocks can override individual tokens.
 pub const TOKEN_NAMES: &[&str] = &[
@@ -258,6 +276,8 @@ pub struct FormatDef {
     pub role: Option<ControlRole>,
     /// Per-format corner-radius override for controls (0..=24).
     pub radius: Option<u16>,
+    /// Optional sizing hint for button controls.
+    pub density: Option<ControlDensity>,
 }
 
 impl FormatDef {
@@ -512,6 +532,20 @@ pub fn parse(source: &str) -> Result<Formats> {
                             }
                             def.radius = Some(radius);
                         }
+                        "density" => {
+                            if def.density.is_some() {
+                                bail!(
+                                    "line {property_line}: duplicate `density` in format `{name}`"
+                                );
+                            }
+                            let (value, _) = cursor.expect_string("a control density")?;
+                            def.density =
+                                Some(ControlDensity::parse(&value).with_context(|| {
+                                    format!(
+                                        "line {property_line}: invalid `density` in format `{name}`"
+                                    )
+                                })?);
+                        }
                         other => {
                             bail!("line {property_line}: unknown format property `{other}`");
                         }
@@ -621,6 +655,21 @@ mod tests {
     fn rejects_bad_colors() {
         let error = parse(r##"format "page" { background "blue" }"##).unwrap_err();
         assert!(format!("{error:#}").contains("color"));
+    }
+
+    #[test]
+    fn density_is_an_optional_compact_format_attribute() {
+        let formats =
+            parse(r##"format "toolbar" { role "quiet" size 13 density "compact" }"##).unwrap();
+        assert_eq!(
+            formats.get("toolbar").unwrap().density,
+            Some(ControlDensity::Compact)
+        );
+        let error = parse(r##"format "toolbar" { density "tiny" }"##).unwrap_err();
+        assert!(
+            format!("{error:#}").contains("control density"),
+            "{error:#}"
+        );
     }
 
     #[test]

@@ -39,6 +39,10 @@ format "primary_button" {
 - `weight` accepts only `400` or `600`.
 - `radius` is optional; an integer 0–24 overrides the control corner radius for
   that format on themed buttons and text fields (the focus ring follows it).
+- `density` is optional on themed buttons: `regular` is the default and
+  `compact` uses a 30pt box on macOS / 36dp minimum on Android with tighter
+  horizontal padding. Pair it with `size 13` for dense toolbars; the old
+  Appearance-bar choices are the visual reference.
 - `role` is consumed by buttons: `primary`, `secondary`, `quiet`, or
   `destructive` (`danger` is an accepted alias). The role owns the rest,
   hover, pressed, focus, and disabled recipe. Explicit colors on a role button

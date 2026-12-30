@@ -2,7 +2,7 @@ use eframe::egui::{self, Color32};
 use std::cell::RefCell;
 use std::path::PathBuf;
 
-use crate::apf::{ControlRole, FormatDef, Formats, Palette, Rgb, ThemeMode};
+use crate::apf::{ControlDensity, ControlRole, FormatDef, Formats, Palette, Rgb, ThemeMode};
 use crate::apl::{LayoutKind, LayoutNode};
 use crate::app_icon::AppIcon;
 use crate::capabilities;
@@ -40,6 +40,7 @@ const THEMED_CONTROL_RADIUS: u8 = crate::geometry::CONTROL_RADIUS;
 /// Action buttons only: the 44px control baseline minus 2px on top and 2px
 /// below. Toolbar choices and task-table buttons use their own measurements.
 const THEMED_BUTTON_HEIGHT: f32 = crate::geometry::DESKTOP_ACTION_BUTTON_HEIGHT;
+const THEMED_COMPACT_BUTTON_HEIGHT: f32 = 30.0;
 /// Desktop viewport for the generic datatable (4 rows of 42pt).
 const DESKTOP_DATATABLE_VIEWPORT_HEIGHT: f32 = 168.0;
 /// Desktop task-table viewport: four 46pt rows plus three 7pt gaps.
@@ -1950,10 +1951,18 @@ fn draw_themed_button(
     }
     let probe = ui.painter().layout_job(probe_job);
     let square = node.square.as_deref() == Some("true");
-    let width = if square {
+    let compact = format.and_then(|format| format.density) == Some(ControlDensity::Compact);
+    let height = if compact {
+        THEMED_COMPACT_BUTTON_HEIGHT
+    } else {
         THEMED_BUTTON_HEIGHT
+    };
+    let width = if square {
+        height
     } else if node.fill.as_deref() == Some("true") {
         ui.available_width().max(92.0)
+    } else if compact {
+        (probe.size().x + 22.0).max(56.0)
     } else {
         (probe.size().x + 32.0).max(88.0)
     };
@@ -1962,7 +1971,7 @@ fn draw_themed_button(
     } else {
         egui::Sense::hover()
     };
-    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, THEMED_BUTTON_HEIGHT), sense);
+    let (rect, response) = ui.allocate_exact_size(egui::vec2(width, height), sense);
     let hovered = enabled && response.hovered();
     let pressed = enabled && response.is_pointer_button_down_on();
     let activated = enabled && response.clicked();

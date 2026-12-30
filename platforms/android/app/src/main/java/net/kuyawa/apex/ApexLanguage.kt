@@ -85,6 +85,19 @@ enum class ControlRole(val wireName: String) {
     }
 }
 
+enum class ControlDensity(val wireName: String) {
+    REGULAR("regular"),
+    COMPACT("compact");
+
+    companion object {
+        fun parse(value: String): ControlDensity = when (value) {
+            "regular" -> REGULAR
+            "compact" -> COMPACT
+            else -> throw ApexError("unknown control density '$value'; expected regular or compact")
+        }
+    }
+}
+
 data class FormatDef(
     val background: ColorSpec? = null,
     val color: ColorSpec? = null,
@@ -92,6 +105,7 @@ data class FormatDef(
     val weight: Int? = null,
     val role: ControlRole? = null,
     val radius: Int? = null,
+    val density: ControlDensity? = null,
 )
 
 val APEX_TOKEN_NAMES: Set<String> = setOf(
@@ -575,6 +589,7 @@ fun parseFormats(source: String): Formats {
                 var weight: Int? = null
                 var role: ControlRole? = null
                 var radius: Int? = null
+                var density: ControlDensity? = null
                 while (!p.at(TokKind.RBRACE)) {
                     val propertyLine = p.peek().line
                     val property = p.ident()
@@ -619,11 +634,19 @@ fun parseFormats(source: String): Formats {
                             }
                             radius = parsed
                         }
+                        "density" -> {
+                            if (density != null) throw ApexError("line $propertyLine: duplicate `density` in format '$name'")
+                            density = try {
+                                ControlDensity.parse(value)
+                            } catch (e: ApexError) {
+                                throw ApexError("line $propertyLine: ${e.message}")
+                            }
+                        }
                         else -> throw ApexError("unknown format property '$property'")
                     }
                 }
                 p.expect(TokKind.RBRACE, "'}'")
-                if (out.put(name, FormatDef(background, color, size, weight, role, radius)) != null) {
+                if (out.put(name, FormatDef(background, color, size, weight, role, radius, density)) != null) {
                     throw ApexError("duplicate format '$name'")
                 }
             }

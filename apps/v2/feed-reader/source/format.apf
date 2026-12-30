@@ -52,8 +52,9 @@ format "feed_button" {
 
 format "button" {
     role "secondary"
-    size 16
+    size 13
     weight 600
+    density "compact"
 }
 
 format "primary_button" {
@@ -64,8 +65,9 @@ format "primary_button" {
 
 format "quiet_button" {
     role "quiet"
-    size 16
+    size 13
     weight 600
+    density "compact"
 }
 
 format "articles" {
