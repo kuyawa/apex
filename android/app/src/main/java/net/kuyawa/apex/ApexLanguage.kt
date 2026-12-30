@@ -21,7 +21,7 @@ fun Value.displayText(): String? = when (this) {
 
 enum class LayoutKind {
     SCENE, CENTER, SCREEN, HEADER, FOOTER, SIDES, LABEL, STACK, ROW,
-    BUTTON, TEXTFIELD, LIST, CHECKLIST, TABLE, DATATABLE, IMAGE, THUMBNAILS, CAMERA, LAN, CHAT, APPEARANCE
+    BUTTON, TEXTFIELD, LIST, CHECKLIST, TABLE, DATATABLE, IMAGE, THUMBNAILS, CAMERA, LAN, CHAT, APPEARANCE, CANVAS
 }
 
 data class LayoutNode(
@@ -339,6 +339,7 @@ fun parseLayout(source: String): LayoutNode {
     validateCameraNodes(root)
     validateLanNodes(root)
     validateChatNodes(root)
+    validateCanvasNodes(root)
     return root
 }
 
@@ -372,6 +373,14 @@ private fun validateLanNodes(node: LayoutNode) {
         if (node.children.isNotEmpty()) throw ApexError("`lan` cannot contain child nodes")
     }
     for (child in node.children) validateLanNodes(child)
+}
+
+private fun validateCanvasNodes(node: LayoutNode) {
+    if (node.kind == LayoutKind.CANVAS) {
+        if (node.text != "tetris") throw ApexError("`canvas` currently supports only the \"tetris\" preset")
+        if (node.children.isNotEmpty()) throw ApexError("`canvas` cannot contain child nodes")
+    }
+    for (child in node.children) validateCanvasNodes(child)
 }
 
 private fun validateChatNodes(node: LayoutNode) {

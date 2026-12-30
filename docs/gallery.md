@@ -69,7 +69,7 @@ Gallery has two scenes and shows only thumbnails until a photo is chosen.
   starts at the filename's baseline block with no extra spacing. Tapping
   `image3.jpg` opens the preview; the in-app Back button and system Back return
   to the grid.
-- Full Rust suite **95 tests**; Android **35 tests**; Clippy, rustfmt, and the
+- Full Rust suite **101 tests**; Android **39 tests**; Clippy, rustfmt, and the
   Android debug build pass.
 
 ## Deferred / limits

@@ -11,11 +11,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -85,7 +90,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -100,6 +111,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -1073,7 +1086,11 @@ private fun AppSurface(
         }
         Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
             key(sceneKey) {
-                if (hasScreen) {
+                if (activeChildren.any { it.kind == LayoutKind.CANVAS }) {
+                    activeChildren.forEach { child ->
+                        RenderNode(child, app, runtime, onChanged, onError, palette)
+                    }
+                } else if (hasScreen) {
                     val fillScreen = activeChildren.firstOrNull {
                         it.kind == LayoutKind.SCREEN && it.fill
                     }
@@ -1411,6 +1428,7 @@ private fun RenderNode(
         LayoutKind.LAN -> LanNode(node, runtime, onChanged, onError, modifier)
         LayoutKind.CHAT -> ChatNode(node, runtime, fmt, modifier)
         LayoutKind.APPEARANCE -> InlineAppearanceControls(modifier)
+        LayoutKind.CANVAS -> TetrisNode(modifier)
         LayoutKind.LIST -> ListNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.CHECKLIST -> ChecklistNode(node, runtime, onChanged, onError, fmt, modifier)
         LayoutKind.TABLE -> TableNode(node, app, runtime, onChanged, onError, fmt, modifier)
@@ -2597,5 +2615,333 @@ private fun AppearanceIconButton(
             color = if (active) palette.color("accent-text") else palette.color("text"),
             fontSize = 19.sp,
         )
+    }
+}
+
+
+private val TETRIS_TEXT = 0xFFE5E7EB.toInt()
+private val TETRIS_ACCENT = 0xFFC4B5FD.toInt()
+private val TETRIS_MUTED = 0xFF8F9EB8.toInt()
+private val TETRIS_BORDER = 0xFF273652.toInt()
+private val TETRIS_BOARD = 0xFF081020.toInt()
+private val TETRIS_EMPTY = 0xFF0F1A2E.toInt()
+private val TETRIS_PAGE = 0xFF05070D.toInt()
+private val TETRIS_ACTIONS = listOf(
+    TetrisAction.LEFT,
+    TetrisAction.ROTATE,
+    TetrisAction.RIGHT,
+    TetrisAction.SOFT_DROP,
+    TetrisAction.HARD_DROP,
+    TetrisAction.PAUSE,
+)
+
+private data class TetrisGeometry(
+    val board: Rect,
+    val header: Rect,
+    val controls: Rect,
+    val buttons: List<Rect>,
+)
+
+private fun tetrisGeometry(width: Float, height: Float): TetrisGeometry {
+    val outer = maxOf(minOf(width, height) * 0.04f, 8f)
+    val headerH = height * 0.085f
+    val controlsH = maxOf(height * 0.16f, 84f)
+    val gap = height * 0.015f
+    var boardH = height - outer * 2f - headerH - controlsH - gap
+    var boardW = boardH / 2f
+    val maxW = width - outer * 2f
+    if (boardW > maxW) {
+        boardW = maxW
+        boardH = boardW * 2f
+    }
+    val boardX = (width - boardW) / 2f
+    val board = Rect(boardX, outer + headerH + gap, boardX + boardW, outer + headerH + gap + boardH)
+    val header = Rect(boardX, outer, boardX + boardW, outer + headerH)
+    val controls = Rect(boardX, height - outer - controlsH, boardX + boardW, height - outer)
+    val gapX = maxOf(width * 0.012f, 4f)
+    val buttonW = (boardW - gapX * 5f) / 6f
+    val buttonH = minOf(controlsH * 0.56f, buttonW * 0.95f).coerceAtLeast(28f)
+    val buttonTop = controls.top + controlsH * 0.25f
+    val buttons = List(6) { index ->
+        val left = controls.left + index * (buttonW + gapX)
+        Rect(left, buttonTop, left + buttonW, buttonTop + buttonH)
+    }
+    return TetrisGeometry(board, header, controls, buttons)
+}
+
+private fun tetrisBlockColor(value: Int): Int = when (value) {
+    1 -> 0xFF22D3EE.toInt()
+    2 -> 0xFFFACC15.toInt()
+    3 -> 0xFFA78BFA.toInt()
+    4 -> 0xFF4ADE80.toInt()
+    5 -> 0xFFF87171.toInt()
+    6 -> 0xFF60A5FA.toInt()
+    7 -> 0xFFFB923C.toInt()
+    else -> 0xFF64748B.toInt()
+}
+
+private fun DrawScope.drawTetrisBlock(rect: Rect, value: Int, alpha: Int = 255) {
+    if (alpha <= 0) return
+    val base = Color(tetrisBlockColor(value))
+    drawRoundRect(
+        color = base.copy(alpha = alpha / 255f),
+        topLeft = Offset(rect.left, rect.top),
+        size = Size(rect.width, rect.height),
+        cornerRadius = CornerRadius(rect.width * 0.16f, rect.width * 0.16f),
+    )
+    if (alpha > 160) {
+        val highlight = Rect(
+            rect.left + rect.width * 0.10f,
+            rect.top + rect.height * 0.08f,
+            rect.right - rect.width * 0.10f,
+            rect.top + maxOf(rect.height * 0.20f, 3f),
+        )
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.15f),
+            topLeft = Offset(highlight.left, highlight.top),
+            size = Size(highlight.width, highlight.height),
+            cornerRadius = CornerRadius(4f, 4f),
+        )
+    }
+}
+
+private fun DrawScope.drawTetrisControlIcon(index: Int, rect: Rect, color: Int) {
+    val c = rect.center
+    val s = minOf(rect.width, rect.height) * 0.24f
+    val ink = Color(color)
+    when (index) {
+        0, 2 -> {
+            val side = if (index == 0) -1f else 1f
+            val path = Path().apply {
+                moveTo(c.x + side * s, c.y)
+                lineTo(c.x - side * s * 0.65f, c.y - s * 0.95f)
+                lineTo(c.x - side * s * 0.65f, c.y + s * 0.95f)
+                close()
+            }
+            drawPath(path, ink)
+        }
+        1 -> {
+            val radius = s * 0.95f
+            val start = 30f
+            val sweep = 280f
+            drawArc(
+                color = ink,
+                startAngle = start,
+                sweepAngle = sweep,
+                useCenter = false,
+                topLeft = Offset(c.x - radius, c.y - radius),
+                size = Size(radius * 2f, radius * 2f),
+                style = Stroke(width = maxOf(s * 0.24f, 2f), cap = StrokeCap.Round),
+            )
+            val angle = Math.toRadians((start + sweep).toDouble()).toFloat()
+            val cosA = kotlin.math.cos(angle)
+            val sinA = kotlin.math.sin(angle)
+            val end = Offset(c.x + cosA * radius, c.y + sinA * radius)
+            val tangent = Offset(-sinA, cosA)
+            val normal = Offset(cosA, sinA)
+            val path = Path().apply {
+                moveTo(end.x + tangent.x * s * 0.45f, end.y + tangent.y * s * 0.45f)
+                lineTo(end.x - tangent.x * s * 0.30f + normal.x * s * 0.36f, end.y - tangent.y * s * 0.30f + normal.y * s * 0.36f)
+                lineTo(end.x - tangent.x * s * 0.30f - normal.x * s * 0.36f, end.y - tangent.y * s * 0.30f - normal.y * s * 0.36f)
+                close()
+            }
+            drawPath(path, ink)
+        }
+        3 -> {
+            drawLine(ink, Offset(c.x, c.y - s), Offset(c.x, c.y + s * 0.25f), strokeWidth = maxOf(s * 0.24f, 2f), cap = StrokeCap.Round)
+            val path = Path().apply {
+                moveTo(c.x, c.y + s)
+                lineTo(c.x - s * 0.85f, c.y + s * 0.05f)
+                lineTo(c.x + s * 0.85f, c.y + s * 0.05f)
+                close()
+            }
+            drawPath(path, ink)
+        }
+        4 -> {
+            for (offset in listOf(-s * 0.42f, s * 0.34f)) {
+                drawLine(ink, Offset(c.x, c.y - s + offset), Offset(c.x, c.y + s * 0.05f + offset), strokeWidth = maxOf(s * 0.24f, 2f), cap = StrokeCap.Round)
+                val path = Path().apply {
+                    moveTo(c.x, c.y + s * 0.72f + offset)
+                    lineTo(c.x - s * 0.78f, c.y + s * 0.12f + offset)
+                    lineTo(c.x + s * 0.78f, c.y + s * 0.12f + offset)
+                    close()
+                }
+                drawPath(path, ink)
+            }
+        }
+        5 -> {
+            for (offset in listOf(-s * 0.45f, s * 0.45f)) {
+                drawRoundRect(
+                    color = ink,
+                    topLeft = Offset(c.x + offset - s * 0.18f, c.y - s * 0.85f),
+                    size = Size(s * 0.36f, s * 1.7f),
+                    cornerRadius = CornerRadius(2f, 2f),
+                )
+            }
+        }
+    }
+}
+
+private fun drawTetrisText(
+    canvas: android.graphics.Canvas,
+    text: String,
+    x: Float,
+    top: Float,
+    size: Float,
+    color: Int,
+    align: android.graphics.Paint.Align = android.graphics.Paint.Align.LEFT,
+    bold: Boolean = false,
+) {
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    paint.textSize = size
+    paint.color = color
+    paint.textAlign = align
+    paint.typeface = if (bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+    canvas.drawText(text, x, top - paint.fontMetrics.ascent, paint)
+}
+
+private fun drawTetrisCenteredText(
+    canvas: android.graphics.Canvas,
+    text: String,
+    centerX: Float,
+    centerY: Float,
+    size: Float,
+    color: Int,
+    bold: Boolean = false,
+) {
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    paint.textSize = size
+    paint.color = color
+    paint.textAlign = android.graphics.Paint.Align.CENTER
+    paint.typeface = if (bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+    val fm = paint.fontMetrics
+    canvas.drawText(text, centerX, centerY - (fm.ascent + fm.descent) / 2f, paint)
+}
+
+@Composable
+private fun TetrisNode(modifier: Modifier = Modifier) {
+    LaunchedEffect(Unit) {
+        HostTetris.reset()
+        while (isActive) {
+            delay(16L)
+            HostTetris.tick()
+        }
+    }
+    val revision = HostTetris.version
+    val game = remember(revision) { HostTetris.game }
+    Canvas(
+        modifier = modifier
+            .fillMaxSize()
+            .semantics { contentDescription = "Tetris game. Tap the board to start or rotate." }
+            .pointerInput(Unit) {
+                detectTapGestures { point ->
+                    val geometry = tetrisGeometry(size.width.toFloat(), size.height.toFloat())
+                    val buttonIndex = geometry.buttons.indexOfFirst { rect ->
+                        point.x >= rect.left && point.x <= rect.right && point.y >= rect.top && point.y <= rect.bottom
+                    }
+                    if (buttonIndex >= 0) {
+                        HostTetris.act(TETRIS_ACTIONS[buttonIndex])
+                    } else if (point.x >= geometry.board.left && point.x <= geometry.board.right &&
+                        point.y >= geometry.board.top && point.y <= geometry.board.bottom
+                    ) {
+                        HostTetris.act(
+                            when (HostTetris.game.state) {
+                                TetrisState.READY, TetrisState.GAME_OVER -> TetrisAction.PRIMARY
+                                TetrisState.PAUSED -> TetrisAction.PAUSE
+                                TetrisState.PLAYING -> TetrisAction.ROTATE
+                            }
+                        )
+                    }
+                }
+            },
+    ) {
+        // Read the version inside the draw lambda so HostTetris.act/tick
+        // invalidates this Canvas even though its Game object is mutable.
+        val frameVersion = HostTetris.version
+        if (frameVersion < 0) return@Canvas
+        val width = size.width
+        val height = size.height
+        if (width < 220f || height < 340f) return@Canvas
+        drawRect(Color(TETRIS_PAGE), size = Size(width, height))
+        val geometry = tetrisGeometry(width, height)
+        val canvas = drawContext.canvas.nativeCanvas
+
+        val titleSize = maxOf(geometry.header.height * 0.62f, 22f)
+        drawTetrisText(canvas, "TETRIS", geometry.header.left, geometry.header.top, titleSize, TETRIS_ACCENT, bold = true)
+        val infoSize = maxOf(geometry.header.height * 0.19f, 9f)
+        drawTetrisText(canvas, "LINES ${game.lines}   LEVEL ${game.level}", geometry.header.left, geometry.header.bottom - infoSize * 1.25f, infoSize, TETRIS_MUTED)
+        val scoreLabelSize = maxOf(geometry.header.height * 0.17f, 8f)
+        val scoreSize = maxOf(geometry.header.height * 0.37f, 16f)
+        drawTetrisText(canvas, "SCORE", geometry.header.right, geometry.header.top, scoreLabelSize, TETRIS_MUTED, android.graphics.Paint.Align.RIGHT)
+        drawTetrisText(canvas, game.score.toString(), geometry.header.right, geometry.header.top + scoreLabelSize * 1.25f, scoreSize, TETRIS_TEXT, android.graphics.Paint.Align.RIGHT)
+
+        val boardRadius = maxOf(8f, minOf(18f, geometry.board.width * 0.036f))
+        drawRoundRect(Color(TETRIS_BOARD), Offset(geometry.board.left, geometry.board.top), Size(geometry.board.width, geometry.board.height), CornerRadius(boardRadius, boardRadius))
+        drawRoundRect(Color(TETRIS_BORDER), Offset(geometry.board.left, geometry.board.top), Size(geometry.board.width, geometry.board.height), CornerRadius(boardRadius, boardRadius), style = Stroke(1.5f))
+        val inset = geometry.board.width * 0.018f
+        val gridLeft = geometry.board.left + inset
+        val gridTop = geometry.board.top + inset
+        val cell = (geometry.board.width - inset * 2f) / TETRIS_WIDTH
+        val cellGap = cell * 0.055f
+        fun cellRect(x: Int, y: Int): Rect {
+            val left = gridLeft + x * cell + cellGap
+            val top = gridTop + y * cell + cellGap
+            return Rect(left, top, left + cell - cellGap * 2f, top + cell - cellGap * 2f)
+        }
+        for (row in 0 until TETRIS_HEIGHT) {
+            for (col in 0 until TETRIS_WIDTH) {
+                val value = game.board[row][col]
+                if (value == 0) {
+                    drawRoundRect(Color(TETRIS_EMPTY), Offset(cellRect(col, row).left, cellRect(col, row).top), Size(cellRect(col, row).width, cellRect(col, row).height), CornerRadius(4f, 4f))
+                } else {
+                    drawTetrisBlock(cellRect(col, row), value)
+                }
+            }
+        }
+        val ghost = game.ghostY()
+        val activePiece = game.piece
+        if (ghost != null && activePiece != null && ghost != game.py) {
+            for ((dx, dy) in activePiece.cells(game.rotation)) {
+                val x = game.px + dx
+                val y = ghost + dy
+                if (x in 0 until TETRIS_WIDTH && y in 0 until TETRIS_HEIGHT) drawTetrisBlock(cellRect(x, y), activePiece.value, 70)
+            }
+        }
+        for ((x, y, value) in game.activeCells()) {
+            if (x in 0 until TETRIS_WIDTH && y in 0 until TETRIS_HEIGHT) drawTetrisBlock(cellRect(x, y), value)
+        }
+
+        if (game.state != TetrisState.PLAYING) {
+            drawRoundRect(Color(0xFF030812).copy(alpha = 0.855f), Offset(geometry.board.left, geometry.board.top), Size(geometry.board.width, geometry.board.height), CornerRadius(boardRadius, boardRadius))
+            val center = geometry.board.center
+            val big = maxOf(geometry.board.width * 0.17f, 18f)
+            val small = maxOf(geometry.board.width * 0.055f, 9f)
+            val (heading, sub) = when (game.state) {
+                TetrisState.READY -> "READY" to "TAP TO START"
+                TetrisState.PAUSED -> "PAUSED" to "TAP PAUSE OR PRESS P TO RESUME"
+                TetrisState.GAME_OVER -> "GAME OVER" to "TAP TO PLAY AGAIN"
+                TetrisState.PLAYING -> "" to ""
+            }
+            drawTetrisCenteredText(canvas, heading, center.x, center.y - small * 0.8f, big, TETRIS_ACCENT, bold = true)
+            drawTetrisCenteredText(canvas, sub, center.x, center.y + big * 0.75f, small, TETRIS_TEXT)
+        }
+
+        val hintSize = maxOf(geometry.controls.height * 0.085f, 8f)
+        drawTetrisText(
+            canvas,
+            "TAP CONTROLS  ·  TAP BOARD TO ROTATE",
+            geometry.controls.center.x,
+            geometry.controls.top + hintSize * 0.35f,
+            hintSize,
+            TETRIS_MUTED,
+            android.graphics.Paint.Align.CENTER,
+        )
+        for (index in 0 until 6) {
+            val rect = geometry.buttons[index]
+            val enabled = if (index <= 4) game.state == TetrisState.PLAYING else game.state == TetrisState.PLAYING || game.state == TetrisState.PAUSED
+            drawRoundRect(Color(0xFF131D32), Offset(rect.left, rect.top), Size(rect.width, rect.height), CornerRadius(12f, 12f))
+            drawRoundRect(Color(TETRIS_BORDER), Offset(rect.left, rect.top), Size(rect.width, rect.height), CornerRadius(12f, 12f), style = Stroke(1f))
+            drawTetrisControlIcon(index, rect, if (enabled) TETRIS_TEXT else TETRIS_MUTED)
+        }
     }
 }

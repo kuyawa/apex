@@ -86,6 +86,9 @@ that must stay square on a phone. It needs no timer, drawing surface, images,
 network, audio, or permissions. A win should be legible to a screen reader,
 not just colored.
 
+
+**Tetris (canvas game):** the built follow-up — see [Tetris](tetris.md). The board, title, score, blocks, overlays and touch controls are all painted on one custom canvas, adding the timer/frame-loop and low-level-input escape hatch that Tic-Tac-Toe intentionally did not need.
+
 ### 3. Expense Ledger — the real utility and storage probe
 
 **SQLite follow-up:** [Expenses Database](expenses-database.md) is a separate SQLite-backed experiment with the first bundled AppScript module.

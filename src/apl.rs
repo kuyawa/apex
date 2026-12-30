@@ -25,6 +25,7 @@ pub enum LayoutKind {
     Lan,
     Chat,
     Appearance,
+    Canvas,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -206,6 +207,7 @@ fn parse_node(cursor: &mut Cursor) -> Result<LayoutNode> {
         "lan" => LayoutKind::Lan,
         "chat" => LayoutKind::Chat,
         "appearance" => LayoutKind::Appearance,
+        "canvas" => LayoutKind::Canvas,
         _ => bail!("line {line}: unknown layout node `{word}`"),
     };
 
@@ -795,6 +797,20 @@ fn validate_node(node: &LayoutNode) -> Result<()> {
             }
             if !node.children.is_empty() {
                 bail!("`camera` cannot contain child nodes");
+            }
+        }
+        LayoutKind::Canvas => {
+            if node.text.as_deref() != Some("tetris") {
+                bail!("`canvas` currently supports only the `\"tetris\"` preset");
+            }
+            if node.format.is_some() {
+                bail!("`canvas` does not accept a `format` property");
+            }
+            if has_binding_or_action_properties(node) {
+                bail!("`canvas` cannot have binding or action properties");
+            }
+            if !node.children.is_empty() {
+                bail!("`canvas` cannot contain child nodes");
             }
         }
         LayoutKind::Appearance => {

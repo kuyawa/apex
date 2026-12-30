@@ -1,0 +1,5 @@
+# Tetris is intentionally a literal-color canvas app: no theme tokens, no
+# host labels or controls. The canvas draws its own arcade palette.
+format "page" {
+    background "#05070d"
+}

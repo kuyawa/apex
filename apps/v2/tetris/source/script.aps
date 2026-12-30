@@ -1,0 +1,4 @@
+# Tetris has no AppScript state: the `canvas "tetris"` host owns the
+# deterministic board rules and all drawing/input.
+state {
+}

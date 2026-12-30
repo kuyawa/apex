@@ -349,6 +349,7 @@ impl BrowserApp {
         self.remote_job = None;
         lan::stop();
         self.lan_attached = false;
+        view::reset_tetris_session();
         let viewport = viewport_for(&state);
         ctx.send_viewport_cmd(eframe::egui::ViewportCommand::Title(viewport.title));
         ctx.send_viewport_cmd(eframe::egui::ViewportCommand::InnerSize(

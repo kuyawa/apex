@@ -108,7 +108,7 @@ class ApexCoreTest {
             node.children.fold(setOf(node.kind)) { found, child -> found + kinds(child) }
 
         assertEquals(
-            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.IMAGE, LayoutKind.THUMBNAILS, LayoutKind.CAMERA, LayoutKind.LAN, LayoutKind.CHAT, LayoutKind.APPEARANCE),
+            LayoutKind.entries.toSet() - setOf(LayoutKind.CENTER, LayoutKind.IMAGE, LayoutKind.THUMBNAILS, LayoutKind.CAMERA, LayoutKind.LAN, LayoutKind.CHAT, LayoutKind.APPEARANCE, LayoutKind.CANVAS),
             kinds(app.root),
         )
     }
@@ -621,4 +621,62 @@ class ApexCoreTest {
         assertTrue(bad, bad.contains("checked"))
     }
 
+    @Test
+    fun tetrisStartsReadyAndHardDrops() {
+        val game = TetrisGame(7)
+        assertEquals(TetrisState.READY, game.state)
+        game.input(TetrisAction.PRIMARY)
+        assertEquals(TetrisState.PLAYING, game.state)
+        assertEquals(4, game.activeCells().size)
+        game.input(TetrisAction.HARD_DROP)
+        assertTrue(game.score > 0)
+        assertEquals(4, game.board.sumOf { row -> row.count { it != 0 } })
+        assertEquals(TetrisState.PLAYING, game.state)
+    }
+
+    @Test
+    fun tetrisRotationStaysInsideBoxAndLineClears() {
+        for (piece in Tetromino.entries) {
+            for (rotation in 0 until 4) {
+                val side = if (piece == Tetromino.I) 4 else if (piece == Tetromino.O) 2 else 3
+                for ((x, y) in piece.cells(rotation)) {
+                    assertTrue("$piece r$rotation -> $x,$y", x in 0 until side && y in 0 until side)
+                }
+            }
+        }
+        val game = TetrisGame(11)
+        game.start()
+        for (x in 0 until 8) game.board[TETRIS_HEIGHT - 1][x] = 1
+        game.placeForTest(Tetromino.O, 0, 8, TETRIS_HEIGHT - 2)
+        game.lockForTest()
+        assertEquals(1, game.lines)
+        assertEquals(100L, game.score)
+        assertEquals(Tetromino.O.value, game.board[TETRIS_HEIGHT - 1][8])
+    }
+
+    @Test
+    fun tetrisPauseBlocksMovement() {
+        val game = TetrisGame(2)
+        game.start()
+        val px = game.px
+        game.input(TetrisAction.PAUSE)
+        assertEquals(TetrisState.PAUSED, game.state)
+        game.tick(5000.0)
+        game.input(TetrisAction.LEFT)
+        assertEquals(px, game.px)
+        game.input(TetrisAction.PAUSE)
+        game.input(TetrisAction.LEFT)
+        assertEquals(TetrisState.PLAYING, game.state)
+        assertEquals(px - 1, game.px)
+    }
+
+    @Test
+    fun tetrisPackageIsACanvasWithNoUiWidgets() {
+        val app = load("tetris")
+        assertEquals("net.kuyawa.tetris", app.manifest.id)
+        assertTrue(app.manifest.permissions.isEmpty())
+        val canvas = app.root.children.first { it.kind == LayoutKind.CANVAS }
+        assertEquals("tetris", canvas.text)
+        assertTrue(canvas.children.isEmpty())
+    }
 }
