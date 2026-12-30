@@ -767,7 +767,7 @@ private fun HomeScreen(
             TextButton(onClick = onPickFile, enabled = !loading) {
                 Text("Open a local .apx file", color = Accent)
             }
-            Text("APEX prototype", color = Muted, fontSize = 12.sp)
+            Text("APEX prototype · v${BuildConfig.VERSION_NAME}", color = Muted, fontSize = 12.sp)
         }
     }
 }
